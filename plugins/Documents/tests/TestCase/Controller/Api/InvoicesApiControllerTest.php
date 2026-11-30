@@ -8,6 +8,7 @@ use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use Documents\Lib\FursClient;
+use Documents\Model\Entity\Invoice;
 use Documents\Model\Table\TaxCertificatesTable;
 use Documents\Test\TestCase\FakeFursClient;
 use Documents\Test\TestCase\FursTestCertificateTrait;
@@ -200,6 +201,47 @@ class InvoicesApiControllerTest extends TestCase
         $this->assertSame(COMPANY_FIRST, $invoice->owner_id);
         $this->assertSame(self::COUNTER_ISSUED, $invoice->counter_id);
         $this->assertNotEmpty($invoice->invoices_items);
+    }
+
+    /**
+     * The test document with a prepaid amount (MOA 113) and amount due 0.
+     */
+    private function paidXml(string $paid): string
+    {
+        $moa = static fn(string $code, string $amount): string => sprintf(
+            '<G_SG50><S_MOA><C_C516><D_5025>%s</D_5025><D_5004>%s</D_5004></C_C516></S_MOA></G_SG50>',
+            $code,
+            $amount,
+        );
+
+        return str_replace('<!-- Tax Summary -->', $moa('113', $paid) . '<!-- Tax Summary -->', $this->xml());
+    }
+
+    public function testPrepaidInvoiceIsMarkedAsPaid(): void
+    {
+        $this->auth();
+
+        $this->post(self::URL . '?counter=' . self::COUNTER_ISSUED, $this->paidXml('732.00'));
+
+        $this->assertResponseCode(201);
+        $this->assertNotNull($this->_response);
+        $invoice = TableRegistry::getTableLocator()->get('Documents.Invoices')
+            ->get($this->_response->getHeaderLine('X-Invoice-Id'));
+        $this->assertSame(732.0, (float)$invoice->total);
+        $this->assertSame(Invoice::PMT_KIND_PAID, $invoice->pmt_kind);
+    }
+
+    public function testPartlyPrepaidInvoiceMustBePaid(): void
+    {
+        $this->auth();
+
+        $this->post(self::URL . '?counter=' . self::COUNTER_ISSUED, $this->paidXml('100.00'));
+
+        $this->assertResponseCode(201);
+        $this->assertNotNull($this->_response);
+        $invoice = TableRegistry::getTableLocator()->get('Documents.Invoices')
+            ->get($this->_response->getHeaderLine('X-Invoice-Id'));
+        $this->assertEmpty($invoice->pmt_kind);
     }
 
     public function testTaxConfirmedInvoiceReturnsZoiAndEor(): void

@@ -317,6 +317,9 @@ class EslogImport
                         $totals['total'] = $amount;
                     }
                     break;
+                case '113': // Prepaid amount (EN 16931 BT-113)
+                    $totals['paid_amount'] = $amount;
+                    break;
             }
         }
 

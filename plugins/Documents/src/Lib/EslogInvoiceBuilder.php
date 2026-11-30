@@ -180,6 +180,12 @@ class EslogInvoiceBuilder
             }
         }
 
+        // A prepaid amount (MOA 113) that covers the whole total means the invoice is already paid
+        $paidAmount = (float)($invoiceData['paid_amount'] ?? 0);
+        if ($paidAmount > 0 && $paidAmount >= round((float)$document->total, 2) - 0.005) {
+            $document->pmt_kind = Invoice::PMT_KIND_PAID;
+        }
+
         return $document;
     }
 

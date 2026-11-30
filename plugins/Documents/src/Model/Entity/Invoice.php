@@ -62,6 +62,11 @@ use Documents\Lib\SiReference;
 class Invoice extends Entity implements AISerializableInterface
 {
     /**
+     * `pmt_kind` of an invoice that was paid in full before it was issued ("Račun je bil že plačan").
+     */
+    public const PMT_KIND_PAID = 2;
+
+    /**
      * Fields that can be mass assigned using newEntity() or patchEntity().
      *
      * @var array<string, bool>

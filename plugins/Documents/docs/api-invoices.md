@@ -69,8 +69,9 @@ elementi.
 | Postavka: količina, enota | `G_SG26/S_QTY/C_C186` `D_6060`, `D_6411` | |
 | Postavka: cena | `G_SG26/G_SG29/S_PRI/C_C509` `D_5125 = AAA`, `D_5118` | Cena brez DDV. |
 | Postavka: stopnja DDV | `G_SG26/G_SG34/S_TAX/C_C243/D_5278` | Stopnja mora obstajati v šifrantu DDV podjetja. |
+| Že plačani znesek | `G_SG50/S_MOA/C_C516` `D_5025 = 113`, `D_5004` | Če pokrije skupni znesek računa, ima račun način plačila »Račun je bil že plačan« (`pmt_kind = 2`); sicer ostane »Račun je potrebno plačati«. |
 
-Zneske (osnova, DDV, skupaj) izračuna Arhint iz postavk. Vsota iz `G_SG50` se ne uporabi.
+Zneske (osnova, DDV, skupaj) izračuna Arhint iz postavk. Vsota iz `G_SG50` se ne uporabi; upošteva se le že plačani znesek (`113`) za način plačila.
 
 Primer celotnega dokumenta: `plugins/Documents/tests/TestCase/Controller/data/testInvoice_eslog20.xml`.
 

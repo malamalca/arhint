@@ -241,6 +241,30 @@ class EslogImportTest extends TestCase
     }
 
     /**
+     * Test that the prepaid amount (MOA 113) is parsed.
+     *
+     * @return void
+     */
+    public function testParsePaidAmount(): void
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' .
+            '<Invoice xmlns="urn:eslog:2.00">' .
+            '<M_INVOIC>' .
+            '<S_BGM><C_C002><D_1001>380</D_1001></C_C002></S_BGM>' .
+            '<G_SG50><S_MOA><C_C516><D_5025>388</D_5025><D_5004>12.20</D_5004></C_C516></S_MOA></G_SG50>' .
+            '<G_SG50><S_MOA><C_C516><D_5025>113</D_5025><D_5004>12.20</D_5004></C_C516></S_MOA></G_SG50>' .
+            '<G_SG50><S_MOA><C_C516><D_5025>9</D_5025><D_5004>0.00</D_5004></C_C516></S_MOA></G_SG50>' .
+            '</M_INVOIC>' .
+            '</Invoice>';
+
+        $result = (new EslogImport())->parse($xml);
+
+        $this->assertNotNull($result);
+        $this->assertEquals(12.2, $result['invoice']['paid_amount']);
+        $this->assertEquals(12.2, $result['invoice']['total'], 'Amount due 0 must not replace the total');
+    }
+
+    /**
      * Test that unknown unit code defaults to 'pcs'.
      *
      * @return void
