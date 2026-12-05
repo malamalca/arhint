@@ -6,6 +6,7 @@ namespace App;
 use App\Command\HeartBeatCommand;
 use App\Event\AppAIToolsEvents;
 use App\Event\AppEvents;
+use App\Middleware\McpCorsMiddleware;
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
 use Authentication\AuthenticationServiceProviderInterface;
@@ -81,6 +82,25 @@ class Application extends BaseApplication implements
         $routes->scope('/', function (RouteBuilder $builder): void {
             $builder->connect('/', ['controller' => 'Pages', 'action' => 'dashboard']);
 
+            // MCP server: JSON-RPC at /mcp, OAuth 2.1 and its metadata.
+            $builder->connect('/mcp', ['prefix' => 'Mcp', 'controller' => 'Server', 'action' => 'handle']);
+            $builder->connect(
+                '/.well-known/oauth-protected-resource',
+                ['prefix' => 'Mcp', 'controller' => 'WellKnown', 'action' => 'protectedResource'],
+            );
+            $builder->connect(
+                '/.well-known/oauth-protected-resource/mcp',
+                ['prefix' => 'Mcp', 'controller' => 'WellKnown', 'action' => 'protectedResource'],
+            );
+            $builder->connect(
+                '/.well-known/oauth-authorization-server',
+                ['prefix' => 'Mcp', 'controller' => 'WellKnown', 'action' => 'authorizationServer'],
+            );
+            $builder->connect('/oauth/register', ['prefix' => 'Mcp', 'controller' => 'OAuth', 'action' => 'register']);
+            $builder->connect('/oauth/authorize', ['controller' => 'OAuthConsent', 'action' => 'consent']);
+            $builder->connect('/oauth/token', ['prefix' => 'Mcp', 'controller' => 'OAuth', 'action' => 'token']);
+            $builder->connect('/oauth/revoke', ['prefix' => 'Mcp', 'controller' => 'OAuth', 'action' => 'revoke']);
+
             $builder->fallbacks();
         });
     }
@@ -109,7 +129,7 @@ class Application extends BaseApplication implements
 
         $csrf = new SessionCsrfProtectionMiddleware();
         $csrf->skipCheckCallback(function ($request) {
-            if ($this->isApiRequest($request)) {
+            if ($this->isApiRequest($request) || $this->isMcpProgramRequest($request)) {
                 return true;
             }
 
@@ -142,6 +162,9 @@ class Application extends BaseApplication implements
         // Catch any exceptions in the lower layers,
         // and make an error page/response
         ->add(new ErrorHandlerMiddleware(Configure::read('Error')))
+
+        // CORS of the MCP server for browser clients, before routing so a preflight needs no route.
+        ->add(new McpCorsMiddleware())
 
         // Handle plugin/theme assets like CakePHP normally does.
         ->add(new AssetMiddleware([
@@ -340,6 +363,21 @@ class Application extends BaseApplication implements
     private function getLoginPath(): string
     {
         return Router::url('/users/login');
+    }
+
+    /**
+     * Whether the request targets an endpoint of the MCP server used by programs (`/mcp`,
+     * `/oauth/register`, `/oauth/token`, `/oauth/revoke`): no session and no CSRF, a bearer token or the
+     * OAuth request is the credential. The consent page `/oauth/authorize` is a normal page with CSRF.
+     *
+     * @param \Psr\Http\Message\ServerRequestInterface $request Request.
+     * @return bool
+     */
+    private function isMcpProgramRequest(ServerRequestInterface $request): bool
+    {
+        return $request instanceof ServerRequest
+            && $request->getParam('prefix') === 'Mcp'
+            && in_array($request->getParam('action'), ['handle', 'register', 'token', 'revoke'], true);
     }
 
     /**

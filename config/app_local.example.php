@@ -129,4 +129,20 @@ return [
         'collection' => 'events',
         'timeout' => 30,
     ],
+    /*
+     * MCP server (docs/MCP.md): lets Claude Desktop, claude.ai or Claude Code act as a user.
+     *
+     * - enabled     Turns on /mcp, the OAuth 2.1 endpoints and the "AI connections" page.
+     * - oauth       Keys of the OAuth server; without them only personal tokens work. The RSA keys are
+     *               the PEM text or 'file:///path' (readable only by the web server), the encryption key is
+     *               the output of `vendor/bin/generate-defuse-key`.
+     */
+    'Mcp' => [
+        'enabled' => false,
+        'oauth' => [
+            'privateKey' => '',
+            'publicKey' => '',
+            'encryptionKey' => '',
+        ],
+    ],
 ];

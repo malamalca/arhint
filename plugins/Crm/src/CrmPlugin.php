@@ -11,6 +11,7 @@ use Cake\Routing\RouteBuilder;
 use Cake\Utility\Hash;
 use Crm\Event\CrmAIToolsEvents;
 use Crm\Event\CrmEvents;
+use Crm\Event\CrmMcpEvents;
 
 class CrmPlugin extends BasePlugin
 {
@@ -71,6 +72,7 @@ class CrmPlugin extends BasePlugin
     {
         $eventManager->on(new CrmEvents());
         $eventManager->on(new CrmAIToolsEvents());
+        $eventManager->on(new CrmMcpEvents());
 
         return $eventManager;
     }

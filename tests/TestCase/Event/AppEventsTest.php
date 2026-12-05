@@ -72,7 +72,8 @@ class AppEventsTest extends TestCase
         $this->assertArrayHasKey('Model.afterSave', $events);
         $this->assertArrayHasKey('App.Form.Documents.Invoices.edit', $events);
         $this->assertArrayHasKey('App.Form.Documents.Documents.edit', $events);
-        $this->assertCount(4, $events);
+        $this->assertArrayHasKey('App.HeartBeat.hourlyRun', $events);
+        $this->assertCount(5, $events);
     }
 
     /**

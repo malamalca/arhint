@@ -12,6 +12,7 @@ use Calendar\Event\CalendarEvents;
 /**
  * Plugin for Calendar
  */
+use Calendar\Event\CalendarMcpEvents;
 class CalendarPlugin extends BasePlugin
 {
     /**
@@ -46,6 +47,7 @@ class CalendarPlugin extends BasePlugin
     {
         $eventManager->on(new CalendarEvents());
         $eventManager->on(new CalendarAIToolsEvents());
+        $eventManager->on(new CalendarMcpEvents());
 
         return $eventManager;
     }

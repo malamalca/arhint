@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Documents\Model\Table;
 
+use App\Lib\DryRun;
 use ArrayObject;
 use Cake\Core\Plugin;
 use Cake\Event\Event;
@@ -357,7 +358,8 @@ class InvoicesTable extends Table
      * FURS tax confirmation of newly issued invoices.
      *
      * Runs inside the controller's save transaction; a failed confirmation never fails the save,
-     * it is stored on the confirmation record and can be retried from the invoice view.
+     * it is stored on the confirmation record and can be retried from the invoice view. Skipped in a dry run
+     * (MCP `dry_run`): the invoice is rolled back, so FURS must not receive its number.
      *
      * @param \Cake\Event\Event $event Event object.
      * @param \Cake\ORM\Entity $invoice Saved invoice.
@@ -366,7 +368,7 @@ class InvoicesTable extends Table
      */
     public function afterSave(Event $event, Entity $invoice, ArrayObject $options): void
     {
-        if (!$invoice->isNew() || empty($invoice->counter_id)) {
+        if (!$invoice->isNew() || empty($invoice->counter_id) || DryRun::active()) {
             return;
         }
 

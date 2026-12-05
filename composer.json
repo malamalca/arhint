@@ -21,6 +21,7 @@
         "enqueue/fs": "*",
         "genkgo/camt": "*",
         "league/commonmark": "*",
+        "league/oauth2-server": "^9.5",
         "malamalca/fiscal-php": "dev-master",
         "mikehaertl/phpwkhtmltopdf": "^2.5",
         "mishahawthorn/ocrmypdf": "*",

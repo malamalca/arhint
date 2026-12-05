@@ -34,7 +34,8 @@ class DocumentAiIndexer
         bool $replace = false,
         ?string $fallbackUserId = null,
     ): bool {
-        if (!$this->isEnabled((string)$document->get('counter_id'))) {
+        // A dry run (MCP `dry_run`) is rolled back: the job would point at a document that does not exist.
+        if (DryRun::active() || !$this->isEnabled((string)$document->get('counter_id'))) {
             return false;
         }
 

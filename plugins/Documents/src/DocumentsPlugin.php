@@ -13,6 +13,7 @@ use Cake\Routing\RouteBuilder;
 use Cake\Utility\Hash;
 use Documents\Event\DocumentsAIToolsEvents;
 use Documents\Event\DocumentsEvents;
+use Documents\Event\DocumentsMcpEvents;
 
 class DocumentsPlugin extends BasePlugin
 {
@@ -88,6 +89,7 @@ class DocumentsPlugin extends BasePlugin
     {
         $eventManager->on(new DocumentsEvents());
         $eventManager->on(new DocumentsAIToolsEvents());
+        $eventManager->on(new DocumentsMcpEvents());
 
         return $eventManager;
     }

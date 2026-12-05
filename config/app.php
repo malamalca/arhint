@@ -547,6 +547,32 @@ return [
         'timeout' => 30,
     ],
 
+    /*
+     * MCP server (src/Mcp): an AI client (Claude Desktop, claude.ai, Claude Code) acts as a user over
+     * OAuth 2.1 (league/oauth2-server) or a personal token. Off by default.
+     *
+     * - enabled         MCP_ENABLED
+     * - allowedOrigins  Browser origins allowed besides the application itself (MCP_ALLOWED_ORIGINS, comma separated)
+     * - rateLimit       Requests a minute per connection (0 = unlimited)
+     * - oauth           Keys: RSA private/public key (file path or PEM) and a Defuse encryption key
+     *                   (`vendor/bin/generate-defuse-key`); without them only personal tokens work.
+     */
+    'Mcp' => [
+        'enabled' => filter_var(env('MCP_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'allowedOrigins' => array_values(array_filter(explode(',', (string)env('MCP_ALLOWED_ORIGINS', '')))),
+        'rateLimit' => (int)env('MCP_RATE_LIMIT', 120),
+        'registerRateLimit' => (int)env('MCP_REGISTER_RATE_LIMIT', 20),
+        'grantDays' => (int)env('MCP_GRANT_DAYS', 90),
+        'accessTtl' => (int)env('MCP_ACCESS_TTL', 3600),
+        'codeTtl' => (int)env('MCP_CODE_TTL', 60),
+        'clientDays' => (int)env('MCP_CLIENT_DAYS', 30),
+        'oauth' => [
+            'privateKey' => (string)env('MCP_OAUTH_PRIVATE_KEY', ''),
+            'publicKey' => (string)env('MCP_OAUTH_PUBLIC_KEY', ''),
+            'encryptionKey' => (string)env('MCP_OAUTH_ENCRYPTION_KEY', ''),
+        ],
+    ],
+
     'Migrations' => [
         'legacyTables' => false,
     ],

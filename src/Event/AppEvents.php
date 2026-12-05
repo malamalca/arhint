@@ -4,9 +4,12 @@ declare(strict_types=1);
 namespace App\Event;
 
 use App\Lib\DocumentAiIndexer;
+use App\Lib\DryRun;
 use App\Model\Table\LogsTable;
+use App\Service\McpGrantService;
 use App\View\Widget\DurationWidget;
 use ArrayObject;
+use Cake\Core\Configure;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
@@ -39,7 +42,21 @@ class AppEvents implements EventListenerInterface
             'Model.afterSave' => 'updateModelAttachments',
             'App.Form.Documents.Invoices.edit' => 'addAttachmentFormLines',
             'App.Form.Documents.Documents.edit' => 'addAttachmentFormLines',
+            'App.HeartBeat.hourlyRun' => 'cleanupMcp',
         ];
+    }
+
+    /**
+     * Delete expired MCP codes and tokens and unused OAuth clients.
+     *
+     * @param \Cake\Event\Event $event The event object.
+     * @return void
+     */
+    public function cleanupMcp(Event $event): void
+    {
+        if (Configure::read('Mcp.enabled')) {
+            (new McpGrantService())->cleanup((int)Configure::read('Mcp.clientDays', 30));
+        }
     }
 
     /**
@@ -125,8 +142,9 @@ class AppEvents implements EventListenerInterface
 
         // Queue a Job which will process the log entry with AI.
         // Supports both generic Logs table and Projects plugin logs.
+        // Not in a dry run (MCP `dry_run`): the log entry is rolled back.
         $logTables = [LogsTable::class];
-        if (in_array(get_class($event->getSubject()), $logTables)) {
+        if (!DryRun::active() && in_array(get_class($event->getSubject()), $logTables)) {
             // Trigger on new entries, or when core event data actually changes.
             // Skips purely timestamp/audit-only saves to avoid burning AI tokens unnecessarily.
             if ($entity->isNew() || $entity->isDirty('descript') || $entity->isDirty('action')) {

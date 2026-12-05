@@ -7,6 +7,7 @@ use Cake\Core\BasePlugin;
 use Cake\Event\EventManagerInterface;
 use Cake\Routing\RouteBuilder;
 use Tasks\Event\TasksEvents;
+use Tasks\Event\TasksMcpEvents;
 
 class TasksPlugin extends BasePlugin
 {
@@ -42,6 +43,7 @@ class TasksPlugin extends BasePlugin
     public function events(EventManagerInterface $eventManager): EventManagerInterface
     {
         $eventManager->on(new TasksEvents());
+        $eventManager->on(new TasksMcpEvents());
 
         return $eventManager;
     }

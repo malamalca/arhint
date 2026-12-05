@@ -66,7 +66,7 @@ use Cake\Routing\Router;
                     if ($this->hasCurrentUser() && $this->getCurrentUser()->get('id')) {
                         $isUserProperties = $this->getRequest()->getParam('controller') == 'Users' &&
                             $this->getRequest()->getParam('action') == 'properties';
-                        $isUtils = $this->getRequest()->getParam('controller') == 'Utils';
+                        $isUtils = in_array($this->getRequest()->getParam('controller'), ['Utils', 'McpGrants'], true);
                         ?>
                     <div class="sidenav-user-title"><?= h($this->getCurrentUser()->get('name')) ?></div>
                     <ul class="collection" id="user-settings" style="display: <?= $isUserProperties || $isUtils ? 'default' : 'none' ?>">
@@ -76,6 +76,11 @@ use Cake\Routing\Router;
                         <li class="<?= $isUtils ? 'active' : '' ?>">
                             <?= $this->Html->link(__('Utils'), ['plugin' => false, 'controller' => 'Utils', 'action' => 'pdfSignImages']) ?>
                         </li>
+                        <?php if (Configure::read('Mcp.enabled')) : ?>
+                        <li class="<?= $this->getRequest()->getParam('controller') == 'McpGrants' ? 'active' : '' ?>">
+                            <?= $this->Html->link(__('AI connections'), ['plugin' => false, 'controller' => 'McpGrants', 'action' => 'index']) ?>
+                        </li>
+                        <?php endif; ?>
                         <li><?= $this->Html->link(__('Logout'), ['plugin' => false, 'controller' => 'Users', 'action' => 'logout']) ?></li>
                     </ul>
                         <?php
