@@ -27,7 +27,19 @@ class ProjectsAIToolsEventsTest extends TestCase
         'plugin.Projects.ProjectsWorkhours',
         'plugin.Projects.ProjectsUsers',
         'plugin.Projects.ProjectsKbRevisions',
+        'plugin.Crm.Contacts',
+        'plugin.Projects.ProjectsAuthorityCases',
+        'plugin.Projects.ProjectsAuthorityEvents',
+        'plugin.Projects.ProjectsAuthorityEventDocuments',
+        'plugin.Projects.ProjectsAuthorityReviews',
+        'plugin.Projects.ProjectsAuthorityCalendarLinks',
+        'plugin.Calendar.Events',
+        'plugin.Documents.Documents',
+        'plugin.Documents.DocumentsCounters',
+        'app.Attachments',
     ];
+
+    private const DOCUMENT = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
 
     protected ProjectsAIToolsEvents $listener;
     protected User $user;
@@ -72,18 +84,21 @@ class ProjectsAIToolsEventsTest extends TestCase
     // aiAssistantTools — tool registration
     // -------------------------------------------------------------------------
 
-    public function testAiAssistantToolsRegisters14Tools(): void
+    public function testAiAssistantToolsRegisters17Tools(): void
     {
         $event = new Event('App.AIAssistant.tools');
         $toolsList = new ArrayObject();
         $this->listener->aiAssistantTools($event, $toolsList);
 
-        $this->assertCount(14, $toolsList);
+        $this->assertCount(17, $toolsList);
 
         $names = array_map(fn($t) => $t->name, iterator_to_array($toolsList));
         $this->assertContains('Projects.search_projects', $names);
         $this->assertContains('Projects.get_project', $names);
         $this->assertContains('Projects.update_project', $names);
+        $this->assertContains('Projects.set_project_active', $names);
+        $this->assertContains('Projects.add_authority_case', $names);
+        $this->assertContains('Projects.add_authority_event', $names);
         $this->assertContains('Projects.get_project_tasks', $names);
         $this->assertContains('Projects.get_task', $names);
         $this->assertContains('Projects.create_task', $names);
@@ -581,6 +596,164 @@ class ProjectsAIToolsEventsTest extends TestCase
 
             $this->assertArrayHasKey('error', $event->getResult());
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // set_project_active
+    // -------------------------------------------------------------------------
+
+    public function testSetProjectActiveArchivesAndLogs(): void
+    {
+        $args = ['id' => self::PROJECT_1, 'active' => false, 'note' => 'Račun plačan.'];
+        $event = $this->makeEvent('Projects.set_project_active', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Projects.set_project_active', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result));
+        $this->assertFalse($result['active']);
+        $this->assertTrue($result['changed']);
+        $this->assertFalse(TableRegistry::getTableLocator()->get('Projects.Projects')->get(self::PROJECT_1)->active);
+
+        $log = TableRegistry::getTableLocator()->get('App.Logs')->find()
+            ->where(['model' => 'Project', 'foreign_id' => self::PROJECT_1])
+            ->orderBy(['created' => 'DESC'])
+            ->first();
+        $this->assertNotNull($log);
+        $this->assertSame('Projekt arhiviran. Račun plačan.', $log->descript);
+    }
+
+    public function testSetProjectActiveActivatesAgain(): void
+    {
+        $table = TableRegistry::getTableLocator()->get('Projects.Projects');
+        $table->updateAll(['active' => false], ['id' => self::PROJECT_1]);
+
+        $args = ['id' => self::PROJECT_1, 'active' => true];
+        $event = $this->makeEvent('Projects.set_project_active', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Projects.set_project_active', $args);
+
+        $this->assertTrue($event->getResult()['active']);
+        $this->assertTrue($table->get(self::PROJECT_1)->active);
+    }
+
+    public function testSetProjectActiveWithoutChangeWritesNoLog(): void
+    {
+        $logs = TableRegistry::getTableLocator()->get('App.Logs');
+        $before = $logs->find()->count();
+
+        $args = ['id' => self::PROJECT_1, 'active' => true];
+        $event = $this->makeEvent('Projects.set_project_active', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Projects.set_project_active', $args);
+
+        $this->assertFalse($event->getResult()['changed']);
+        $this->assertSame($before, $logs->find()->count());
+    }
+
+    public function testSetProjectActiveValidatesArguments(): void
+    {
+        foreach (
+            [
+                ['id' => self::PROJECT_1],
+                ['id' => self::PROJECT_1, 'active' => 'maybe'],
+                ['id' => '00000000-0000-0000-0000-000000000000', 'active' => false],
+            ] as $args
+        ) {
+            $event = $this->makeEvent('Projects.set_project_active', $args);
+            $this->listener->aiAssistantExecuteTool($event, 'Projects.set_project_active', $args);
+
+            $this->assertArrayHasKey('error', $event->getResult(), json_encode($args));
+        }
+        $this->assertTrue(TableRegistry::getTableLocator()->get('Projects.Projects')->get(self::PROJECT_1)->active);
+    }
+
+    // -------------------------------------------------------------------------
+    // add_authority_case, add_authority_event
+    // -------------------------------------------------------------------------
+
+    /**
+     * Run a tool and return its result.
+     *
+     * @param string $tool Tool name.
+     * @param array<string, mixed> $args Arguments.
+     * @return mixed
+     */
+    private function runTool(string $tool, array $args): mixed
+    {
+        $event = $this->makeEvent($tool, $args);
+        $this->listener->aiAssistantExecuteTool($event, $tool, $args);
+
+        return $event->getResult();
+    }
+
+    private function addCase(): string
+    {
+        $result = $this->runTool('Projects.add_authority_case', [
+            'project_id' => self::PROJECT_1, 'contact_id' => COMPANY_FIRST, 'title' => 'Elektro',
+        ]);
+        $this->assertArrayNotHasKey('error', $result, json_encode($result));
+
+        return $result['id'];
+    }
+
+    public function testAddAuthorityCaseLogsIt(): void
+    {
+        $caseId = $this->addCase();
+
+        $case = TableRegistry::getTableLocator()->get('Projects.ProjectsAuthorityCases')->get($caseId);
+        $this->assertSame(self::PROJECT_1, $case->project_id);
+        $this->assertSame(1, $case->sort_order);
+        $this->assertTrue(TableRegistry::getTableLocator()->get('App.Logs')->exists([
+            'model' => 'Project', 'foreign_id' => self::PROJECT_1, 'descript LIKE' => '%Elektro%',
+        ]));
+
+        $result = $this->runTool('Projects.add_authority_case', ['project_id' => self::PROJECT_1, 'title' => 'X']);
+        $this->assertArrayHasKey('error', $result, 'An authority (contact_id) is required.');
+    }
+
+    public function testAddAuthorityEventRecordsOpinionAnsweringTheApplication(): void
+    {
+        $caseId = $this->addCase();
+        TableRegistry::getTableLocator()->get('Documents.Documents')
+            ->updateAll(['project_id' => self::PROJECT_1], ['id' => self::DOCUMENT]);
+
+        $submission = $this->runTool('Projects.add_authority_event', [
+            'case_id' => $caseId, 'kind' => 'submission', 'event_date' => '2026-11-02',
+        ]);
+        $this->assertArrayNotHasKey('error', $submission, json_encode($submission));
+        $this->assertSame('waiting', $submission['case_state']['status']);
+
+        $opinion = $this->runTool('Projects.add_authority_event', [
+            'case_id' => $caseId, 'kind' => 'opinion', 'event_date' => '2026-11-25',
+            'document_ids' => [self::DOCUMENT],
+        ]);
+        $this->assertArrayNotHasKey('error', $opinion, json_encode($opinion));
+        $this->assertSame($submission['id'], $opinion['parent_id'], 'The opinion answers the open application.');
+        $this->assertSame(2, $opinion['sequence']);
+        $this->assertSame('complete', $opinion['case_state']['status']);
+        $this->assertTrue(TableRegistry::getTableLocator()->get('Projects.ProjectsAuthorityEventDocuments')->exists([
+            'event_id' => $opinion['id'], 'document_id' => self::DOCUMENT, 'role' => 'primary',
+        ]));
+    }
+
+    public function testAddAuthorityEventValidatesTheChain(): void
+    {
+        $caseId = $this->addCase();
+        $events = TableRegistry::getTableLocator()->get('Projects.ProjectsAuthorityEvents');
+
+        foreach (
+            [
+                'unknown kind' => ['case_id' => $caseId, 'kind' => 'approved'],
+                'unknown case' => ['case_id' => '00000000-0000-0000-0000-000000000000', 'kind' => 'submission'],
+                'opinion without document' => ['case_id' => $caseId, 'kind' => 'opinion'],
+                'document of another project' => [
+                    'case_id' => $caseId, 'kind' => 'opinion', 'document_ids' => [self::DOCUMENT],
+                ],
+                'supplement without request' => ['case_id' => $caseId, 'kind' => 'supplement'],
+                'void without reason' => ['case_id' => $caseId, 'kind' => 'void'],
+            ] as $label => $args
+        ) {
+            $this->assertArrayHasKey('error', $this->runTool('Projects.add_authority_event', $args), $label);
+        }
+        $this->assertSame(0, $events->find()->count(), 'Nothing was stored.');
     }
 
     public function testProjectDescriptionIsPassedToTheModel(): void

@@ -286,15 +286,17 @@ class DocumentsMcpEvents implements EventListenerInterface
             $this->write(
                 'update_document',
                 'Documents.update_document',
-                'Update document text',
+                'Update a document',
                 'Writes text into the description field of a generic document, e.g. requirements found in an '
-                . 'attachment. Read the document first: mode "replace" overwrites the old text.',
+                . 'attachment, and/or links the document to a project. Pass descript, project_id or both. Read '
+                . 'the document first: mode "replace" overwrites the old text.',
                 [
                     'id' => $id('Document id.'),
                     'descript' => $id('Text (HTML or plain).'),
                     'mode' => ['type' => 'string', 'enum' => ['replace', 'append'], 'default' => 'replace'],
+                    'project_id' => $id('Project to link the document to (search_projects).'),
                 ],
-                ['id', 'descript'],
+                ['id'],
             ),
 
             // Travel orders

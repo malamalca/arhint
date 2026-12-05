@@ -18,10 +18,10 @@ the consent page and when creating a personal token. A client that asks only for
 | Module | Tools |
 |---|---|
 | core | `whoami`, `list_users` |
-| Documents | `list_document_counters`, `get_vat_rates`, `search_invoices`, `get_invoice`, `get_invoice_report`, `create_invoice`, `add_invoice_item`, `update_invoice_item`, `delete_invoice_item`, `search_documents`, `get_document`, `read_counter_documents`, `create_document`, `update_document`, `search_travel_orders`, `get_travel_order`, `create_travel_order`, `add_travel_expense`, `submit_travel_order`, `send_document_email` |
+| Documents | `list_document_counters`, `get_vat_rates`, `search_invoices`, `get_invoice`, `get_invoice_report`, `create_invoice`, `add_invoice_item`, `update_invoice_item`, `delete_invoice_item`, `search_documents`, `get_document`, `read_counter_documents`, `create_document`, `update_document` (description and/or `project_id`), `search_travel_orders`, `get_travel_order`, `create_travel_order`, `add_travel_expense`, `submit_travel_order`, `send_document_email` |
 | Documents — attachments | `list_attachments`, `read_attachment` (text of PDF/text/CSV, paging, OCR), `add_attachment` (base64, at most 10 MB, editor role) |
 | Expenses | `list_bank_accounts`, `search_bank_statements`, `get_bank_statement`, `search_bank_transactions`, `import_bank_statement` (camt.053 XML, editor role), `search_expenses` |
-| Projects | `search_projects`, `get_project`, `update_project`, `get_project_tasks`, `get_task`, `create_task`, `update_task`, `add_task_comment`, `add_project_log`, `log_workhours`, `create_milestone`, `get_project_logs`, `get_project_users`, `get_project_documents` |
+| Projects | `search_projects`, `get_project`, `update_project`, `set_project_active`, `add_authority_case`, `add_authority_event`, `get_project_tasks`, `get_task`, `create_task`, `update_task`, `add_task_comment`, `add_project_log`, `log_workhours`, `create_milestone`, `get_project_logs`, `get_project_users`, `get_project_documents` |
 | Tasks | `list_tasks`, `list_task_folders`, `save_task`, `delete_task` |
 | Calendar | `search_events`, `get_event`, `get_upcoming_events`, `get_events_for_date`, `create_event`, `update_event`, `delete_event` |
 | CRM contacts | `search_contacts`, `get_contact`, `get_contact_logs`, `lookup_company`, `create_contact`, `update_contact`, `add_contact_log`, and `add_/edit_/delete_contact_phone`, `_email`, `_address`, `_account` |

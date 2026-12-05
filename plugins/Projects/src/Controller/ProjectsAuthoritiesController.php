@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Projects\Controller;
 
-use Cake\Database\Driver\Sqlite;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\BadRequestException;
@@ -11,10 +10,9 @@ use Cake\Http\Response;
 use Cake\I18n\Date;
 use Cake\ORM\Exception\PersistenceFailedException;
 use Cake\ORM\Table;
-use Cake\ORM\TableRegistry;
-use Cake\Routing\Router;
 use Cake\Utility\Text;
 use Projects\Lib\AuthorityCalendar;
+use Projects\Lib\AuthorityRecorder;
 use Projects\Lib\AuthorityWorkflow;
 use Projects\Lib\StaleSnapshotException;
 
@@ -585,24 +583,7 @@ class ProjectsAuthoritiesController extends AppController
         EntityInterface $case,
         AuthorityWorkflow $workflow,
     ): void {
-        $parent = null;
-        foreach ($workflow->selectableEvents($case->events) as $candidate) {
-            if ($candidate->id === $event->parent_id) {
-                $parent = $candidate;
-            }
-        }
-        if ($event->parent_id && !$parent) {
-            $event->setError('parent_id', __d('projects', 'Select a valid event from this case.'));
-        }
-        if ($parent && !AuthorityWorkflow::canFollow($event->kind, $parent->kind)) {
-            $event->setError('parent_id', __d('projects', 'The related event must match the event type.'));
-        }
-        if (!$event->parent_id && in_array($event->kind, ['supplement', 'void'], true)) {
-            $event->setError('parent_id', __d('projects', 'Select a valid event from this case.'));
-        }
-        if ($event->kind === 'void' && trim((string)$event->descript) === '') {
-            $event->setError('descript', __d('projects', 'A reason is required.'));
-        }
+        (new AuthorityRecorder($workflow))->validateEvent($event, $case);
     }
 
     /**
@@ -658,12 +639,7 @@ class ProjectsAuthoritiesController extends AppController
      */
     private function lockProject(string $id): void
     {
-        $table = $this->fetchTable('Projects.Projects');
-        $query = $table->find()->where(['id' => $id]);
-        if (!$table->getConnection()->getDriver() instanceof Sqlite) {
-            $query->epilog('FOR UPDATE');
-        }
-        $query->firstOrFail();
+        (new AuthorityRecorder())->lockProject($id);
     }
 
     /**
@@ -721,21 +697,7 @@ class ProjectsAuthoritiesController extends AppController
      */
     private function logProcedure(string $projectId, string $message, ?string $caseId = null): void
     {
-        $table = TableRegistry::getTableLocator()->get('App.Logs');
-        $log = $table->newEntity([
-            'model' => 'Project',
-            'foreign_id' => $projectId,
-            'user_id' => $this->getCurrentUser()->id,
-            'action' => 'Comment',
-            'descript' => h($message),
-        ]);
-        if ($caseId) {
-            $url = Router::url([
-                'plugin' => 'Projects', 'controller' => 'ProjectsAuthorities', 'action' => 'view', $caseId,
-            ]);
-            $log->descript .= ' <a href="' . h($url) . '">' . h(__d('projects', 'Procedure history')) . '</a>';
-        }
-        $table->saveOrFail($log);
+        (new AuthorityRecorder())->log($projectId, (string)$this->getCurrentUser()->id, $message, $caseId);
     }
 
     /**

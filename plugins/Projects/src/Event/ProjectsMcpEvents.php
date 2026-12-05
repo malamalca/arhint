@@ -42,6 +42,12 @@ class ProjectsMcpEvents implements EventListenerInterface
             . '(get_project lists its milestones) and create a milestone with create_milestone only when none fits.',
         );
         $instructions->append(
+            '- Authority procedures: get_project lists the cases (authorities.cases) with their status and events. '
+            . 'To record a received opinion or conditions, link the document to the project (update_document '
+            . 'with project_id), then add_authority_event with its document_ids. A wrong event is invalidated '
+            . 'with kind void and a reason, never edited.',
+        );
+        $instructions->append(
             '- Work hours (log_workhours) are booked for the connected user in minutes; ask for the duration '
             . 'instead of guessing it.',
         );
@@ -94,6 +100,63 @@ class ProjectsMcpEvents implements EventListenerInterface
                     'mode' => ['type' => 'string', 'enum' => ['replace', 'append'], 'default' => 'replace'],
                 ],
                 ['id', 'descript'],
+            ),
+            $this->write(
+                'set_project_active',
+                'Projects.set_project_active',
+                'Archive or activate a project',
+                'Archives a finished project (active=false) or activates an archived one again (active=true). '
+                . 'The change is recorded in the project log, with the optional note.',
+                [
+                    'id' => $id('Project id (or its number or title).'),
+                    'active' => ['type' => 'boolean', 'description' => 'false archives, true activates.'],
+                    'note' => $text('Optional reason for the log entry.'),
+                ],
+                ['id', 'active'],
+            ),
+            $this->write(
+                'add_authority_case',
+                'Projects.add_authority_case',
+                'Add an authority case',
+                'Adds an authority case to a project: one authority (a CRM company, kind C) whose conditions or '
+                . 'opinion the project needs. Read the cases with get_project first and do not add one twice.',
+                [
+                    'project_id' => $id('Project id.'),
+                    'contact_id' => $id('Authority: CRM company id (search_contacts).'),
+                    'title' => $text('Title, e.g. "Občina Kranj (ceste)".'),
+                    'reference' => $text('Reference number of the authority.'),
+                    'descript' => $text('Note.'),
+                    'exempt_reason' => $text('Why the opinion is not required; marks the case as exempt.'),
+                ],
+                ['project_id', 'contact_id', 'title'],
+            ),
+            $this->write(
+                'add_authority_event',
+                'Projects.add_authority_event',
+                'Record a procedure event',
+                'Records an event of an authority case: application submitted, conditions or opinion received, '
+                . 'supplement requested or submitted, other response, or void (invalidates a wrong event; events '
+                . 'are never edited). Conditions, opinion and request need the response document, linked to the '
+                . 'project first (update_document with project_id). Returns the new state of the case.',
+                [
+                    'case_id' => $id('Case id (get_project, authorities.cases).'),
+                    'kind' => [
+                        'type' => 'string',
+                        'enum' => ['submission', 'conditions', 'opinion', 'request', 'supplement', 'other', 'void'],
+                    ],
+                    'event_date' => $text('Date of the event, YYYY-MM-DD; default today.'),
+                    'parent_id' => $id('Related event; a response answers the open application by default, '
+                        . 'supplement needs its request, void the event it invalidates.'),
+                    'date_due' => $text('Deadline, YYYY-MM-DD.'),
+                    'date_valid' => $text('Validity of conditions or opinion, YYYY-MM-DD.'),
+                    'descript' => $text('Note; the reason for void.'),
+                    'document_ids' => [
+                        'type' => 'array',
+                        'items' => ['type' => 'string'],
+                        'description' => 'Documents of the project with the response.',
+                    ],
+                ],
+                ['case_id', 'kind'],
             ),
             $this->read(
                 'get_project_tasks',

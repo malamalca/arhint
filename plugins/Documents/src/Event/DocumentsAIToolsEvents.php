@@ -7,6 +7,7 @@ use App\Lib\AITool;
 use App\Lib\AttachmentTextReader;
 use App\Mailer\ArhintMailer;
 use ArrayObject;
+use Cake\Core\Plugin;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
@@ -405,10 +406,15 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                     'type' => 'string',
                     'description' => '"replace" overwrites the description (default), "append" adds after it.',
                 ],
+                'project_id' => [
+                    'type' => 'string',
+                    'description' => 'UUID of the project to link the document to (from Projects.search_projects).',
+                ],
             ],
             description: 'Writes text into the description field of a generic document, e.g. requirements and '
-                . 'findings from an analysed attachment. Documents with attachments: use App.read_attachment first.',
-            summary: 'Writes text into the description of a generic document.',
+                . 'findings from an analysed attachment, and/or links the document to a project (project_id). '
+                . 'Pass descript, project_id or both. Documents with attachments: use App.read_attachment first.',
+            summary: 'Writes the description of a generic document or links it to a project.',
         ));
 
         $toolsList->append(new AITool(
@@ -1192,7 +1198,9 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
         $params = $documentsTable->filter($filter);
 
+        // The search conditions of filter() reach the issuer and receiver titles, so join both (hasOne).
         $query = $currentUser->applyScope('index', $documentsTable->find())
+            ->contain(['Issuers', 'Receivers'])
             ->where($params['conditions'])
             ->orderBy(['Documents.dat_issue' => 'DESC', 'Documents.counter' => 'DESC']);
         if (!empty($arguments['project_id'])) {
@@ -1362,31 +1370,57 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             return;
         }
 
+        $data = [];
+
+        $projectId = trim((string)($arguments['project_id'] ?? ''));
+        if ($projectId !== '') {
+            if (!Plugin::isLoaded('Projects')) {
+                $event->setResult(['error' => 'Projects are not available.']);
+
+                return;
+            }
+            $projectsTable = TableRegistry::getTableLocator()->get('Projects.Projects');
+            $project = $currentUser->applyScope('index', $projectsTable->find())
+                ->select(['Projects.id', 'Projects.no', 'Projects.title'])
+                ->where(['Projects.id' => $projectId, 'Projects.owner_id' => $document->owner_id])
+                ->first();
+            if (!$project) {
+                $event->setResult(['error' => 'Project not found or access denied.']);
+
+                return;
+            }
+            $data['project_id'] = $project->id;
+        }
+
         $descript = trim((string)($arguments['descript'] ?? ''));
-        if ($descript === '') {
-            $event->setResult(['error' => 'descript argument is required.']);
+        if ($descript !== '') {
+            $mode = strtolower((string)($arguments['mode'] ?? 'replace'));
+            if (!in_array($mode, ['replace', 'append'], true)) {
+                $event->setResult(['error' => 'mode must be "replace" or "append".']);
+
+                return;
+            }
+
+            $current = trim((string)$document->descript);
+            if ($mode === 'append' && $current !== '') {
+                $descript = $current . "\n\n" . $descript;
+            }
+            $data['descript'] = $descript;
+        }
+
+        if ($data === []) {
+            $event->setResult(['error' => 'Pass descript, project_id or both.']);
 
             return;
         }
 
-        $mode = strtolower((string)($arguments['mode'] ?? 'replace'));
-        if (!in_array($mode, ['replace', 'append'], true)) {
-            $event->setResult(['error' => 'mode must be "replace" or "append".']);
-
-            return;
-        }
-
-        $current = trim((string)$document->descript);
-        if ($mode === 'append' && $current !== '') {
-            $descript = $current . "\n\n" . $descript;
-        }
-
-        $documentsTable->patchEntity($document, ['descript' => $descript]);
+        $documentsTable->patchEntity($document, $data);
         if (!$document->getErrors() && $documentsTable->save($document)) {
             $event->setResult([
                 'id' => $document->id,
                 'no' => $document->no,
-                'descript_length' => mb_strlen($descript),
+                'project_id' => $document->project_id,
+                'descript_length' => mb_strlen((string)$document->descript),
                 'view_url' => Router::url([
                     'plugin' => 'Documents', 'controller' => 'Documents', 'action' => 'view', $document->id,
                 ], true),

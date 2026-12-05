@@ -34,6 +34,8 @@ class DocumentsAIToolsEventsTest extends TestCase
         'plugin.Documents.DocumentsClients',
         'plugin.Documents.TravelOrders',
         'plugin.Documents.TravelOrdersExpenses',
+        'plugin.Projects.Projects',
+        'app.Logs',
     ];
 
     protected DocumentsAIToolsEvents $listener;
@@ -52,6 +54,7 @@ class DocumentsAIToolsEventsTest extends TestCase
     private const DOCUMENT_ID = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
     private const TRAVEL_ORDER_WAITING = 'a1b23456-7890-4bcd-8f12-345678901234';
     private const TRAVEL_ORDER_APPROVED = 'a2b23456-7890-4bcd-8f12-345678901234';
+    private const PROJECT_ID = '4dd53305-9715-4be4-b169-20defe113d2a';
 
     public function setUp(): void
     {
@@ -570,7 +573,33 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertEquals("This is a test\n\nFindings", $document->descript);
     }
 
-    public function testUpdateDocumentRequiresDescript(): void
+    public function testUpdateDocumentLinksProject(): void
+    {
+        $args = ['id' => self::DOCUMENT_ID, 'project_id' => self::PROJECT_ID];
+        $event = $this->makeEvent('Documents.update_document', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result));
+        $this->assertEquals(self::PROJECT_ID, $result['project_id']);
+
+        $document = TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID);
+        $this->assertEquals(self::PROJECT_ID, $document->project_id);
+        $this->assertEquals('This is a test', $document->descript, 'The description stays unchanged.');
+    }
+
+    public function testUpdateDocumentRejectsUnknownProject(): void
+    {
+        $args = ['id' => self::DOCUMENT_ID, 'project_id' => '00000000-0000-0000-0000-000000000000'];
+        $event = $this->makeEvent('Documents.update_document', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
+
+        $this->assertArrayHasKey('error', $event->getResult());
+        $document = TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID);
+        $this->assertNull($document->project_id);
+    }
+
+    public function testUpdateDocumentRequiresDescriptOrProject(): void
     {
         $args = ['id' => self::DOCUMENT_ID, 'descript' => '  '];
         $event = $this->makeEvent('Documents.update_document', $args);
@@ -828,6 +857,23 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertEquals('soglasje.pdf', $result[0]['attachments']);
         $this->assertStringContainsString('--- soglasje.pdf ---', $result[0]['attachments_text']);
         $this->assertStringContainsString('Elektro d.o.o. - DA', $result[0]['attachments_text']);
+    }
+
+    public function testReadCounterDocumentsSearchesTitleAndParties(): void
+    {
+        foreach (['First issued' => 1, 'SomeCompany Is Receiver' => 1, 'No such text' => 0] as $search => $count) {
+            $args = ['counter' => self::COUNTER_DOCUMENTS, 'search' => $search];
+            $event = $this->makeEvent('Documents.read_counter_documents', $args);
+            $this->listener->aiAssistantExecuteTool($event, 'Documents.read_counter_documents', $args);
+
+            $result = $event->getResult();
+            $this->assertArrayNotHasKey('error', $result, $search . ': ' . json_encode($result));
+            if ($count === 0) {
+                $this->assertSame(0, $result['total_documents'], $search);
+            } else {
+                $this->assertEquals(self::DOCUMENT_ID, $result[0]['id'], $search);
+            }
+        }
     }
 
     public function testReadCounterDocumentsOffsetBeyondEnd(): void

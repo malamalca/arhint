@@ -11,10 +11,12 @@ use Cake\Event\EventListenerInterface;
 use Cake\I18n\Date;
 use Cake\I18n\DateTime;
 use Cake\Log\Log;
+use Cake\ORM\Exception\PersistenceFailedException;
 use Cake\ORM\TableRegistry;
 use Cake\Routing\Exception\MissingRouteException;
 use Cake\Routing\Router;
 use Exception;
+use Projects\Lib\AuthorityRecorder;
 use Projects\Lib\AuthorityWorkflow;
 use Projects\Lib\KnowledgeBase\KbOperationApplier;
 use Projects\Lib\KnowledgeBase\KbService;
@@ -109,6 +111,81 @@ class ProjectsAIToolsEvents implements EventListenerInterface
             description: 'Writes text into the description field of a project. To change a part of the '
                 . 'existing description, read it with Projects.get_project first and send the whole new text '
                 . 'with mode "replace".',
+        ));
+
+        $toolsList->append(new AITool(
+            name: 'Projects.set_project_active',
+            arguments: [
+                'id' => [
+                    'type' => 'string',
+                    'description' => 'UUID of the project (or its number or title).',
+                ],
+                'active' => [
+                    'type' => 'boolean',
+                    'description' => 'false archives (closes) the project, true activates it again.',
+                ],
+                'note' => [
+                    'type' => 'string',
+                    'description' => 'Optional reason, added to the project log entry.',
+                ],
+            ],
+            description: 'Archives a finished project or activates an archived one again. An archived project '
+                . 'is hidden from the lists of active projects. The change is recorded in the project log.',
+        ));
+
+        $toolsList->append(new AITool(
+            name: 'Projects.add_authority_case',
+            arguments: [
+                'project_id' => ['type' => 'string', 'description' => 'UUID of the project.'],
+                'contact_id' => [
+                    'type' => 'string',
+                    'description' => 'UUID of the authority: a CRM company (Crm.search_contacts, kind C).',
+                ],
+                'title' => [
+                    'type' => 'string',
+                    'description' => 'Case title, usually the authority and the subject, e.g. "Občina Kranj (ceste)".',
+                ],
+                'reference' => ['type' => 'string', 'description' => 'Reference number of the authority.'],
+                'descript' => ['type' => 'string', 'description' => 'Note.'],
+                'exempt_reason' => [
+                    'type' => 'string',
+                    'description' => 'Reason why the opinion is not required; marks the case as exempt.',
+                ],
+            ],
+            description: 'Adds an authority case (one authority whose conditions or opinion the project needs) to '
+                . 'a project. Read the existing cases with Projects.get_project first and do not add one twice.',
+        ));
+
+        $toolsList->append(new AITool(
+            name: 'Projects.add_authority_event',
+            arguments: [
+                'case_id' => ['type' => 'string', 'description' => 'UUID of the case (Projects.get_project).'],
+                'kind' => [
+                    'type' => 'string',
+                    'enum' => array_keys(AuthorityWorkflow::kinds()),
+                    'description' => 'submission: application submitted; conditions: project conditions received; '
+                        . 'opinion: opinion received; request: supplement requested; supplement: supplement '
+                        . 'submitted; other: other response; void: invalidates a wrong event.',
+                ],
+                'event_date' => ['type' => 'string', 'description' => 'Date of the event, YYYY-MM-DD; default today.'],
+                'parent_id' => [
+                    'type' => 'string',
+                    'description' => 'Related event of the case. A response answers the open application by default; '
+                        . 'supplement needs its request; void needs the event it invalidates.',
+                ],
+                'date_due' => ['type' => 'string', 'description' => 'Deadline, YYYY-MM-DD (e.g. of a supplement).'],
+                'date_valid' => ['type' => 'string', 'description' => 'Validity of conditions or opinion, YYYY-MM-DD.'],
+                'descript' => ['type' => 'string', 'description' => 'Note; required for void (the reason).'],
+                'document_ids' => [
+                    'type' => 'array',
+                    'items' => ['type' => 'string'],
+                    'description' => 'Documents of the project with the response; required for conditions, opinion '
+                        . 'and request. A document must be linked to the project first.',
+                ],
+            ],
+            description: 'Records an event in the procedure of an authority case: an application, conditions, an '
+                . 'opinion, a supplement request or its supplement. Events are never edited: a wrong one is '
+                . 'invalidated with kind void. Returns the event and the new state of the case.',
         ));
 
         $toolsList->append(new AITool(
@@ -286,6 +363,9 @@ class ProjectsAIToolsEvents implements EventListenerInterface
                 'Projects.search_projects' => $this->executeSearchProjects($event, $arguments, $currentUser),
                 'Projects.get_project' => $this->executeGetProject($event, $arguments, $currentUser),
                 'Projects.update_project' => $this->executeUpdateProject($event, $arguments, $currentUser),
+                'Projects.set_project_active' => $this->executeSetProjectActive($event, $arguments, $currentUser),
+                'Projects.add_authority_case' => $this->executeAddAuthorityCase($event, $arguments, $currentUser),
+                'Projects.add_authority_event' => $this->executeAddAuthorityEvent($event, $arguments, $currentUser),
                 'Projects.get_project_tasks' => $this->executeGetProjectTasks($event, $arguments, $currentUser),
                 'Projects.get_task' => $this->executeGetTask($event, $arguments, $currentUser),
                 'Projects.create_task' => $this->executeCreateTask($event, $arguments, $currentUser),
@@ -527,6 +607,229 @@ class ProjectsAIToolsEvents implements EventListenerInterface
         } else {
             $event->setResult(['error' => 'Failed to update project.', 'errors' => $project->getErrors()]);
         }
+    }
+
+    /**
+     * Execute Projects.set_project_active tool: archive or activate a project and log the change.
+     *
+     * @param \Cake\Event\Event $event Event object.
+     * @param array<mixed> $arguments Tool arguments.
+     * @param mixed $currentUser Current user.
+     * @return void
+     */
+    private function executeSetProjectActive(Event $event, array $arguments, mixed $currentUser): void
+    {
+        // filter_var() turns a missing (null) value into false, so check that the argument was given at all.
+        $active = isset($arguments['active'])
+            ? filter_var($arguments['active'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+            : null;
+        if ($active === null) {
+            $event->setResult(['error' => 'active argument is required: true or false.']);
+
+            return;
+        }
+
+        /** @var \Projects\Model\Entity\Project|null $project */
+        $project = $this->loadAccessibleProject($currentUser, (string)($arguments['id'] ?? ''));
+        if (!$project) {
+            $event->setResult(['error' => 'Project not found or access denied.']);
+
+            return;
+        }
+
+        if (!$currentUser->can('edit', $project)) {
+            $event->setResult(['error' => 'You are not authorized to edit this project.']);
+
+            return;
+        }
+
+        $result = fn(bool $changed): array => [
+            'id' => $project->id,
+            'no' => $project->no,
+            'title' => $project->title,
+            'active' => (bool)$project->active,
+            'changed' => $changed,
+            'view_url' => $this->projectViewUrl((string)$project->id),
+        ];
+
+        if ((bool)$project->active === $active) {
+            $event->setResult($result(false));
+
+            return;
+        }
+
+        $projectsTable = TableRegistry::getTableLocator()->get('Projects.Projects');
+        $logsTable = TableRegistry::getTableLocator()->get('App.Logs');
+
+        $descript = $active ? 'Projekt ponovno aktiviran.' : 'Projekt arhiviran.';
+        $note = trim((string)($arguments['note'] ?? ''));
+        if ($note !== '') {
+            $descript .= ' ' . h($note);
+        }
+
+        $saved = $projectsTable->getConnection()->transactional(
+            function () use ($projectsTable, $logsTable, $project, $active, $descript, $currentUser): bool {
+                $projectsTable->patchEntity($project, ['active' => $active]);
+                if ($project->getErrors() || !$projectsTable->save($project)) {
+                    return false;
+                }
+
+                $log = $logsTable->newEntity([
+                    'model' => 'Project',
+                    'action' => 'Comment',
+                    'foreign_id' => $project->id,
+                    'user_id' => $currentUser->get('id'),
+                    'descript' => $descript,
+                ]);
+
+                return !$log->getErrors() && (bool)$logsTable->save($log);
+            },
+        );
+
+        $event->setResult($saved
+            ? $result(true)
+            : ['error' => 'Failed to update project.', 'errors' => $project->getErrors()]);
+    }
+
+    /**
+     * Execute Projects.add_authority_case tool.
+     *
+     * @param \Cake\Event\Event $event Event object.
+     * @param array<mixed> $arguments Tool arguments.
+     * @param mixed $currentUser Current user.
+     * @return void
+     */
+    private function executeAddAuthorityCase(Event $event, array $arguments, mixed $currentUser): void
+    {
+        $project = $this->loadAuthoritiesProject($event, $currentUser, (string)($arguments['project_id'] ?? ''));
+        if (!$project) {
+            return;
+        }
+
+        try {
+            $case = (new AuthorityRecorder())->addCase($project, $arguments, (string)$currentUser->get('id'));
+        } catch (PersistenceFailedException $e) {
+            $event->setResult(['error' => 'Failed to add the case.', 'errors' => $e->getEntity()->getErrors()]);
+
+            return;
+        }
+
+        $event->setResult([
+            'id' => $case->id,
+            'title' => $case->title,
+            'project_id' => $project->id,
+            'view_url' => $this->projectViewUrl((string)$project->id),
+        ]);
+    }
+
+    /**
+     * Execute Projects.add_authority_event tool.
+     *
+     * @param \Cake\Event\Event $event Event object.
+     * @param array<mixed> $arguments Tool arguments.
+     * @param mixed $currentUser Current user.
+     * @return void
+     */
+    private function executeAddAuthorityEvent(Event $event, array $arguments, mixed $currentUser): void
+    {
+        $case = TableRegistry::getTableLocator()->get('Projects.ProjectsAuthorityCases')->find()
+            ->where(['id' => (string)($arguments['case_id'] ?? '')])
+            ->first();
+        if (!$case) {
+            $event->setResult(['error' => 'Case not found.']);
+
+            return;
+        }
+        $project = $this->loadAuthoritiesProject($event, $currentUser, (string)$case->project_id);
+        if (!$project) {
+            return;
+        }
+
+        $kind = (string)($arguments['kind'] ?? '');
+        if (!isset(AuthorityWorkflow::kinds()[$kind])) {
+            $event->setResult([
+                'error' => 'kind must be one of: ' . implode(', ', array_keys(AuthorityWorkflow::kinds())) . '.',
+            ]);
+
+            return;
+        }
+
+        $documentIds = array_values(array_filter(
+            (array)($arguments['document_ids'] ?? []),
+            fn($id) => is_string($id) && $id !== '',
+        ));
+        $allowed = $currentUser->applyScope(
+            'index',
+            TableRegistry::getTableLocator()->get('Documents.Documents')->find(),
+        )
+            ->select(['Documents.id'])
+            ->where(['Documents.project_id' => $project->id, 'Documents.owner_id' => $project->owner_id])
+            ->all()
+            ->extract('id')
+            ->toList();
+
+        try {
+            $authorityEvent = (new AuthorityRecorder())->addEvent(
+                $project,
+                (string)$case->id,
+                ['kind' => $kind] + array_intersect_key(
+                    $arguments,
+                    array_flip(['event_date', 'parent_id', 'date_due', 'date_valid', 'descript']),
+                ),
+                $documentIds,
+                $allowed,
+                (string)$currentUser->get('id'),
+            );
+        } catch (PersistenceFailedException $e) {
+            $event->setResult(['error' => 'Failed to record the event.', 'errors' => $e->getEntity()->getErrors()]);
+
+            return;
+        }
+
+        $workflow = new AuthorityWorkflow();
+        $state = null;
+        foreach ($workflow->toAIArray($project, $workflow->cases((string)$project->id), [])['cases'] as $item) {
+            if ($item['id'] === $case->id) {
+                $state = ['status' => $item['status'], 'status_label' => $item['status_label']];
+            }
+        }
+
+        $event->setResult([
+            'id' => $authorityEvent->id,
+            'case_id' => $case->id,
+            'kind' => $authorityEvent->kind,
+            'sequence' => $authorityEvent->sequence,
+            'parent_id' => $authorityEvent->parent_id,
+            'event_date' => $authorityEvent->event_date,
+            'documents' => $documentIds,
+            'case_state' => $state,
+            'view_url' => $this->projectViewUrl((string)$project->id),
+        ]);
+    }
+
+    /**
+     * Load a project the user may record authority procedures in, or set the error result.
+     *
+     * @param \Cake\Event\Event $event Event object.
+     * @param mixed $currentUser Current user.
+     * @param string $projectId Project ID.
+     * @return \Projects\Model\Entity\Project|null
+     */
+    private function loadAuthoritiesProject(Event $event, mixed $currentUser, string $projectId): mixed
+    {
+        $project = $this->loadAccessibleProject($currentUser, $projectId);
+        if (!$project) {
+            $event->setResult(['error' => 'Project not found or access denied.']);
+
+            return null;
+        }
+        if (!$currentUser->can('authorities', $project)) {
+            $event->setResult(['error' => 'You are not authorized to record procedures of this project.']);
+
+            return null;
+        }
+
+        return $project;
     }
 
     /**
