@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "arhim-intranet": {
+      "type": "http",
+      "url": "https://intranet.arhim.si/mcp"
+    }
+  }
+}

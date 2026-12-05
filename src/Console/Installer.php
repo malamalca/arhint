@@ -68,7 +68,9 @@ class Installer
 
         if (file_exists($rootDir . '/config/app_local.php')) {
             require $rootDir . '/vendor/autoload.php';
-            require $rootDir . '/config/paths.php';
+            require_once $rootDir . '/config/paths.php';
+            // config/app.php calls the global env(), which otherwise only config/bootstrap.php loads.
+            require_once CAKE . 'functions.php';
 
             Configure::config('default', new PhpConfig());
             Configure::load('app', 'default', false);
@@ -131,7 +133,9 @@ class Installer
 
         if (file_exists($rootDir . '/config/app_local.php')) {
             require $rootDir . '/vendor/autoload.php';
-            require $rootDir . '/config/paths.php';
+            require_once $rootDir . '/config/paths.php';
+            // config/app.php calls the global env(), which otherwise only config/bootstrap.php loads.
+            require_once CAKE . 'functions.php';
 
             Configure::config('default', new PhpConfig());
             Configure::load('app', 'default', false);
