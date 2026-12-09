@@ -443,7 +443,7 @@ class MailFetch
         } finally {
             foreach ($tmpFiles as $tmp) {
                 if (is_file($tmp)) {
-                    @unlink($tmp);
+                    $this->quietly(fn(): bool => unlink($tmp));
                 }
             }
         }
@@ -511,7 +511,7 @@ class MailFetch
     {
         $charset = strtoupper(trim($charset)) ?: 'UTF-8';
         if (!in_array($charset, ['UTF-8', 'US-ASCII', 'ASCII'], true)) {
-            $converted = @iconv($charset, 'UTF-8//IGNORE', $text);
+            $converted = $this->quietly(fn(): string|false => iconv($charset, 'UTF-8//IGNORE', $text));
             if ($converted !== false) {
                 return $converted;
             }
@@ -521,8 +521,26 @@ class MailFetch
         }
 
         // Unknown or wrong charset: most local mail without one is Windows-1250.
-        $converted = @iconv('CP1250', 'UTF-8//IGNORE', $text);
+        $converted = $this->quietly(fn(): string|false => iconv('CP1250', 'UTF-8//IGNORE', $text));
 
         return $converted !== false ? $converted : mb_scrub($text, 'UTF-8');
+    }
+
+    /**
+     * Run a call whose PHP warnings are expected (an unknown charset of iconv, a temporary file already gone),
+     * so they are neither shown nor turned into exceptions; the caller checks the result instead.
+     *
+     * @template T
+     * @param callable(): T $call Call.
+     * @return T
+     */
+    protected function quietly(callable $call): mixed
+    {
+        set_error_handler(static fn(): bool => true);
+        try {
+            return $call();
+        } finally {
+            restore_error_handler();
+        }
     }
 }
