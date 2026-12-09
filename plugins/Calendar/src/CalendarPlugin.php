@@ -8,11 +8,11 @@ use Cake\Event\EventManagerInterface;
 use Cake\Routing\RouteBuilder;
 use Calendar\Event\CalendarAIToolsEvents;
 use Calendar\Event\CalendarEvents;
+use Calendar\Event\CalendarMcpEvents;
 
 /**
  * Plugin for Calendar
  */
-use Calendar\Event\CalendarMcpEvents;
 class CalendarPlugin extends BasePlugin
 {
     /**

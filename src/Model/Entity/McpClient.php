@@ -7,7 +7,7 @@ use Cake\ORM\Entity;
 
 /**
  * An OAuth client of the MCP server from the dynamic registration
- *. Its id is the `client_id`.
+ * . Its id is the `client_id`.
  *
  * @property string $id
  * @property string $name Name the client gave itself (not verified).

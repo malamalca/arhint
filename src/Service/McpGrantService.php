@@ -96,7 +96,12 @@ class McpGrantService
             'expires' => (new DateTime())->addDays(max(1, (int)Configure::read('Mcp.grantDays', 90))),
         ], ['guard' => false]);
         $grants->saveOrFail($grant);
-        Log::info(sprintf('MCP grant %s created for user %s (client %s).', $grant->id, $grant->user_id, $clientId ?? '-'));
+        Log::info(sprintf(
+            'MCP grant %s created for user %s (client %s).',
+            $grant->id,
+            $grant->user_id,
+            $clientId ?? '-',
+        ));
 
         return $grant;
     }

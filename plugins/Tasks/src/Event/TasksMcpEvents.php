@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Tasks\Event;
 
-use App\Mcp\Tool\DefinesAiBackedTools;
+use App\Mcp\Tool\DefinesAiBackedToolsTrait;
 use ArrayObject;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
@@ -14,7 +14,7 @@ use Cake\Event\EventListenerInterface;
  */
 class TasksMcpEvents implements EventListenerInterface
 {
-    use DefinesAiBackedTools;
+    use DefinesAiBackedToolsTrait;
 
     /**
      * @return array<string, mixed>

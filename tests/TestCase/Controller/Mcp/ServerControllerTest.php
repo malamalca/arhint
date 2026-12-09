@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Mcp;
 
+use App\Service\McpGrantService;
 use App\Test\TestCase\Mcp\McpTestTrait;
 use Cake\Core\Configure;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -107,7 +108,7 @@ class ServerControllerTest extends TestCase
     public function testRevokedGrantIsRefused(): void
     {
         [$grant, $token] = $this->grantWithToken();
-        (new \App\Service\McpGrantService())->revoke($grant);
+        (new McpGrantService())->revoke($grant);
         $this->asJson($token);
 
         $this->post('/mcp', json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping']));

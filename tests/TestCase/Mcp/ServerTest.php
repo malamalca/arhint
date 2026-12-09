@@ -9,6 +9,7 @@ use App\Mcp\Tool\WhoAmITool;
 use App\Mcp\ToolRegistry;
 use App\Model\Entity\McpGrant;
 use Cake\TestSuite\TestCase;
+use stdClass;
 
 /**
  * App\Mcp\Server Test Case
@@ -103,6 +104,6 @@ class ServerTest extends TestCase
     {
         $response = $this->call('ping');
 
-        $this->assertEquals(new \stdClass(), $response['result']);
+        $this->assertEquals(new stdClass(), $response['result']);
     }
 }

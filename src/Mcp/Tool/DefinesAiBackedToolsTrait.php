@@ -6,7 +6,7 @@ namespace App\Mcp\Tool;
 /**
  * Short constructors for the tools of a module that are backed by AI assistant tools (`AiBackedTool`).
  */
-trait DefinesAiBackedTools
+trait DefinesAiBackedToolsTrait
 {
     /**
      * A reading tool.

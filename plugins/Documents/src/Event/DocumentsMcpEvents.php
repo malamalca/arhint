@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Documents\Event;
 
-use App\Mcp\Tool\DefinesAiBackedTools;
+use App\Mcp\Tool\DefinesAiBackedToolsTrait;
 use ArrayObject;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
@@ -16,7 +16,7 @@ use Documents\Mcp\AttachmentTools;
  */
 class DocumentsMcpEvents implements EventListenerInterface
 {
-    use DefinesAiBackedTools;
+    use DefinesAiBackedToolsTrait;
 
     private const DATE = 'YYYY-MM-DD';
 
