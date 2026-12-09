@@ -130,6 +130,21 @@ return [
         'timeout' => 30,
     ],
     /*
+     * Import of unread e-mails as received documents, hourly from `bin/cake hourly`
+     * (all keys in plugins/Documents/config/config.php). Try it with `bin/cake documents mail_fetch --dry-run`.
+     */
+    'Documents' => [
+        'mailFetch' => [
+            'enabled' => false,
+            'host' => 'mail.example.com',
+            'username' => '',
+            'password' => '',
+            'verifyCert' => true,
+            'counterId' => '',
+            'userId' => '',
+        ],
+    ],
+    /*
      * MCP server (docs/MCP.md): lets Claude Desktop, claude.ai or Claude Code act as a user.
      *
      * - enabled     Turns on /mcp, the OAuth 2.1 endpoints and the "AI connections" page.
