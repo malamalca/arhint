@@ -125,6 +125,9 @@ git log -1 --format='%h %ad %s' --date=format:'%Y-%m-%d %H:%M'
 
 if [ "$DO_COMPOSER" -eq 1 ]; then
     step "composer install --no-dev"
+    if ! git ls-files --error-unmatch composer.lock >/dev/null 2>&1; then
+        warn "composer.lock is not in git: the server installs from its own copy, not the one used in development."
+    fi
     # --no-scripts: Installer::postInstall is for development checkouts; it makes
     # tmp/ and logs/ world-writable and would copy the development app_local.php.
     "$COMPOSER" install --no-dev --optimize-autoloader --no-interaction --no-progress --no-scripts
