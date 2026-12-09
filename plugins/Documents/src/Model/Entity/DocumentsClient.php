@@ -6,6 +6,7 @@ namespace Documents\Model\Entity;
 use App\Model\Entity\User;
 use Cake\ORM\Entity;
 use Cake\ORM\TableRegistry;
+use Crm\Model\Entity\Contact;
 
 /**
  * DocumentsClient Entity.
@@ -85,5 +86,41 @@ class DocumentsClient extends Entity
         }
 
         $this->person = $user->name;
+    }
+
+    /**
+     * Fill the party with the data of a CRM contact, as the contact picker of the edit form does: the
+     * title, numbers, primary address, account, email and phone. Contact data that is missing clears the
+     * field, so nothing of a previous party stays behind. The person is kept only for the same contact.
+     *
+     * @param \Crm\Model\Entity\Contact $contact Contact with PrimaryAddresses, PrimaryAccounts,
+     *  PrimaryEmails and PrimaryPhones.
+     * @return void
+     */
+    public function patchWithContact(Contact $contact): void
+    {
+        if ($this->contact_id !== $contact->id) {
+            $this->person = null;
+            $this->fax = null;
+        }
+        $this->contact_id = $contact->id;
+        $this->title = $contact->title;
+        $this->mat_no = $contact->mat_no;
+        $this->tax_no = $contact->tax_no;
+
+        $address = $contact->primary_address ?? null;
+        $this->street = $address?->street;
+        $this->city = $address?->city;
+        $this->zip = $address?->zip;
+        $this->country = $address?->country;
+        $this->country_code = $address?->country_code;
+
+        $account = $contact->primary_account ?? null;
+        $this->iban = $account?->iban;
+        $this->bic = $account?->bic;
+        $this->bank = $account?->bank;
+
+        $this->email = ($contact->primary_email ?? null)?->email;
+        $this->phone = ($contact->primary_phone ?? null)?->no;
     }
 }

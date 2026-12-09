@@ -79,6 +79,12 @@ class DocumentsMcpEvents implements EventListenerInterface
             'end' => $date('End of the period, on or before'),
             'month' => ['type' => 'string', 'description' => 'One month, YYYY-MM. Overrides start and end.'],
         ];
+        $invoiceClients = [
+            'issuer_contact_id' => $id('CRM contact to set as the issuer (supplier of a received invoice).'),
+            'receiver_contact_id' => $id('CRM contact to set as the receiver (customer of an issued invoice).'),
+            'buyer_contact_id' => $id('CRM contact to set as the buyer (payer) of an issued invoice when it '
+                . 'differs from the receiver.'),
+        ];
         $party = [
             'type' => 'object',
             'description' => 'Party data: title, street, zip, city, country, person, phone, email, tax_no, '
@@ -144,7 +150,9 @@ class DocumentsMcpEvents implements EventListenerInterface
                 'Create an invoice',
                 'Creates an invoice in a counter of kind Invoices, with line items (issued invoice) or tax '
                 . 'summaries (received invoice). The counter increments and the number is generated from its '
-                . 'mask. Not for offers, contracts or letters: use create_document.',
+                . 'mask. Our company is the issuer of an issued invoice and the receiver and buyer of a received '
+                . 'one; set the other parties with the *_contact_id arguments (search_contacts). Not for offers, '
+                . 'contracts or letters: use create_document.',
                 [
                     'counter_id' => $id('Counter id of kind Invoices.'),
                     'title' => $id('Title or subject.'),
@@ -183,8 +191,19 @@ class DocumentsMcpEvents implements EventListenerInterface
                             'required' => ['vat_id', 'vat_percent', 'base'],
                         ],
                     ],
-                ],
+                ] + $invoiceClients,
                 ['counter_id', 'title'],
+            ),
+            $this->write(
+                'set_invoice_clients',
+                'Documents.set_invoice_clients',
+                'Set invoice parties',
+                'Sets the issuer, receiver and/or buyer (payer) of an invoice from CRM contacts (search_contacts). '
+                . 'The title, numbers, primary address, account, email and phone of the contact replace the old '
+                . 'data of that party; the other parties stay. On an issued invoice the buyer follows a new '
+                . 'receiver unless it was a different client. Read the invoice first with get_invoice.',
+                ['id' => $id('Invoice id.')] + $invoiceClients,
+                ['id'],
             ),
             $this->write(
                 'add_invoice_item',
@@ -288,13 +307,17 @@ class DocumentsMcpEvents implements EventListenerInterface
                 'Documents.update_document',
                 'Update a document',
                 'Writes text into the description field of a generic document, e.g. requirements found in an '
-                . 'attachment, and/or links the document to a project. Pass descript, project_id or both. Read '
-                . 'the document first: mode "replace" overwrites the old text.',
+                . 'attachment, links the document to a project and/or sets its client from a CRM contact. Pass '
+                . 'at least one of descript, project_id, contact_id. Read the document first: mode "replace" '
+                . 'overwrites the old text.',
                 [
                     'id' => $id('Document id.'),
                     'descript' => $id('Text (HTML or plain).'),
                     'mode' => ['type' => 'string', 'enum' => ['replace', 'append'], 'default' => 'replace'],
                     'project_id' => $id('Project to link the document to (search_projects).'),
+                    'contact_id' => $id('CRM contact (search_contacts) to set as the client: the sender (issuer) '
+                        . 'of a received document, the receiver of an issued one. Its title, numbers, primary '
+                        . 'address, account, email and phone replace the old client data.'),
                 ],
                 ['id'],
             ),

@@ -14,6 +14,7 @@ use Cake\Routing\Route\DashedRoute;
 use Cake\Routing\Router;
 use Cake\TestSuite\TestCase;
 use Documents\Event\DocumentsAIToolsEvents;
+use Documents\Model\Entity\DocumentsClient;
 
 /**
  * Documents\Event\DocumentsAIToolsEvents Test Case
@@ -35,6 +36,11 @@ class DocumentsAIToolsEventsTest extends TestCase
         'plugin.Documents.TravelOrders',
         'plugin.Documents.TravelOrdersExpenses',
         'plugin.Projects.Projects',
+        'plugin.Crm.Contacts',
+        'plugin.Crm.ContactsAddresses',
+        'plugin.Crm.ContactsAccounts',
+        'plugin.Crm.ContactsEmails',
+        'plugin.Crm.ContactsPhones',
         'app.Logs',
     ];
 
@@ -55,6 +61,8 @@ class DocumentsAIToolsEventsTest extends TestCase
     private const TRAVEL_ORDER_WAITING = 'a1b23456-7890-4bcd-8f12-345678901234';
     private const TRAVEL_ORDER_APPROVED = 'a2b23456-7890-4bcd-8f12-345678901234';
     private const PROJECT_ID = '4dd53305-9715-4be4-b169-20defe113d2a';
+    private const CONTACT_PERSON = '49a90cfe-fda4-49ca-b7ec-ca50783b5a45';
+    private const CONTACT_OTHER_COMPANY = '49a90cfe-fda4-49ca-b7ec-ca50783b5a43';
 
     public function setUp(): void
     {
@@ -96,13 +104,13 @@ class DocumentsAIToolsEventsTest extends TestCase
     // aiAssistantTools — tool registration
     // -------------------------------------------------------------------------
 
-    public function testAiAssistantToolsRegisters21Tools(): void
+    public function testAiAssistantToolsRegisters22Tools(): void
     {
         $event = new Event('App.AIAssistant.tools');
         $toolsList = new ArrayObject();
         $this->listener->aiAssistantTools($event, $toolsList);
 
-        $this->assertCount(21, $toolsList);
+        $this->assertCount(22, $toolsList);
 
         $names = array_map(fn($t) => $t->name, iterator_to_array($toolsList));
         $this->assertContains('Documents.navigate_to_document', $names);
@@ -110,6 +118,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertContains('Documents.search_invoices', $names);
         $this->assertContains('Documents.get_invoice', $names);
         $this->assertContains('Documents.create_invoice', $names);
+        $this->assertContains('Documents.set_invoice_clients', $names);
         $this->assertContains('Documents.get_vat_rates', $names);
         $this->assertContains('Documents.add_invoice_item', $names);
         $this->assertContains('Documents.update_invoice_item', $names);
@@ -239,6 +248,192 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertIsArray($result);
         $this->assertArrayHasKey('id', $result);
         $this->assertEquals('Test Invoice', $result['title']);
+    }
+
+    public function testCreateReceivedInvoiceSetsOurCompanyAndTheIssuer(): void
+    {
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'Supplier invoice',
+            'issuer_contact_id' => self::CONTACT_PERSON,
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $this->assertEquals(self::CONTACT_PERSON, $result['clients']['issuer']['contact_id']);
+        $this->assertEquals(COMPANY_FIRST, $result['clients']['receiver']['contact_id']);
+        $this->assertEquals(COMPANY_FIRST, $result['clients']['buyer']['contact_id']);
+
+        $clients = $this->invoiceClients($result['id']);
+        $this->assertCount(3, $clients);
+        $this->assertEquals('Person Second', $clients['II']->title);
+        $this->assertEquals('Arhim d.o.o.', $clients['IV']->title);
+        $this->assertEquals('Slakova ulica 36', $clients['IV']->street);
+    }
+
+    public function testCreateIssuedInvoiceBuyerFollowsTheReceiver(): void
+    {
+        $this->setInvoicesCounterDirection('issued');
+
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'Our invoice',
+            'receiver_contact_id' => self::CONTACT_PERSON,
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+
+        $clients = $this->invoiceClients($result['id']);
+        $this->assertEquals(COMPANY_FIRST, $clients['II']->contact_id, 'Our company issues the invoice.');
+        $this->assertEquals(self::CONTACT_PERSON, $clients['IV']->contact_id);
+        $this->assertEquals(self::CONTACT_PERSON, $clients['BY']->contact_id);
+    }
+
+    public function testCreateInvoiceRejectsContactOfAnotherCompany(): void
+    {
+        $invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $before = $invoices->find()->count();
+
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'Supplier invoice',
+            'issuer_contact_id' => self::CONTACT_OTHER_COMPANY,
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $this->assertStringContainsString('issuer_contact_id', $event->getResult()['error'] ?? '');
+        $this->assertSame($before, $invoices->find()->count());
+    }
+
+    // -------------------------------------------------------------------------
+    // set_invoice_clients
+    // -------------------------------------------------------------------------
+
+    public function testSetInvoiceClientsReplacesOnlyTheGivenParty(): void
+    {
+        $args = ['id' => self::INVOICE_RECEIVED, 'issuer_contact_id' => self::CONTACT_PERSON];
+        $event = $this->makeEvent('Documents.set_invoice_clients', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.set_invoice_clients', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $this->assertEquals(['issuer'], $result['changed']);
+
+        $clients = $this->invoiceClients(self::INVOICE_RECEIVED);
+        $this->assertCount(3, $clients, 'The parties are updated in place, not duplicated.');
+        $this->assertEquals('c628ae1b-f846-4818-a043-fb945ebbfdb7', $clients['II']->id);
+        $this->assertEquals(self::CONTACT_PERSON, $clients['II']->contact_id);
+        $this->assertEquals('Person Second', $clients['II']->title);
+        $this->assertNull($clients['IV']->contact_id, 'The receiver stays unchanged.');
+        $this->assertNull($clients['BY']->contact_id, 'The buyer of a received invoice does not follow.');
+    }
+
+    public function testSetInvoiceClientsBuyerFollowsReceiverOfIssuedInvoice(): void
+    {
+        $this->setInvoicesCounterDirection('issued');
+
+        $args = ['id' => self::INVOICE_RECEIVED, 'receiver_contact_id' => self::CONTACT_PERSON];
+        $event = $this->makeEvent('Documents.set_invoice_clients', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.set_invoice_clients', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $this->assertEquals(['receiver', 'buyer'], $result['changed']);
+
+        $clients = $this->invoiceClients(self::INVOICE_RECEIVED);
+        $this->assertEquals(self::CONTACT_PERSON, $clients['IV']->contact_id);
+        $this->assertEquals(self::CONTACT_PERSON, $clients['BY']->contact_id);
+    }
+
+    public function testSetInvoiceClientsKeepsADifferentBuyer(): void
+    {
+        $this->setInvoicesCounterDirection('issued');
+        TableRegistry::getTableLocator()->get('Documents.DocumentsClients')
+            ->updateAll(['contact_id' => COMPANY_FIRST], ['id' => 'c628ae1b-f846-4818-a043-fb945ebbfdb9']);
+
+        $args = ['id' => self::INVOICE_RECEIVED, 'receiver_contact_id' => self::CONTACT_PERSON];
+        $event = $this->makeEvent('Documents.set_invoice_clients', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.set_invoice_clients', $args);
+
+        $this->assertEquals(['receiver'], $event->getResult()['changed']);
+        $clients = $this->invoiceClients(self::INVOICE_RECEIVED);
+        $this->assertEquals(self::CONTACT_PERSON, $clients['IV']->contact_id);
+        $this->assertEquals(COMPANY_FIRST, $clients['BY']->contact_id);
+    }
+
+    public function testSetInvoiceClientsSetsTheBuyer(): void
+    {
+        $args = ['id' => self::INVOICE_RECEIVED, 'buyer_contact_id' => COMPANY_FIRST];
+        $event = $this->makeEvent('Documents.set_invoice_clients', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.set_invoice_clients', $args);
+
+        $this->assertArrayNotHasKey('error', $event->getResult());
+        $clients = $this->invoiceClients(self::INVOICE_RECEIVED);
+        $this->assertEquals(COMPANY_FIRST, $clients['BY']->contact_id);
+        $this->assertEquals('SI56 2420 3901 0691 883', $clients['BY']->iban);
+    }
+
+    public function testSetInvoiceClientsRequiresAContact(): void
+    {
+        $args = ['id' => self::INVOICE_RECEIVED];
+        $event = $this->makeEvent('Documents.set_invoice_clients', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.set_invoice_clients', $args);
+
+        $this->assertArrayHasKey('error', $event->getResult());
+    }
+
+    public function testSetInvoiceClientsRejectsContactOfAnotherCompany(): void
+    {
+        $args = ['id' => self::INVOICE_RECEIVED, 'issuer_contact_id' => self::CONTACT_PERSON,
+            'buyer_contact_id' => self::CONTACT_OTHER_COMPANY];
+        $event = $this->makeEvent('Documents.set_invoice_clients', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.set_invoice_clients', $args);
+
+        $this->assertStringContainsString('buyer_contact_id', $event->getResult()['error'] ?? '');
+        $clients = $this->invoiceClients(self::INVOICE_RECEIVED);
+        $this->assertNull($clients['II']->contact_id, 'Nothing is saved.');
+    }
+
+    public function testSetInvoiceClientsNotFound(): void
+    {
+        $args = ['id' => '00000000-0000-0000-0000-000000000000', 'issuer_contact_id' => self::CONTACT_PERSON];
+        $event = $this->makeEvent('Documents.set_invoice_clients', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.set_invoice_clients', $args);
+
+        $this->assertArrayHasKey('error', $event->getResult());
+    }
+
+    /**
+     * The parties of an invoice by kind (II, IV, BY).
+     *
+     * @param string $invoiceId Invoice id.
+     * @return array<string, \Documents\Model\Entity\DocumentsClient>
+     */
+    private function invoiceClients(string $invoiceId): array
+    {
+        $clients = [];
+        $rows = TableRegistry::getTableLocator()->get('Documents.DocumentsClients')->find()
+            ->where(['document_id' => $invoiceId])
+            ->all();
+        foreach ($rows as $client) {
+            $this->assertInstanceOf(DocumentsClient::class, $client);
+            $this->assertArrayNotHasKey((string)$client->kind, $clients, 'One party of each kind.');
+            $clients[(string)$client->kind] = $client;
+        }
+
+        return $clients;
+    }
+
+    private function setInvoicesCounterDirection(string $direction): void
+    {
+        TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->updateAll(['direction' => $direction], ['id' => self::COUNTER_INVOICES_RECEIVED]);
     }
 
     public function testCreateInvoiceRejectsDocumentsCounter(): void
@@ -580,7 +775,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
 
         $result = $event->getResult();
-        $this->assertArrayNotHasKey('error', $result, json_encode($result));
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
         $this->assertEquals(self::PROJECT_ID, $result['project_id']);
 
         $document = TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID);
@@ -615,6 +810,79 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
 
         $this->assertArrayHasKey('error', $event->getResult());
+    }
+
+    public function testUpdateDocumentSetsReceiverOfIssuedDocument(): void
+    {
+        $args = ['id' => self::DOCUMENT_ID, 'contact_id' => COMPANY_FIRST];
+        $event = $this->makeEvent('Documents.update_document', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $this->assertEquals(
+            ['side' => 'receiver', 'contact_id' => COMPANY_FIRST, 'title' => 'Arhim d.o.o.'],
+            $result['client'],
+        );
+
+        $clients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
+        $receiverQuery = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'IV']);
+        $this->assertSame(1, $receiverQuery->count(), 'The receiver is updated in place, not duplicated.');
+        $receiver = $receiverQuery->firstOrFail();
+        $this->assertEquals('c628ae1b-f846-4818-a043-fb945ebbfdc1', $receiver->id);
+        $this->assertEquals(COMPANY_FIRST, $receiver->contact_id);
+        $this->assertEquals('Arhim d.o.o.', $receiver->title);
+        $this->assertEquals('Slakova ulica 36', $receiver->street);
+        $this->assertEquals('Trebnje', $receiver->city);
+        $this->assertEquals('info@arhim.si', $receiver->email);
+        $this->assertEquals('041 891 824', $receiver->phone);
+        $this->assertEquals('SI56 2420 3901 0691 883', $receiver->iban);
+
+        $issuer = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'II'])->firstOrFail();
+        $this->assertNull($issuer->contact_id, 'The issuer of an issued document stays unchanged.');
+
+        $document = TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID);
+        $this->assertEquals('This is a test', $document->descript, 'The description stays unchanged.');
+    }
+
+    public function testUpdateDocumentSetsIssuerOfReceivedDocument(): void
+    {
+        $counters = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters');
+        $counters->updateAll(['direction' => 'received'], ['id' => self::COUNTER_DOCUMENTS]);
+
+        $personId = '49a90cfe-fda4-49ca-b7ec-ca50783b5a45';
+        $args = ['id' => self::DOCUMENT_ID, 'contact_id' => $personId, 'project_id' => self::PROJECT_ID];
+        $event = $this->makeEvent('Documents.update_document', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $this->assertEquals('issuer', $result['client']['side']);
+        $this->assertEquals(self::PROJECT_ID, $result['project_id']);
+
+        $clients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
+        $issuer = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'II'])->firstOrFail();
+        $this->assertEquals($personId, $issuer->contact_id);
+        $this->assertEquals('Person Second', $issuer->title);
+        $this->assertNull($issuer->street, 'Data the contact lacks is cleared.');
+
+        $receiver = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'IV'])->firstOrFail();
+        $this->assertNull($receiver->contact_id, 'The receiver of a received document stays unchanged.');
+    }
+
+    public function testUpdateDocumentRejectsContactOfAnotherCompany(): void
+    {
+        $args = ['id' => self::DOCUMENT_ID, 'contact_id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a43',
+            'descript' => 'x'];
+        $event = $this->makeEvent('Documents.update_document', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
+
+        $this->assertArrayHasKey('error', $event->getResult());
+        $receiver = TableRegistry::getTableLocator()->get('Documents.DocumentsClients')
+            ->get('c628ae1b-f846-4818-a043-fb945ebbfdc1');
+        $this->assertNull($receiver->contact_id);
+        $document = TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID);
+        $this->assertEquals('This is a test', $document->descript, 'Nothing is saved.');
     }
 
     public function testUpdateDocumentNotFound(): void
@@ -867,7 +1135,7 @@ class DocumentsAIToolsEventsTest extends TestCase
             $this->listener->aiAssistantExecuteTool($event, 'Documents.read_counter_documents', $args);
 
             $result = $event->getResult();
-            $this->assertArrayNotHasKey('error', $result, $search . ': ' . json_encode($result));
+            $this->assertArrayNotHasKey('error', $result, $search . ': ' . json_encode($result, JSON_THROW_ON_ERROR));
             if ($count === 0) {
                 $this->assertSame(0, $result['total_documents'], $search);
             } else {

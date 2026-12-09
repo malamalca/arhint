@@ -40,6 +40,11 @@ class DocumentsMcpEventsTest extends TestCase
         'plugin.Documents.DocumentsClients',
         'plugin.Documents.TravelOrders',
         'plugin.Documents.TravelOrdersExpenses',
+        'plugin.Crm.Contacts',
+        'plugin.Crm.ContactsAddresses',
+        'plugin.Crm.ContactsAccounts',
+        'plugin.Crm.ContactsEmails',
+        'plugin.Crm.ContactsPhones',
     ];
 
     private const COUNTER_INVOICES_RECEIVED = '1d53bc5b-de2d-4e85-b13b-81b39a97fc88';
@@ -104,7 +109,8 @@ class DocumentsMcpEventsTest extends TestCase
         foreach (
             [
                 'list_document_counters', 'get_vat_rates', 'search_invoices', 'get_invoice', 'get_invoice_report',
-                'create_invoice', 'add_invoice_item', 'update_invoice_item', 'delete_invoice_item',
+                'create_invoice', 'set_invoice_clients', 'add_invoice_item', 'update_invoice_item',
+                'delete_invoice_item',
                 'search_documents', 'get_document', 'read_counter_documents', 'create_document', 'update_document',
                 'search_travel_orders', 'get_travel_order', 'create_travel_order', 'add_travel_expense',
                 'submit_travel_order', 'send_document_email',
@@ -174,6 +180,21 @@ class DocumentsMcpEventsTest extends TestCase
         $this->assertFalse($result['data']['dry_run']);
         $this->assertSame($before + 1, $invoices->find()->count());
         $this->assertTrue($invoices->exists(['id' => $result['data']['result']['id']]));
+    }
+
+    public function testSetInvoiceClientsDefaultsToDryRun(): void
+    {
+        $result = $this->callTool('set_invoice_clients', [
+            'id' => self::INVOICE_RECEIVED,
+            'issuer_contact_id' => COMPANY_FIRST,
+        ]);
+
+        $this->assertFalse($result['error'], $result['text']);
+        $this->assertTrue($result['data']['dry_run']);
+        $this->assertSame(COMPANY_FIRST, $result['data']['result']['clients']['issuer']['contact_id']);
+        $issuer = TableRegistry::getTableLocator()->get('Documents.DocumentsClients')
+            ->get('c628ae1b-f846-4818-a043-fb945ebbfdb7');
+        $this->assertNull($issuer->contact_id, 'Nothing was stored.');
     }
 
     public function testExecutorErrorIsAToolError(): void

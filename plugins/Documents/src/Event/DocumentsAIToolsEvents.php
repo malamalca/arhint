@@ -9,6 +9,7 @@ use App\Mailer\ArhintMailer;
 use ArrayObject;
 use Cake\Core\Plugin;
 use Cake\Database\Expression\QueryExpression;
+use Cake\Datasource\EntityInterface;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
 use Cake\I18n\Date;
@@ -16,9 +17,11 @@ use Cake\I18n\DateTime;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
+use Crm\Model\Entity\Contact;
 use Documents\Lib\DocumentsExport;
 use Documents\Lib\InvoicesExport;
 use Documents\Lib\TravelOrdersExport;
+use Documents\Model\Entity\DocumentsClient;
 use Documents\Model\Entity\TravelOrder;
 
 class DocumentsAIToolsEvents implements EventListenerInterface
@@ -184,14 +187,29 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                         . 'vat_id (string — UUID from the VAT rates table), '
                         . 'vat_percent (number), base (number).',
                 ],
-            ],
+            ] + self::invoiceClientArguments(),
             description: 'Creates a new invoice with optional line items (issued) or tax summaries (received). '
                 . 'Only for counters of kind Invoices; for other counters (offers, contracts, letters) '
                 . 'use Documents.create_document. '
                 . 'Auto-increments the counter and generates the document number via the counter mask. '
+                . 'Our company is the issuer of an issued invoice and the receiver and buyer of a received '
+                . 'one; set the other parties with the *_contact_id arguments (Crm.search_contacts). '
                 . 'Use Documents.get_vat_rates to look up valid vat_id values. '
-                . 'Returns the new invoice id and number.',
+                . 'Returns the new invoice id, number and parties.',
             summary: 'Creates an invoice, only in a counter of kind Invoices.',
+        ));
+
+        $toolsList->append(new AITool(
+            name: 'Documents.set_invoice_clients',
+            arguments: [
+                'id' => ['type' => 'string', 'description' => 'UUID of the invoice.'],
+            ] + self::invoiceClientArguments(),
+            description: 'Sets the parties of an invoice from CRM contacts (Crm.search_contacts): issuer, '
+                . 'receiver and/or buyer (payer). The title, numbers, primary address, account, email and phone '
+                . 'of the contact replace the old data of that party; the other parties stay. On an issued '
+                . 'invoice the buyer follows a new receiver unless it was a different client. Read the invoice '
+                . 'first with Documents.get_invoice.',
+            summary: 'Sets the issuer, receiver or buyer of an invoice from CRM contacts.',
         ));
 
         $toolsList->append(new AITool(
@@ -410,11 +428,18 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                     'type' => 'string',
                     'description' => 'UUID of the project to link the document to (from Projects.search_projects).',
                 ],
+                'contact_id' => [
+                    'type' => 'string',
+                    'description' => 'UUID of the CRM contact (from Crm.search_contacts) to set as the client: '
+                        . 'the sender (issuer) of a received document, the receiver of an issued one. Its title, '
+                        . 'numbers, primary address, account, email and phone replace the old client data.',
+                ],
             ],
             description: 'Writes text into the description field of a generic document, e.g. requirements and '
-                . 'findings from an analysed attachment, and/or links the document to a project (project_id). '
-                . 'Pass descript, project_id or both. Documents with attachments: use App.read_attachment first.',
-            summary: 'Writes the description of a generic document or links it to a project.',
+                . 'findings from an analysed attachment, links the document to a project (project_id) and/or '
+                . 'sets its client from a CRM contact (contact_id). Pass at least one of descript, project_id, '
+                . 'contact_id. Documents with attachments: use App.read_attachment first.',
+            summary: 'Writes the description of a generic document, links it to a project or sets its client.',
         ));
 
         $toolsList->append(new AITool(
@@ -580,6 +605,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             'Documents.search_invoices' => $this->executeSearchInvoices($event, $arguments, $currentUser),
             'Documents.get_invoice' => $this->executeGetInvoice($event, $arguments, $currentUser),
             'Documents.create_invoice' => $this->executeCreateInvoice($event, $arguments, $currentUser),
+            'Documents.set_invoice_clients' => $this->executeSetInvoiceClients($event, $arguments, $currentUser),
             'Documents.add_invoice_item' => $this->executeAddInvoiceItem($event, $arguments, $currentUser),
             'Documents.update_invoice_item' => $this->executeUpdateInvoiceItem($event, $arguments, $currentUser),
             'Documents.delete_invoice_item' => $this->executeDeleteInvoiceItem($event, $arguments, $currentUser),
@@ -895,10 +921,41 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             $invoice->doc_type = $counter->doc_type;
         }
 
+        $contacts = $this->findClientContacts($event, $arguments, $currentUser, (string)$invoice->owner_id);
+        if ($contacts === null) {
+            return;
+        }
+
+        // The parties start as in the edit form: our company issues an issued invoice and receives and pays
+        // a received one. On an issued invoice the buyer is the receiver unless another one is given.
+        /** @var \Documents\Model\Table\DocumentsClientsTable $clientsTable */
+        $clientsTable = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
+        foreach (self::CLIENT_KINDS as $side => $kind) {
+            $invoice->set($side, $clientsTable->newEntity(['kind' => $kind, 'model' => 'Invoice']));
+        }
+        if ($counter->direction === 'issued') {
+            $invoice->issuer->patchWithAuth($currentUser);
+            if (isset($contacts['receiver']) && !isset($contacts['buyer'])) {
+                $contacts['buyer'] = $contacts['receiver'];
+            }
+        } elseif ($counter->direction === 'received') {
+            $invoice->receiver->patchWithAuth($currentUser);
+            $invoice->buyer->patchWithAuth($currentUser);
+        }
+        foreach ($contacts as $side => $contact) {
+            $this->setClientFromContact($invoice, $side, $contact, 'Invoice');
+        }
+        $associated = [...$associated, 'Issuers', 'Receivers', 'Buyers'];
+
         $invoice->getNextCounterNo();
 
         if (!$invoice->getErrors() && $invoicesTable->save($invoice, ['associated' => $associated])) {
-            $event->setResult(['id' => $invoice->id, 'no' => $invoice->get('no'), 'title' => $invoice->get('title')]);
+            $event->setResult([
+                'id' => $invoice->id,
+                'no' => $invoice->get('no'),
+                'title' => $invoice->get('title'),
+                'clients' => $this->describeClients($invoice),
+            ]);
         } else {
             $event->setResult(['error' => 'Failed to create invoice.', 'errors' => $invoice->getErrors()]);
         }
@@ -1355,6 +1412,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
 
         /** @var \Documents\Model\Entity\Document|null $document */
         $document = $documentsTable->find()
+            ->contain(['DocumentsCounters', 'Issuers', 'Receivers'])
             ->where(['Documents.id' => $arguments['id'] ?? ''])
             ->first();
 
@@ -1371,6 +1429,21 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         $data = [];
+
+        // The client of a received document is its sender (issuer), of an issued one its receiver.
+        $clientSide = null;
+        $contactId = trim((string)($arguments['contact_id'] ?? ''));
+        if ($contactId !== '') {
+            $contact = $this->findOwnContact($currentUser, $contactId, (string)$document->owner_id);
+            if ($contact === null) {
+                $event->setResult(['error' => 'Contact not found or access denied. Nothing was saved.']);
+
+                return;
+            }
+
+            $clientSide = $document->documents_counter?->direction === 'received' ? 'issuer' : 'receiver';
+            $this->setClientFromContact($document, $clientSide, $contact, 'Document');
+        }
 
         $projectId = trim((string)($arguments['project_id'] ?? ''));
         if ($projectId !== '') {
@@ -1408,23 +1481,36 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             $data['descript'] = $descript;
         }
 
-        if ($data === []) {
-            $event->setResult(['error' => 'Pass descript, project_id or both.']);
+        if ($data === [] && $clientSide === null) {
+            $event->setResult(['error' => 'Pass descript, project_id, contact_id or a combination.']);
 
             return;
         }
 
         $documentsTable->patchEntity($document, $data);
-        if (!$document->getErrors() && $documentsTable->save($document)) {
-            $event->setResult([
+        $saved = !$document->getErrors() && $documentsTable->save($document, [
+            'associated' => $clientSide === 'issuer' ? ['Issuers'] : ($clientSide === 'receiver' ? ['Receivers'] : []),
+        ]);
+        if ($saved) {
+            $result = [
                 'id' => $document->id,
                 'no' => $document->no,
                 'project_id' => $document->project_id,
                 'descript_length' => mb_strlen((string)$document->descript),
-                'view_url' => Router::url([
-                    'plugin' => 'Documents', 'controller' => 'Documents', 'action' => 'view', $document->id,
-                ], true),
-            ]);
+            ];
+            if ($clientSide !== null) {
+                /** @var \Documents\Model\Entity\DocumentsClient $client */
+                $client = $document->get($clientSide);
+                $result['client'] = [
+                    'side' => $clientSide,
+                    'contact_id' => $client->contact_id,
+                    'title' => $client->title,
+                ];
+            }
+            $result['view_url'] = Router::url([
+                'plugin' => 'Documents', 'controller' => 'Documents', 'action' => 'view', $document->id,
+            ], true);
+            $event->setResult($result);
         } else {
             $event->setResult(['error' => 'Failed to update document.', 'errors' => $document->getErrors()]);
         }
@@ -1642,6 +1728,204 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 'error' => 'Failed to create document. Nothing was saved.',
                 'errors' => $document->getErrors(),
             ]);
+        }
+    }
+
+    /**
+     * Kinds of the parties (DocumentsClients) by the name of their association property.
+     */
+    private const CLIENT_KINDS = ['issuer' => 'II', 'receiver' => 'IV', 'buyer' => 'BY'];
+
+    /**
+     * Arguments that set the parties of an invoice from CRM contacts.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private static function invoiceClientArguments(): array
+    {
+        $describe = fn(string $party): array => [
+            'type' => 'string',
+            'description' => sprintf('UUID of the CRM contact (Crm.search_contacts) to set as the %s.', $party),
+        ];
+
+        return [
+            'issuer_contact_id' => $describe('issuer (supplier of a received invoice)'),
+            'receiver_contact_id' => $describe('receiver (customer of an issued invoice)'),
+            'buyer_contact_id' => $describe('buyer (payer) of an issued invoice when it differs from the receiver'),
+        ];
+    }
+
+    /**
+     * Load a CRM contact of the given company, with the data a document party takes from it.
+     *
+     * @param mixed $currentUser Current user.
+     * @param string $contactId Contact UUID.
+     * @param string $ownerId Company the contact must belong to (owner of the document).
+     * @return \Crm\Model\Entity\Contact|null Null when Crm is not loaded or the contact is not found.
+     */
+    private function findOwnContact(mixed $currentUser, string $contactId, string $ownerId): ?Contact
+    {
+        if ($contactId === '' || !Plugin::isLoaded('Crm')) {
+            return null;
+        }
+
+        /** @var \Crm\Model\Entity\Contact|null $contact */
+        $contact = $currentUser->applyScope('index', TableRegistry::getTableLocator()->get('Crm.Contacts')->find())
+            ->contain(['PrimaryAddresses', 'PrimaryAccounts', 'PrimaryEmails', 'PrimaryPhones'])
+            ->where(['Contacts.id' => $contactId, 'Contacts.owner_id' => $ownerId])
+            ->first();
+
+        return $contact;
+    }
+
+    /**
+     * Fill a party of a document or invoice from a CRM contact. The existing party is updated in place, so
+     * no second row of the same kind is created; a missing one is created.
+     *
+     * @param \Cake\Datasource\EntityInterface $document Document or invoice with the party contained.
+     * @param string $side Association property: issuer, receiver or buyer.
+     * @param \Crm\Model\Entity\Contact $contact Contact from findOwnContact().
+     * @param string $model Model of a new party: Document or Invoice.
+     * @return \Documents\Model\Entity\DocumentsClient
+     */
+    private function setClientFromContact(
+        EntityInterface $document,
+        string $side,
+        Contact $contact,
+        string $model,
+    ): DocumentsClient {
+        $client = $document->get($side);
+        if (!$client instanceof DocumentsClient) {
+            /** @var \Documents\Model\Entity\DocumentsClient $client */
+            $client = TableRegistry::getTableLocator()->get('Documents.DocumentsClients')
+                ->newEntity(['kind' => self::CLIENT_KINDS[$side], 'model' => $model]);
+        }
+        $client->patchWithContact($contact);
+        $document->set($side, $client);
+        $document->setDirty($side, true);
+
+        return $client;
+    }
+
+    /**
+     * Load the contacts of the arguments issuer_contact_id, receiver_contact_id and buyer_contact_id.
+     *
+     * @param \Cake\Event\Event $event Event object; receives the error when a contact is not found.
+     * @param array<mixed> $arguments Tool arguments.
+     * @param mixed $currentUser Current user.
+     * @param string $ownerId Company the contacts must belong to.
+     * @return array<string, \Crm\Model\Entity\Contact>|null Contacts by party, null after an error.
+     */
+    private function findClientContacts(Event $event, array $arguments, mixed $currentUser, string $ownerId): ?array
+    {
+        $contacts = [];
+        foreach (array_keys(self::CLIENT_KINDS) as $side) {
+            $contactId = trim((string)($arguments[$side . '_contact_id'] ?? ''));
+            if ($contactId === '') {
+                continue;
+            }
+            $contact = $this->findOwnContact($currentUser, $contactId, $ownerId);
+            if ($contact === null) {
+                $event->setResult([
+                    'error' => sprintf('%s_contact_id: contact not found or access denied. Nothing was saved.', $side),
+                ]);
+
+                return null;
+            }
+            $contacts[$side] = $contact;
+        }
+
+        return $contacts;
+    }
+
+    /**
+     * The parties of an invoice for a tool result.
+     *
+     * @param \Cake\Datasource\EntityInterface $invoice Invoice with Issuers, Receivers and Buyers.
+     * @return array<string, array<string, string|null>|null>
+     */
+    private function describeClients(EntityInterface $invoice): array
+    {
+        $ret = [];
+        foreach (array_keys(self::CLIENT_KINDS) as $side) {
+            $client = $invoice->get($side);
+            $ret[$side] = $client instanceof DocumentsClient
+                ? ['contact_id' => $client->contact_id, 'title' => $client->title]
+                : null;
+        }
+
+        return $ret;
+    }
+
+    /**
+     * Execute Documents.set_invoice_clients tool.
+     *
+     * @param \Cake\Event\Event $event Event object.
+     * @param array<mixed> $arguments Tool arguments.
+     * @param mixed $currentUser Current user.
+     * @return void
+     */
+    private function executeSetInvoiceClients(Event $event, array $arguments, mixed $currentUser): void
+    {
+        $invoiceId = (string)($arguments['id'] ?? '');
+        /** @var \Documents\Model\Entity\Invoice|null $invoice */
+        $invoice = $invoiceId === '' ? null : $currentUser
+            ->applyScope('index', TableRegistry::getTableLocator()->get('Documents.Invoices')->find())
+            ->contain(['DocumentsCounters', 'Issuers', 'Receivers', 'Buyers'])
+            ->where(['Invoices.id' => $invoiceId])
+            ->first();
+        if (!$invoice) {
+            $event->setResult(['error' => 'Invoice not found or access denied.']);
+
+            return;
+        }
+        if (!$currentUser->can('edit', $invoice)) {
+            $event->setResult(['error' => 'You are not authorized to edit this invoice.']);
+
+            return;
+        }
+
+        $contacts = $this->findClientContacts($event, $arguments, $currentUser, (string)$invoice->owner_id);
+        if ($contacts === null) {
+            return;
+        }
+        if ($contacts === []) {
+            $event->setResult(['error' => 'Pass issuer_contact_id, receiver_contact_id, buyer_contact_id or a '
+                . 'combination. Nothing was saved.']);
+
+            return;
+        }
+
+        // As in the edit form, the buyer of an issued invoice follows the receiver unless it is a client of its own.
+        $buyerContactId = $invoice->buyer?->contact_id;
+        if (
+            isset($contacts['receiver']) && !isset($contacts['buyer'])
+            && $invoice->documents_counter?->direction === 'issued'
+            && (empty($buyerContactId) || $buyerContactId === $invoice->receiver?->contact_id)
+        ) {
+            $contacts['buyer'] = $contacts['receiver'];
+        }
+
+        $associated = [];
+        foreach ($contacts as $side => $contact) {
+            $this->setClientFromContact($invoice, $side, $contact, 'Invoice');
+            $associated[] = ucfirst($side) . 's';
+        }
+
+        /** @var \Documents\Model\Table\InvoicesTable $invoicesTable */
+        $invoicesTable = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        if ($invoicesTable->save($invoice, ['associated' => $associated])) {
+            $event->setResult([
+                'id' => $invoice->id,
+                'no' => $invoice->no,
+                'changed' => array_keys($contacts),
+                'clients' => $this->describeClients($invoice),
+                'view_url' => Router::url([
+                    'plugin' => 'Documents', 'controller' => 'Invoices', 'action' => 'view', $invoice->id,
+                ], true),
+            ]);
+        } else {
+            $event->setResult(['error' => 'Failed to update invoice clients.', 'errors' => $invoice->getErrors()]);
         }
     }
 
