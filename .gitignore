@@ -36,6 +36,8 @@ Thumbs.db
 #######################
 # PHPUnit
 *.lock
+# The app installs exactly the locked versions on the server (bin/deploy.sh).
+!composer.lock
 *.cache
 .phpunit.cache
 tests.sqlite
