@@ -244,7 +244,8 @@ class Ledger
      */
     public function openItems(?int $accountId, Date $until, ?string $partnerId = null): array
     {
-        $query = $this->ledgerQuery(Date::create(1900, 1, 1), $until);
+        // The opening order carries the open items of the previous years; count from it.
+        $query = $this->ledgerQuery($this->openingDate($until), $until);
         $query
             ->select([
                 'account_id' => 'BookingOrderEntries.account_id',
@@ -328,14 +329,39 @@ class Ledger
     }
 
     /**
-     * Debit and credit totals per account and partner in the period.
+     * Date of the last posted opening order on or before the day, or 1 January 1900 without one.
+     *
+     * @param \Cake\I18n\Date $until Day.
+     * @return \Cake\I18n\Date
+     */
+    public function openingDate(Date $until): Date
+    {
+        $opening = $this->Entries->BookingOrders->find()
+            ->select(['date_created'])
+            ->where([
+                'BookingOrders.owner_id' => $this->ownerId,
+                'BookingOrders.status IN' => self::LEDGER_STATUSES,
+                'BookingOrders.kind' => FiscalYear::KIND_OPENING,
+                'BookingOrders.date_created <=' => $until,
+            ])
+            ->orderBy(['BookingOrders.date_created' => 'DESC'])
+            ->first();
+        $date = $opening?->get('date_created');
+
+        return $date instanceof Date ? $date : Date::create(1900, 1, 1);
+    }
+
+    /**
+     * Debit and credit totals per account and partner in the period; with $byDocument also per
+     * document (doc_no) with its latest due date.
      *
      * @param \Cake\I18n\Date $from First day.
      * @param \Cake\I18n\Date $to Last day.
      * @param string|null $excludeKind Leave out booking orders of this kind.
-     * @return array<array{account_id: int, partner_id: string|null, debit: float, credit: float}>
+     * @param bool $byDocument Group also by document.
+     * @return array<array{account_id: int, partner_id: string|null, debit: float, credit: float, doc_no?: string|null, date_due?: \Cake\I18n\Date|null}>
      */
-    public function balances(Date $from, Date $to, ?string $excludeKind = null): array
+    public function balances(Date $from, Date $to, ?string $excludeKind = null, bool $byDocument = false): array
     {
         $query = $this->ledgerQuery($from, $to);
         if ($excludeKind !== null) {
@@ -344,24 +370,38 @@ class Ledger
                 'BookingOrders.kind !=' => $excludeKind,
             ]]);
         }
-        $rows = $query
+        $query
             ->select([
                 'account_id' => 'BookingOrderEntries.account_id',
                 'partner_id' => 'BookingOrderEntries.partner_id',
                 'debit' => $query->func()->sum('BookingOrderEntries.debit'),
                 'credit' => $query->func()->sum('BookingOrderEntries.credit'),
             ])
-            ->groupBy(['BookingOrderEntries.account_id', 'BookingOrderEntries.partner_id'])
-            ->disableHydration()
-            ->all()
-            ->toList();
+            ->groupBy(['BookingOrderEntries.account_id', 'BookingOrderEntries.partner_id']);
+        if ($byDocument) {
+            $query
+                ->select([
+                    'doc_no' => 'BookingOrderEntries.doc_no',
+                    'date_due' => $query->func()->max('BookingOrderEntries.date_due', ['date']),
+                ])
+                ->groupBy(['BookingOrderEntries.doc_no']);
+        }
+        $rows = $query->disableHydration()->all()->toList();
 
-        return array_map(fn($row) => [
-            'account_id' => (int)$row['account_id'],
-            'partner_id' => $row['partner_id'] === null ? null : (string)$row['partner_id'],
-            'debit' => round((float)$row['debit'], 2),
-            'credit' => round((float)$row['credit'], 2),
-        ], $rows);
+        return array_map(function ($row) use ($byDocument) {
+            $result = [
+                'account_id' => (int)$row['account_id'],
+                'partner_id' => $row['partner_id'] === null ? null : (string)$row['partner_id'],
+                'debit' => round((float)$row['debit'], 2),
+                'credit' => round((float)$row['credit'], 2),
+            ];
+            if ($byDocument) {
+                $result['doc_no'] = $row['doc_no'] === null || $row['doc_no'] === '' ? null : (string)$row['doc_no'];
+                $result['date_due'] = $row['date_due'] ? Date::parse($row['date_due']) : null;
+            }
+
+            return $result;
+        }, $rows);
     }
 
     /**

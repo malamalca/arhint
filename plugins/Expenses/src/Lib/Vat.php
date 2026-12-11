@@ -89,7 +89,8 @@ class Vat
      *
      * @param \Cake\I18n\Date $from First day.
      * @param \Cake\I18n\Date $to Last day.
-     * @return array<string, array<string, array<int|string, array{percent: float, base: float, vat: float, count: int}>>>
+     * Received invoices from abroad without VAT add a row "rc" with the self-assessed VAT.
+     * @return array<string, array<string, array<int|string, array{percent: float, base: float, vat: float, count: int, reverse_charge?: bool}>>>
      */
     public function invoiceSummary(Date $from, Date $to): array
     {
@@ -129,6 +130,20 @@ class Vat
                 $row['vat'] = round($row['vat'] + $rate['vat'], 2);
                 $row['count']++;
                 $summary[$direction][$market][$key] = $row;
+            }
+            $reverse = InvoiceBooking::reverseCharge($invoice);
+            if ($reverse['vat'] !== 0.0) {
+                $row = $summary[$direction][$market]['rc'] ?? [
+                    'percent' => InvoiceBooking::REVERSE_CHARGE_PERCENT,
+                    'base' => 0.0,
+                    'vat' => 0.0,
+                    'count' => 0,
+                    'reverse_charge' => true,
+                ];
+                $row['base'] = round($row['base'] + $reverse['base'], 2);
+                $row['vat'] = round($row['vat'] + $reverse['vat'], 2);
+                $row['count']++;
+                $summary[$direction][$market]['rc'] = $row;
             }
         }
 

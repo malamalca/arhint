@@ -1646,3 +1646,6 @@ msgstr "Skupaj odprto"
 
 msgid "Open amount is debit minus credit: positive for receivables, negative for payables."
 msgstr "Odprti znesek je breme minus dobro: pozitiven pri terjatvah, negativen pri obveznostih."
+
+msgid "self-assessed"
+msgstr "samoobdavčitev"

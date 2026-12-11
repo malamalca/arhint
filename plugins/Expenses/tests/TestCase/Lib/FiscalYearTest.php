@@ -8,6 +8,7 @@ use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use Expenses\Lib\FiscalYear;
+use Expenses\Lib\Ledger;
 use RuntimeException;
 
 /**
@@ -151,6 +152,62 @@ class FiscalYearTest extends TestCase
         $this->BookingOrders->updateAll(['status' => 'posted'], ['id' => $opening->id]);
         $this->expectException(RuntimeException::class);
         $this->fiscalYear()->createOpening(2026);
+    }
+
+    /**
+     * Open invoices carry over by document; after the opening they are counted once and the payment
+     * of a last year's invoice closes it.
+     *
+     * @return void
+     */
+    public function testOpenItemsCarryOverByDocument(): void
+    {
+        $Accounts = TableRegistry::getTableLocator()->get('Expenses.Accounts');
+        $revenue = $Accounts->saveOrFail($Accounts->newEntity(['code' => '760', 'name' => 'Revenue']));
+        $Accounts->saveOrFail($Accounts->newEntity(['code' => '930', 'name' => 'Profit']));
+        $Entries = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries');
+        $post = function (string $date, array $lines) use ($Entries): string {
+            $order = $this->BookingOrders->saveOrFail($this->BookingOrders->newEntity([
+                'owner_id' => COMPANY_FIRST, 'opener_id' => USER_ADMIN, 'title' => 'T ' . $date,
+                'date_created' => $date, 'status' => 'draft',
+            ]));
+            foreach ($lines as $i => $line) {
+                $Entries->saveOrFail($Entries->newEntity($line + ['booking_order_id' => $order->id, 'no' => $i + 1]));
+            }
+            $this->BookingOrders->updateAll(['status' => 'posted'], ['id' => $order->id]);
+
+            return (string)$order->id;
+        };
+        $invoice = fn(string $no, string $amount, string $due) => [
+            'account_id' => 2, 'partner_id' => PARTNER_1, 'doc_no' => $no, 'date_due' => $due,
+            'debit' => $amount, 'credit' => '0.00',
+        ];
+        $post('2025-11-10', [
+            $invoice('IR-1', '100.00', '2025-11-30'),
+            $invoice('IR-2', '40.00', '2025-12-31'),
+            ['account_id' => $revenue->id, 'debit' => '0.00', 'credit' => '140.00'],
+        ]);
+
+        $opening = $this->fiscalYear()->createOpening(2026);
+        $lines = $Entries->find()->where(['booking_order_id' => $opening->id, 'partner_id IS NOT' => null])
+            ->orderBy(['no'])->all()->toList();
+        $this->assertSame(['IR-1', 'IR-2'], array_map(fn($e) => $e->doc_no, $lines));
+        $this->assertSame('2025-12-31', $lines[1]->date_due->format('Y-m-d'));
+        $this->BookingOrders->updateAll(['status' => 'posted'], ['id' => $opening->id]);
+
+        $post('2026-01-15', [
+            ['account_id' => 1, 'debit' => '100.00', 'credit' => '0.00'],
+            ['account_id' => 2, 'partner_id' => PARTNER_1, 'doc_no' => 'IR-1', 'debit' => '0.00', 'credit' => '100.00'],
+        ]);
+
+        $groups = (new Ledger(COMPANY_FIRST))->openItems(2, Date::create(2026, 2, 1));
+        $this->assertCount(1, $groups);
+        $this->assertSame(['IR-2'], array_column($groups[0]['items'], 'doc_no'));
+        $this->assertEquals(40.0, $groups[0]['open'], 'counted once, not with last year\'s entries again');
+
+        // Before the opening is posted, last year's entries are counted directly.
+        $before = (new Ledger(COMPANY_FIRST))->openItems(2, Date::create(2025, 12, 31));
+        $this->assertEquals(140.0, $before[0]['open']);
     }
 
     /**

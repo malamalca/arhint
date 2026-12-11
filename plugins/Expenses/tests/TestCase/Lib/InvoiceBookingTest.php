@@ -97,6 +97,32 @@ class InvoiceBookingTest extends TestCase
     }
 
     /**
+     * A received invoice from the EU without VAT gets self-assessed input and output VAT (22 %).
+     *
+     * @return void
+     */
+    public function testReverseChargeOnReceivedEuInvoice(): void
+    {
+        $Accounts = TableRegistry::getTableLocator()->get('Expenses.Accounts');
+        $input = $Accounts->saveOrFail($Accounts->newEntity(['code' => '1605', 'name' => 'Vstopni DDV EU']));
+        $output = $Accounts->saveOrFail($Accounts->newEntity(['code' => '2605', 'name' => 'Obračunani DDV EU']));
+
+        $invoice = $this->invoice('received', [[0, 200]], 200.0, 'DE');
+        $this->assertSame(['base' => 200.0, 'vat' => 44.0], InvoiceBooking::reverseCharge($invoice));
+
+        $lines = InvoiceBooking::propose($invoice);
+        $this->assertCount(4, $lines);
+        $this->assertSame([$input->id, 44.0, 0.0], [$lines[2]['account_id'], $lines[2]['debit'], $lines[2]['credit']]);
+        $this->assertSame([$output->id, 0.0, 44.0], [$lines[3]['account_id'], $lines[3]['debit'], $lines[3]['credit']]);
+        $this->assertBalanced($lines);
+
+        // Domestic invoices and foreign ones with VAT are not self-assessed.
+        $this->assertSame(0.0, InvoiceBooking::reverseCharge($this->invoice('received', [[0, 200]], 200.0))['vat']);
+        $this->assertSame(0.0, InvoiceBooking::reverseCharge($this->invoice('received', [[22, 100]], 122.0, 'AT'))['vat']);
+        $this->assertSame(0.0, InvoiceBooking::reverseCharge($this->invoice('issued', [[0, 200]], 200.0, 'DE'))['vat']);
+    }
+
+    /**
      * @return void
      */
     public function testIssuedInvoiceToEu(): void

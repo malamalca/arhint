@@ -6,7 +6,7 @@
  * @var int $year
  * @var string $period
  * @var array{from: \Cake\I18n\Date, to: \Cake\I18n\Date, label: string} $range
- * @var array<string, array<string, array<int|string, array{percent: float, base: float, vat: float, count: int}>>> $invoices
+ * @var array<string, array<string, array<int|string, array{percent: float, base: float, vat: float, count: int, reverse_charge?: bool}>>> $invoices
  * @var array{output: array<string, array{account_id: int, name: string, amount: float}>, input: array<string, array{account_id: int, name: string, amount: float}>, output_total: float, input_total: float, balance: float} $ledger
  * @var \Expenses\Model\Entity\BookingOrder|null $settlement
  * @var bool $canSettle
@@ -87,16 +87,21 @@ foreach ($directions as $direction => $caption) {
     $total = ['base' => 0.0, 'vat' => 0.0];
     foreach ($invoices[$direction] ?? [] as $market => $rows) {
         foreach ($rows as $row) {
-            $total['base'] += $row['base'];
+            $total['base'] += empty($row['reverse_charge']) ? $row['base'] : 0.0;
             $total['vat'] += $row['vat'];
             $body[] = ['columns' => [
                 h($markets[$market] ?? $market),
                 [
-                    'html' => $this->Number->format($row['percent'], ['places' => 0, 'precision' => 1]) . ' %',
+                    'html' => (empty($row['reverse_charge']) ? '' : h(__d('expenses', 'self-assessed')) . ' ')
+                        . $this->Number->format($row['percent'], ['places' => 0, 'precision' => 1]) . ' %',
                     'params' => $right,
                 ],
                 ['html' => (string)$row['count'], 'params' => $right],
-                ['html' => $fmt($row['base']), 'params' => $right],
+                [
+                    // The base of self-assessed VAT is already in the row of the invoice.
+                    'html' => empty($row['reverse_charge']) ? $fmt($row['base']) : '(' . $fmt($row['base']) . ')',
+                    'params' => $right,
+                ],
                 ['html' => $fmt($row['vat']), 'params' => $right],
             ]];
         }

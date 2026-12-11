@@ -198,13 +198,14 @@ class FiscalYear
      * plus the result of the previous year.
      *
      * @param int $year Year to open.
-     * @return array<array{account_id: int, partner_id: string|null, debit: string, credit: string}>
+     * @return array<array{account_id: int, partner_id: string|null, doc_no: string|null, date_due: \Cake\I18n\Date|null, debit: string, credit: string}>
      * @throws \RuntimeException When the result accounts are missing.
      */
     public function openingLines(int $year): array
     {
         $ledger = new Ledger($this->ownerId);
-        $balances = $ledger->balances(Date::create($year - 1, 1, 1), Date::create($year - 1, 12, 31));
+        // Per document, so that open items (invoices) and their due dates carry over to the new year.
+        $balances = $ledger->balances(Date::create($year - 1, 1, 1), Date::create($year - 1, 12, 31), null, true);
         if (empty($balances)) {
             return [];
         }
@@ -231,15 +232,19 @@ class FiscalYear
             $lines[] = [
                 'account_id' => $row['account_id'],
                 'partner_id' => $row['partner_id'],
+                'doc_no' => $row['partner_id'] === null ? null : $row['doc_no'] ?? null,
+                'date_due' => $row['partner_id'] === null ? null : $row['date_due'] ?? null,
                 'debit' => $saldo > 0 ? number_format($saldo, 2, '.', '') : '0.00',
                 'credit' => $saldo < 0 ? number_format(-$saldo, 2, '.', '') : '0.00',
             ];
         }
 
-        usort($lines, fn($a, $b) => strcmp(
-            (string)($codes[$a['account_id']] ?? ''),
-            (string)($codes[$b['account_id']] ?? ''),
-        ));
+        $sortKey = fn(array $line): array => [
+            (string)($codes[$line['account_id']] ?? ''),
+            (string)$line['partner_id'],
+            (string)$line['doc_no'],
+        ];
+        usort($lines, fn($a, $b) => $sortKey($a) <=> $sortKey($b));
 
         $result = round($result, 2);
         if (abs($result) >= 0.005) {
@@ -252,6 +257,8 @@ class FiscalYear
             $lines[] = [
                 'account_id' => (int)$accountId,
                 'partner_id' => null,
+                'doc_no' => null,
+                'date_due' => null,
                 'debit' => $result > 0 ? number_format($result, 2, '.', '') : '0.00',
                 'credit' => $result < 0 ? number_format(-$result, 2, '.', '') : '0.00',
             ];

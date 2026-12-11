@@ -119,6 +119,44 @@ class InvoiceBooking
     }
 
     /**
+     * Rate of self-assessed VAT (samoobdavčitev, 76. člen ZDDV-1): the general rate; change the lines for
+     * a supply at a reduced rate.
+     */
+    public const REVERSE_CHARGE_PERCENT = 22.0;
+
+    /**
+     * Input and output account of self-assessed VAT.
+     */
+    public const REVERSE_CHARGE_INPUT = '1605';
+    public const REVERSE_CHARGE_OUTPUT = '2605';
+
+    /**
+     * Self-assessed VAT of a received invoice from the EU or another country that carries no VAT
+     * (the recipient calculates and deducts it); 0 for other invoices.
+     *
+     * Goods imported from outside the EU are taxed at customs instead: remove the lines for those.
+     *
+     * @param \Cake\Datasource\EntityInterface $invoice Invoice.
+     * @return array{base: float, vat: float}
+     */
+    public static function reverseCharge(EntityInterface $invoice): array
+    {
+        $none = ['base' => 0.0, 'vat' => 0.0];
+        if (!self::isReceived($invoice) || self::market($invoice) === 'SI') {
+            return $none;
+        }
+        $rates = self::rates($invoice);
+        if (array_sum(array_column($rates, 'vat')) !== 0.0) {
+            return $none;
+        }
+        $base = empty($rates)
+            ? round((float)$invoice->get('net_total'), 2)
+            : round(array_sum(array_column($rates, 'base')), 2);
+
+        return ['base' => $base, 'vat' => round($base * self::REVERSE_CHARGE_PERCENT / 100, 2)];
+    }
+
+    /**
      * Proposed booking lines: account_id (null when the account must be chosen), debit, credit.
      *
      * @param \Cake\Datasource\EntityInterface $invoice Invoice.
@@ -173,6 +211,12 @@ class InvoiceBooking
         }
         if ($received) {
             $lines[] = self::line(self::accountId($codes['party']), $total, 'credit');
+            // Self-assessed VAT: output and deductible input VAT of the same amount.
+            $reverse = self::reverseCharge($invoice);
+            if ($reverse['vat'] !== 0.0) {
+                $lines[] = self::line(self::accountId(self::REVERSE_CHARGE_INPUT), $reverse['vat'], 'debit');
+                $lines[] = self::line(self::accountId(self::REVERSE_CHARGE_OUTPUT), $reverse['vat'], 'credit');
+            }
         }
 
         return $lines;

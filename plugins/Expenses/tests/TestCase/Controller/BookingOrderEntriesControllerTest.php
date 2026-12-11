@@ -106,6 +106,40 @@ class BookingOrderEntriesControllerTest extends TestCase
     }
 
     /**
+     * Entries of another company's booking order cannot be viewed, changed, added or deleted.
+     *
+     * @return void
+     */
+    public function testOtherCompanyIsRefused(): void
+    {
+        TableRegistry::getTableLocator()->get('Expenses.BookingOrders')
+            ->updateAll(['owner_id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a44'], ['id' => BOOKING_ORDER_1]);
+        $this->login(USER_ADMIN);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+
+        $this->get('/expenses/booking-order-entries/edit/' . BOOKING_ORDER_ENTRY_1);
+        $this->assertResponseCode(403);
+
+        $this->post('/expenses/booking-order-entries/edit', [
+            'booking_order_id' => BOOKING_ORDER_1,
+            'account_id' => 1,
+            'partner_id' => '',
+            'descript' => 'Intruder',
+            'debit' => '50.00',
+            'credit' => '0.00',
+        ]);
+        $this->assertResponseCode(403);
+
+        $this->post('/expenses/booking-order-entries/delete/' . BOOKING_ORDER_ENTRY_1);
+        $this->assertResponseCode(403);
+
+        $Entries = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries');
+        $this->assertSame(0, $Entries->find()->where(['descript' => 'Intruder'])->count());
+        $this->assertTrue($Entries->exists(['id' => BOOKING_ORDER_ENTRY_1]));
+    }
+
+    /**
      * Test add (POST) with autocomplete-selected account and partner (unlocked hidden fields).
      *
      * @return void

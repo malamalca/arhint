@@ -77,6 +77,8 @@ class BookingOrderEntriesController extends AppController
             }
 
             $bookingOrderEntry = $this->BookingOrderEntries->patchEntity($bookingOrderEntry, $data);
+            // The submitted order must also be a draft of the user's company.
+            $this->Authorization->authorize($bookingOrderEntry);
 
             if ($this->BookingOrderEntries->save($bookingOrderEntry)) {
                 $this->Flash->success(__d('expenses', 'The entry has been saved.'));
