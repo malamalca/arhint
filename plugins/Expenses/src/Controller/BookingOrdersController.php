@@ -151,17 +151,15 @@ class BookingOrdersController extends AppController
 
         $this->Authorization->authorize($bookingOrder);
 
-        $statusList = $this->BookingOrders->statusList();
-
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
             $data = $this->getRequest()->getData();
 
+            // Status changes only through the post/unpost/lock actions.
+            unset($data['status']);
             if ($bookingOrder->isNew()) {
                 $data['owner_id'] = $this->getCurrentUser()->get('company_id');
                 $data['opener_id'] = $this->getCurrentUser()->get('id');
-                if (empty($data['status'])) {
-                    $data['status'] = 'draft';
-                }
+                $data['status'] = BookingOrder::STATUS_DRAFT;
             }
 
             $bookingOrder = $this->BookingOrders->patchEntity($bookingOrder, $data);
@@ -186,7 +184,7 @@ class BookingOrdersController extends AppController
             }
         }
 
-        $this->set(compact('bookingOrder', 'statusList'));
+        $this->set(compact('bookingOrder'));
 
         return null;
     }
@@ -206,7 +204,10 @@ class BookingOrdersController extends AppController
         if ($this->BookingOrders->delete($bookingOrder)) {
             $this->Flash->success(__d('expenses', 'The booking order has been deleted.'));
         } else {
-            $this->Flash->error(__d('expenses', 'The booking order could not be deleted. Please, try again.'));
+            $this->Flash->error($this->firstError(
+                $bookingOrder,
+                __d('expenses', 'The booking order could not be deleted. Please, try again.'),
+            ));
         }
 
         return $this->redirect(['action' => 'index']);
@@ -224,15 +225,65 @@ class BookingOrdersController extends AppController
         $bookingOrder = $this->BookingOrders->get($id);
         $this->Authorization->authorize($bookingOrder);
 
-        $bookingOrder->status = 'posted';
+        $bookingOrder->status = BookingOrder::STATUS_POSTED;
 
         if ($this->BookingOrders->save($bookingOrder)) {
             $this->Flash->success(__d('expenses', 'The booking order has been posted.'));
         } else {
-            $this->Flash->error(__d('expenses', 'The booking order could not be posted.'));
+            $this->Flash->error($this->firstError(
+                $bookingOrder,
+                __d('expenses', 'The booking order could not be posted.'),
+            ));
         }
 
         return $this->redirect(['action' => 'view', $bookingOrder->id]);
+    }
+
+    /**
+     * Unpost method – returns a posted booking order to draft so it can be corrected.
+     *
+     * @param string|null $id BookingOrder id.
+     * @return \Cake\Http\Response|null
+     * @throws \Cake\Http\Exception\NotFoundException When record not found.
+     */
+    public function unpost(?string $id = null): ?Response
+    {
+        $this->getRequest()->allowMethod(['post']);
+        $bookingOrder = $this->BookingOrders->get($id);
+        $this->Authorization->authorize($bookingOrder);
+
+        $bookingOrder->status = BookingOrder::STATUS_DRAFT;
+
+        if ($this->BookingOrders->save($bookingOrder)) {
+            $this->Flash->success(__d('expenses', 'The booking order has been returned to draft.'));
+        } else {
+            $this->Flash->error($this->firstError(
+                $bookingOrder,
+                __d('expenses', 'The booking order could not be returned to draft.'),
+            ));
+        }
+
+        return $this->redirect(['action' => 'view', $bookingOrder->id]);
+    }
+
+    /**
+     * Returns the first validation/rule error of an entity, or the fallback message.
+     *
+     * @param \Expenses\Model\Entity\BookingOrder $entity Entity.
+     * @param string $fallback Fallback message.
+     * @return string
+     */
+    private function firstError(BookingOrder $entity, string $fallback): string
+    {
+        foreach ($entity->getErrors() as $fieldErrors) {
+            foreach ((array)$fieldErrors as $message) {
+                if (is_string($message)) {
+                    return $message;
+                }
+            }
+        }
+
+        return $fallback;
     }
 
     /**
@@ -247,12 +298,15 @@ class BookingOrdersController extends AppController
         $bookingOrder = $this->BookingOrders->get($id);
         $this->Authorization->authorize($bookingOrder);
 
-        $bookingOrder->status = 'locked';
+        $bookingOrder->status = BookingOrder::STATUS_LOCKED;
 
         if ($this->BookingOrders->save($bookingOrder)) {
             $this->Flash->success(__d('expenses', 'The booking order has been locked.'));
         } else {
-            $this->Flash->error(__d('expenses', 'The booking order could not be locked.'));
+            $this->Flash->error($this->firstError(
+                $bookingOrder,
+                __d('expenses', 'The booking order could not be locked.'),
+            ));
         }
 
         return $this->redirect(['action' => 'view', $bookingOrder->id]);
@@ -311,7 +365,8 @@ class BookingOrdersController extends AppController
             );
             if (!empty($initialBookingOrderId)) {
                 $initialBookingOrder = $this->BookingOrders->get($initialBookingOrderId);
-                $this->Authorization->authorize($initialBookingOrder, 'edit');
+                // Ownership only; changes to non-draft orders are refused below ($isLocked).
+                $this->Authorization->authorize($initialBookingOrder, 'view');
             }
         }
 
@@ -323,10 +378,23 @@ class BookingOrdersController extends AppController
             );
             if (!empty($initialPartnerId)) {
                 $initialPartner = TableRegistry::getTableLocator()->get('Expenses.Partners')->get($initialPartnerId);
+            } else {
+                $initialPartner = $linker->defaultPartner($entity, $model);
             }
         }
 
         $isLocked = !empty($initialBookingOrder) && $initialBookingOrder->status !== BookingOrder::STATUS_DRAFT;
+
+        // Document (for open items): from existing entries, else from the invoice or a matching open item.
+        $firstEntry = $existing->first();
+        $initialDocument = $firstEntry !== null
+            ? ['doc_no' => $firstEntry->doc_no, 'date_due' => $firstEntry->date_due]
+            : $linker->defaultDocument(
+                $entity,
+                $model,
+                (string)$this->getCurrentUser()->get('company_id'),
+                $initialPartner,
+            );
 
         if ($this->getRequest()->is(['post', 'put', 'patch'])) {
             if (!$initialBookingOrder) {
@@ -344,7 +412,15 @@ class BookingOrdersController extends AppController
                 ]]);
             }
 
-            // If the order is not in draft status, prevent changes to existing entries (only allow adding new ones).
+            // Entries of a posted or locked order cannot be changed, added or removed.
+            if ($isLocked) {
+                $this->Flash->error(__d('expenses', 'Entries of a posted booking order cannot be changed.'));
+
+                return $this->redirect(['action' => 'links', '?' => [
+                    'model' => $model, 'foreignid' => $foreignId,
+                ]]);
+            }
+
             $entriesData = (array)$this->getRequest()->getData('entries', []);
             $entriesToSave = [];
             $newEntryNos = [];
@@ -355,6 +431,8 @@ class BookingOrdersController extends AppController
                     'descript' => $linker->entityDescript($entity, $model),
                     'partner_id' => $initialPartner->id,
                     'booking_order_id' => $initialBookingOrder->id,
+                    'doc_no' => trim((string)$this->getRequest()->getData('doc_no')) ?: null,
+                    'date_due' => $this->getRequest()->getData('date_due') ?: null,
                 ]);
                 if ($entry['id']) {
                     $entriesToSave[] = $boeTable->patchEntity($existing->firstMatch(['id' => $entry['id']]), $entry);
@@ -450,6 +528,7 @@ class BookingOrdersController extends AppController
             'initialBoLabel',
             'initialPartnerId',
             'initalPartnerLabel',
+            'initialDocument',
         ));
 
         return null;

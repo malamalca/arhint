@@ -22,6 +22,7 @@ class BookingOrdersControllerTest extends TestCase
     public array $fixtures = [
         'app.Users',
         'plugin.Expenses.BookingOrders',
+        'plugin.Expenses.BookingLocks',
         'plugin.Expenses.BookingOrderEntries',
         'plugin.Expenses.Accounts',
         'plugin.Expenses.Partners',
@@ -220,6 +221,38 @@ class BookingOrdersControllerTest extends TestCase
         $BookingOrders = TableRegistry::getTableLocator()->get('Expenses.BookingOrders');
         $order = $BookingOrders->get(BOOKING_ORDER_2);
         $this->assertSame('locked', $order->status);
+    }
+
+    /**
+     * Test unpost action returns a posted order to draft.
+     *
+     * @return void
+     */
+    public function testUnpostAction(): void
+    {
+        $this->login(USER_ADMIN);
+
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+
+        $this->post('/expenses/booking-orders/unpost/' . BOOKING_ORDER_2);
+        $this->assertRedirectContains('/expenses/booking-orders/view/' . BOOKING_ORDER_2);
+
+        $order = TableRegistry::getTableLocator()->get('Expenses.BookingOrders')->get(BOOKING_ORDER_2);
+        $this->assertSame('draft', $order->status);
+    }
+
+    /**
+     * Test editing a posted order is forbidden.
+     *
+     * @return void
+     */
+    public function testEditPostedForbidden(): void
+    {
+        $this->login(USER_ADMIN);
+
+        $this->get('/expenses/booking-orders/edit/' . BOOKING_ORDER_2);
+        $this->assertResponseCode(403);
     }
 
     /**

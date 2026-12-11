@@ -10,12 +10,12 @@ $bseEdit = [
         : __d('expenses', 'Add Entry'),
     'menu' => [
         'delete' => [
-            'title'   => __d('expenses', 'Delete'),
+            'title' => __d('expenses', 'Delete'),
             'visible' => (bool)$bankStatementEntry->id && $this->getCurrentUser()->hasRole('root'),
-            'url'     => [
-                'plugin'     => 'Expenses',
+            'url' => [
+                'plugin' => 'Expenses',
                 'controller' => 'BankStatementEntries',
-                'action'     => 'delete',
+                'action' => 'delete',
                 $bankStatementEntry->id,
             ],
             'params' => [
@@ -25,80 +25,80 @@ $bseEdit = [
     ],
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => ['model' => $bankStatementEntry],
             ],
             'id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'id'],
             ],
             'statement_id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'statement_id'],
             ],
 
             'fs_start' => '<fieldset>',
-            'lg'       => sprintf('<legend>%s</legend>', __d('expenses', 'Entry')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Entry')),
 
             'dat_issue' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'dat_issue', [
-                    'type'  => 'date',
+                    'type' => 'date',
                     'label' => __d('expenses', 'Date') . ':',
                 ]],
             ],
             'no' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'no', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Ref#') . ':',
                 ]],
             ],
             'client' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'client', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Client') . ':',
                 ]],
             ],
             'descript' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'descript', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Description') . ':',
                 ]],
             ],
             'ref' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'ref', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Reference') . ':',
                 ]],
             ],
             'iban' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'iban', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'IBAN') . ':',
                 ]],
             ],
             'debit' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'debit', [
-                    'type'  => 'number',
-                    'step'  => '0.01',
+                    'type' => 'number',
+                    'step' => '0.01',
                     'label' => __d('expenses', 'Debit') . ':',
                 ]],
             ],
             'credit' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'credit', [
-                    'type'  => 'number',
-                    'step'  => '0.01',
+                    'type' => 'number',
+                    'step' => '0.01',
                     'label' => __d('expenses', 'Credit') . ':',
                 ]],
             ],
@@ -106,7 +106,7 @@ $bseEdit = [
             'fs_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => ['label' => __d('expenses', 'Save')],
             ],
             'form_end' => [

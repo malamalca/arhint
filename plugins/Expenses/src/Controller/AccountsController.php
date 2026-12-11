@@ -117,7 +117,10 @@ class AccountsController extends AppController
         if ($this->Accounts->delete($account)) {
             $this->Flash->success(__d('expenses', 'The account has been deleted.'));
         } else {
-            $this->Flash->error(__d('expenses', 'The account could not be deleted. Please, try again.'));
+            $errors = $account->getError('id');
+            $this->Flash->error(
+                (string)(reset($errors) ?: __d('expenses', 'The account could not be deleted. Please, try again.')),
+            );
         }
 
         return $this->redirect(['action' => 'index']);

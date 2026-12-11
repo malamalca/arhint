@@ -11,12 +11,12 @@ $brEdit = [
         : __d('expenses', 'Add Booking Rule'),
     'menu' => [
         'delete' => [
-            'title'   => __d('expenses', 'Delete'),
+            'title' => __d('expenses', 'Delete'),
             'visible' => (bool)$bookingRule->id,
-            'url'     => [
-                'plugin'     => 'Expenses',
+            'url' => [
+                'plugin' => 'Expenses',
                 'controller' => 'BookingRules',
-                'action'     => 'delete',
+                'action' => 'delete',
                 $bookingRule->id,
             ],
             'params' => [
@@ -26,34 +26,34 @@ $brEdit = [
     ],
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => ['model' => $bookingRule],
             ],
             'id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'id'],
             ],
 
             'fs_start' => '<fieldset>',
-            'lg'       => sprintf('<legend>%s</legend>', __d('expenses', 'Booking Rule')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Booking Rule')),
 
             'model' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'model', [
-                    'type'    => 'select',
-                    'label'   => __d('expenses', 'Model') . ':',
+                    'type' => 'select',
+                    'label' => __d('expenses', 'Model') . ':',
                     'options' => $modelList,
-                    'empty'   => __d('expenses', '— Select —'),
+                    'empty' => __d('expenses', '— Select —'),
                 ]],
             ],
             'title' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'title', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Title') . ':',
                 ]],
             ],
@@ -61,7 +61,7 @@ $brEdit = [
             'fs_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => ['label' => __d('expenses', 'Save')],
             ],
             'form_end' => [

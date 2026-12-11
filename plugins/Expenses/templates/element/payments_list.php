@@ -34,7 +34,7 @@ if ($expense) {
                         'action' => 'edit',
                         '?' => ['expense' => $expense->id, 'amount' => $expense->total, 'redirect' => Router::url(null, true)],
                     ],
-                    ['id' => 'add-payment']
+                    ['id' => 'add-payment'],
                 ),
             ],
             'caption' => [
@@ -72,12 +72,12 @@ if ($expense) {
                 'html' =>
                 $this->Lil->editLink(
                     ['plugin' => 'Expenses', 'controller' => 'Payments', 'action' => 'edit', $p->id, '?' => ['redirect' => Router::url(null, true)]],
-                    ['class' => 'edit-payment']
+                    ['class' => 'edit-payment'],
                 ) .
                 ' ' .
                 $this->Lil->deleteLink(
                     ['plugin' => 'Expenses', 'controller' => 'Payments', 'action' => 'delete', $p->id, '?' => ['redirect' => Router::url(null, true)]],
-                    ['confirm' => __d('expenses', 'Are you sure you want to delete this payment?')]
+                    ['confirm' => __d('expenses', 'Are you sure you want to delete this payment?')],
                 ),
             ],
         ];
@@ -89,7 +89,7 @@ if ($expense) {
         sprintf(
             '<span%2$s>%1$s</span>',
             $this->Number->precision((float)$expense->total - $total, 2),
-            $expense->total - $total < 0 ? ' class="negative"' : ''
+            $expense->total - $total < 0 ? ' class="negative"' : '',
         );
 
     echo $this->Lil->table($paymentsTable, 'Expenses.Element.payments_list');

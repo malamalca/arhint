@@ -1,0 +1,199 @@
+<?php
+declare(strict_types=1);
+
+namespace Expenses\Test\TestCase\Lib;
+
+use Cake\I18n\Date;
+use Cake\ORM\TableRegistry;
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+use Expenses\Lib\FiscalYear;
+use RuntimeException;
+
+/**
+ * Ledger lock and opening booking orders.
+ *
+ * Fixtures: BOOKING_ORDER_1 is a draft on 2026-01-15 (100/100 on account 1),
+ * BOOKING_ORDER_2 is posted on 2026-02-01 without entries.
+ */
+class FiscalYearTest extends TestCase
+{
+    use IntegrationTestTrait;
+
+    /**
+     * @var array<string>
+     */
+    public array $fixtures = [
+        'app.Users',
+        'plugin.Expenses.BookingOrders',
+        'plugin.Expenses.BookingLocks',
+        'plugin.Expenses.BookingOrderEntries',
+        'plugin.Expenses.Accounts',
+        'plugin.Expenses.Partners',
+        'plugin.Expenses.BookingRules',
+        'plugin.Expenses.BookingRuleAccountEntries',
+        'plugin.Crm.Contacts',
+    ];
+
+    /**
+     * @var \Expenses\Model\Table\BookingOrdersTable
+     */
+    protected $BookingOrders;
+
+    /**
+     * @return void
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        /** @var \Expenses\Model\Table\BookingOrdersTable $orders */
+        $orders = TableRegistry::getTableLocator()->get('Expenses.BookingOrders');
+        $this->BookingOrders = $orders;
+    }
+
+    /**
+     * @return \Expenses\Lib\FiscalYear
+     */
+    private function fiscalYear(): FiscalYear
+    {
+        return new FiscalYear(COMPANY_FIRST, USER_ADMIN);
+    }
+
+    /**
+     * @return void
+     */
+    public function testLockRefusedWithDrafts(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->fiscalYear()->lock(Date::create(2026, 3, 31));
+    }
+
+    /**
+     * @return void
+     */
+    public function testLockAndUnlock(): void
+    {
+        $this->BookingOrders->updateAll(['status' => 'posted'], ['id' => BOOKING_ORDER_1]);
+        $this->fiscalYear()->lock(Date::create(2026, 1, 31));
+
+        $this->assertSame('locked', $this->BookingOrders->get(BOOKING_ORDER_1)->status);
+        $this->assertSame('posted', $this->BookingOrders->get(BOOKING_ORDER_2)->status, 'after the lock date');
+
+        $inLocked = $this->BookingOrders->newEntity([
+            'owner_id' => COMPANY_FIRST,
+            'opener_id' => USER_ADMIN,
+            'title' => 'Too late',
+            'date_created' => '2026-01-20',
+            'status' => 'draft',
+        ]);
+        $this->assertFalse($this->BookingOrders->save($inLocked));
+        $this->assertArrayHasKey('periodOpen', $inLocked->getError('date_created'));
+
+        $order2 = $this->BookingOrders->get(BOOKING_ORDER_2);
+        $order2->status = 'draft';
+        $this->assertNotFalse($this->BookingOrders->save($order2), 'open period stays editable');
+        $order2 = $this->BookingOrders->get(BOOKING_ORDER_2);
+        $order2->date_created = Date::create(2026, 1, 10);
+        $this->assertFalse($this->BookingOrders->save($order2), 'cannot move an order into the locked period');
+
+        $this->fiscalYear()->lock(null);
+        $this->assertSame('posted', $this->BookingOrders->get(BOOKING_ORDER_1)->status);
+    }
+
+    /**
+     * @return void
+     */
+    public function testOpeningCarriesBalancesAndResult(): void
+    {
+        $Accounts = TableRegistry::getTableLocator()->get('Expenses.Accounts');
+        $revenue = $Accounts->saveOrFail($Accounts->newEntity(['code' => '760', 'name' => 'Revenue']));
+        $profit = $Accounts->saveOrFail($Accounts->newEntity(['code' => '930', 'name' => 'Profit']));
+
+        $order = $this->BookingOrders->saveOrFail($this->BookingOrders->newEntity([
+            'owner_id' => COMPANY_FIRST,
+            'opener_id' => USER_ADMIN,
+            'title' => 'Sale 2025',
+            'date_created' => '2025-06-01',
+            'status' => 'draft',
+        ]));
+        $Entries = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries');
+        $Entries->saveManyOrFail([
+            $Entries->newEntity([
+                'booking_order_id' => $order->id, 'account_id' => 2, 'partner_id' => PARTNER_1,
+                'no' => 1, 'debit' => '50.00', 'credit' => '0.00',
+            ]),
+            $Entries->newEntity([
+                'booking_order_id' => $order->id, 'account_id' => $revenue->id,
+                'no' => 2, 'debit' => '0.00', 'credit' => '50.00',
+            ]),
+        ]);
+        $this->BookingOrders->updateAll(['status' => 'posted'], ['id' => $order->id]);
+
+        $opening = $this->fiscalYear()->createOpening(2026);
+        $this->assertSame('draft', $opening->status);
+        $this->assertSame('opening', $opening->kind);
+        $this->assertSame('2026-01-01', $opening->date_created->format('Y-m-d'));
+
+        $lines = $Entries->find()->where(['booking_order_id' => $opening->id])->orderBy(['no'])->all()->toList();
+        $this->assertCount(2, $lines);
+        $this->assertSame(2, $lines[0]->account_id);
+        $this->assertSame(PARTNER_1, $lines[0]->partner_id);
+        $this->assertEquals(50, $lines[0]->debit);
+        $this->assertSame($profit->id, $lines[1]->account_id);
+        $this->assertEquals(50, $lines[1]->credit);
+
+        // Running again replaces the draft's entries instead of creating another order.
+        $again = $this->fiscalYear()->createOpening(2026);
+        $this->assertSame($opening->id, $again->id);
+        $this->assertSame(2, $Entries->find()->where(['booking_order_id' => $opening->id])->count());
+
+        // A posted opening order is not touched.
+        $this->BookingOrders->updateAll(['status' => 'posted'], ['id' => $opening->id]);
+        $this->expectException(RuntimeException::class);
+        $this->fiscalYear()->createOpening(2026);
+    }
+
+    /**
+     * @return void
+     */
+    public function testOpeningWithoutEntries(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->fiscalYear()->createOpening(2020);
+    }
+
+    /**
+     * @return void
+     */
+    public function testPageIsForAdminsOnly(): void
+    {
+        $Users = TableRegistry::getTableLocator()->get('Users');
+
+        $this->session(['Auth' => $Users->get(USER_COMMON)]);
+        $this->get('/expenses/fiscal-year');
+        $this->assertResponseCode(403);
+
+        $this->session(['Auth' => $Users->get(USER_ADMIN)]);
+        $this->get('/expenses/fiscal-year');
+        $this->assertResponseOk();
+    }
+
+    /**
+     * @return void
+     */
+    public function testLockActionShowsDraftError(): void
+    {
+        $this->session(['Auth' => TableRegistry::getTableLocator()->get('Users')->get(USER_ADMIN)]);
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+
+        $this->post('/expenses/fiscal-year/lock', ['locked_until' => '2026-03-31']);
+        $this->assertRedirectContains('/expenses/fiscal-year');
+        $this->assertFlashMessage(__d(
+            'expenses',
+            'There are {0} draft booking orders until {1}. Post or delete them first.',
+            1,
+            '31.03.2026',
+        ));
+    }
+}

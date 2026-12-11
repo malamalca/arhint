@@ -9,85 +9,85 @@ $bsEdit = [
     'menu' => [],
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => ['model' => $bankStatement],
             ],
             'id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'id'],
             ],
 
             'fs_start' => '<fieldset>',
-            'lg'       => sprintf('<legend>%s</legend>', __d('expenses', 'Bank Statement')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Bank Statement')),
 
             'no' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'no', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Statement No') . ':',
                 ]],
             ],
             'seq_no' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'seq_no', [
-                    'type'  => 'number',
+                    'type' => 'number',
                     'label' => __d('expenses', 'Seq. No') . ':',
                 ]],
             ],
             'iban' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'iban', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'IBAN') . ':',
                 ]],
             ],
             'dat_issue' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'dat_issue', [
-                    'type'  => 'date',
+                    'type' => 'date',
                     'label' => __d('expenses', 'Date') . ':',
                 ]],
             ],
             'currency' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'currency', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Currency') . ':',
                 ]],
             ],
             'balance' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'balance', [
-                    'type'  => 'number',
-                    'step'  => '0.01',
+                    'type' => 'number',
+                    'step' => '0.01',
                     'label' => __d('expenses', 'Opening Balance') . ':',
                 ]],
             ],
             'total_credit' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'total_credit', [
-                    'type'  => 'number',
-                    'step'  => '0.01',
+                    'type' => 'number',
+                    'step' => '0.01',
                     'label' => __d('expenses', 'Total Credit') . ':',
                 ]],
             ],
             'total_debit' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'total_debit', [
-                    'type'  => 'number',
-                    'step'  => '0.01',
+                    'type' => 'number',
+                    'step' => '0.01',
                     'label' => __d('expenses', 'Total Debit') . ':',
                 ]],
             ],
             'saldo' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'saldo', [
-                    'type'  => 'number',
-                    'step'  => '0.01',
+                    'type' => 'number',
+                    'step' => '0.01',
                     'label' => __d('expenses', 'Saldo') . ':',
                 ]],
             ],
@@ -95,7 +95,7 @@ $bsEdit = [
             'fs_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => ['label' => __d('expenses', 'Save')],
             ],
             'form_end' => [

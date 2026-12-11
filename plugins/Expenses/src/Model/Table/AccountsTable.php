@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace Expenses\Model\Table;
 
+use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
 
 /**
@@ -73,6 +75,31 @@ class AccountsTable extends Table
             ->allowEmptyString('parent_id');
 
         return $validator;
+    }
+
+    /**
+     * Prevents deleting accounts that are used in booking entries or booking rules.
+     *
+     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
+     * @return \Cake\ORM\RulesChecker
+     */
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->addDelete(function ($entity) {
+            $locator = TableRegistry::getTableLocator();
+            foreach (['Expenses.BookingOrderEntries', 'Expenses.BookingRuleAccountEntries'] as $alias) {
+                if ($locator->get($alias)->exists(['account_id' => $entity->get('id')])) {
+                    return false;
+                }
+            }
+
+            return true;
+        }, 'accountNotUsed', [
+            'errorField' => 'id',
+            'message' => __d('expenses', 'The account is used in bookings and cannot be deleted.'),
+        ]);
+
+        return $rules;
     }
 
     /**

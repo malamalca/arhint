@@ -32,16 +32,13 @@ class BookingOrderPolicy
      */
     public function canEdit(User $user, BookingOrder $entity): bool
     {
-        if ($entity->status === 'locked') {
-            return false;
-        }
-
         // Allow creating new orders – owner/opener will be set on save
         if ($entity->isNew()) {
             return true;
         }
 
         return $entity->owner_id == $user->company_id
+            && $entity->status === BookingOrder::STATUS_DRAFT
             && ($entity->opener_id == $user->id || $user->hasRole('root'));
     }
 
@@ -54,8 +51,9 @@ class BookingOrderPolicy
      */
     public function canDelete(User $user, BookingOrder $entity): bool
     {
-        return $user->hasRole('root') || ($entity->owner_id == $user->company_id
-            && $entity->status === 'draft' && $user->hasRole('admin'));
+        return $entity->owner_id == $user->company_id
+            && $entity->status === BookingOrder::STATUS_DRAFT
+            && ($user->hasRole('admin') || $user->hasRole('root'));
     }
 
     /**
@@ -70,6 +68,20 @@ class BookingOrderPolicy
         return $entity->owner_id == $user->company_id
             && $entity->status === 'draft'
             && ($entity->opener_id == $user->id || $user->hasRole('admin'));
+    }
+
+    /**
+     * Authorize unpost action – returns a posted (not locked) order to draft.
+     *
+     * @param \App\Model\Entity\User $user User
+     * @param \Expenses\Model\Entity\BookingOrder $entity Entity
+     * @return bool
+     */
+    public function canUnpost(User $user, BookingOrder $entity): bool
+    {
+        return $entity->owner_id == $user->company_id
+            && $entity->status === BookingOrder::STATUS_POSTED
+            && $user->hasRole('admin');
     }
 
     /**

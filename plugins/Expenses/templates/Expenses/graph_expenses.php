@@ -16,7 +16,7 @@ for ($i = $destYear; $i >= $minYear; $i--) {
 $yearLink = $this->Html->link(
     $year,
     ['action' => 'filter'],
-    ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year']
+    ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year'],
 );
 $popupYears = $this->Lil->popup('year', $popupYears, true);
 

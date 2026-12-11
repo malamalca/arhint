@@ -8,7 +8,7 @@ $expenseKinds = ['income' => __d('expenses', 'Income'), 'expenses' => __d('expen
 $kindLink = $this->Html->link(
     !empty($kind) ? $expenseKinds[$kind] : __d('expenses', 'Income and Expenses'),
     ['action' => 'filter'],
-    ['class' => 'dropdown-trigger', 'id' => 'filter-kind', 'data-target' => 'dropdown-kind']
+    ['class' => 'dropdown-trigger', 'id' => 'filter-kind', 'data-target' => 'dropdown-kind'],
 );
 $popupKind = ['items' => [
     [
@@ -38,7 +38,7 @@ for ($i = $destYear; $i >= $minYear; $i--) {
 $yearLink = $this->Html->link(
     $year,
     ['action' => 'filter'],
-    ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year']
+    ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year'],
 );
 $popupYears = $this->Lil->popup('year', $popupYears, true);
 

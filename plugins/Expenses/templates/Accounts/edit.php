@@ -12,48 +12,48 @@ $accountEdit = [
             : __d('expenses', 'Add Account'),
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => ['model' => $account],
             ],
             'id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'id'],
             ],
 
             'fs_basics_start' => '<fieldset>',
-            'lg_basics'       => sprintf('<legend>%s</legend>', __d('expenses', 'Account')),
+            'lg_basics' => sprintf('<legend>%s</legend>', __d('expenses', 'Account')),
 
             'parent_id' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => [
                     'field' => 'parent_id', [
-                        'type'    => 'select',
-                        'label'   => __d('expenses', 'Parent Account') . ':',
+                        'type' => 'select',
+                        'label' => __d('expenses', 'Parent Account') . ':',
                         'options' => $parentList,
-                        'empty'   => false,
+                        'empty' => false,
                     ],
                 ],
             ],
 
             'code' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => [
                     'field' => 'code', [
-                        'type'  => 'text',
+                        'type' => 'text',
                         'label' => __d('expenses', 'Code') . ':',
                     ],
                 ],
             ],
 
             'name' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => [
                     'field' => 'name', [
-                        'type'  => 'text',
+                        'type' => 'text',
                         'label' => __d('expenses', 'Name') . ':',
                     ],
                 ],
@@ -62,7 +62,7 @@ $accountEdit = [
             'fs_basics_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => [
                     'label' => __d('expenses', 'Save'),
                 ],

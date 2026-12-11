@@ -35,7 +35,7 @@ $expenseView = [
                     'text' => sprintf(
                         '<span class="currency %2$s">%1$s</span>',
                         $this->Number->currency($expense->net_total),
-                        $expense->net_total < 0 ? 'negative' : 'positive'
+                        $expense->net_total < 0 ? 'negative' : 'positive',
                     ),
                 ],
                 [
@@ -43,7 +43,7 @@ $expenseView = [
                     'text' => sprintf(
                         '<span class="currency %2$s">%1$s</span>',
                         $this->Number->currency($expense->total),
-                        $expense->total < 0 ? 'negative' : 'positive'
+                        $expense->total < 0 ? 'negative' : 'positive',
                     ),
                 ],
             ],

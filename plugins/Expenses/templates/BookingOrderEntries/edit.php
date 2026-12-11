@@ -151,6 +151,20 @@ $boeEdit = [
                 'method' => 'unlockField',
                 'parameters' => ['foreign_id'],
             ],
+            'doc_no' => [
+                'method' => 'control',
+                'parameters' => ['field' => 'doc_no', [
+                    'type' => 'text',
+                    'label' => __d('expenses', 'Document (for open items)') . ':',
+                ]],
+            ],
+            'date_due' => [
+                'method' => 'control',
+                'parameters' => ['field' => 'date_due', [
+                    'type' => 'date',
+                    'label' => __d('expenses', 'Due date') . ':',
+                ]],
+            ],
             'descript' => [
                 'method' => 'control',
                 'parameters' => ['field' => 'descript', [

@@ -54,6 +54,50 @@ class ExpensesSidebar
                 ],
                 'active' => $request->getParam('controller') == 'BookingOrders',
             ],
+            'fixed_assets' => [
+                'title' => __d('expenses', 'Fixed Assets'),
+                'visible' => true,
+                'url' => [
+                    'plugin' => 'Expenses',
+                    'controller' => 'FixedAssets',
+                    'action' => 'index',
+                ],
+                'active' => $request->getParam('controller') == 'FixedAssets',
+            ],
+            'payroll' => [
+                'title' => __d('expenses', 'Payroll'),
+                'visible' => $controller->getCurrentUser()->hasRole('admin'),
+                'url' => [
+                    'plugin' => 'Expenses',
+                    'controller' => 'Payroll',
+                    'action' => 'index',
+                ],
+                'active' => $request->getParam('controller') == 'Payroll',
+            ],
+            'ledger' => [
+                'visible' => true,
+                'title' => __d('expenses', 'General Ledger'),
+                'url' => false,
+                'expandable' => true,
+                'params' => [],
+                'active' => in_array($request->getParam('controller'), ['Ledger', 'Vat', 'FiscalYear']),
+                'expand' => in_array($request->getParam('controller'), ['Ledger', 'Vat', 'FiscalYear']),
+                'submenu' => self::ledgerSubmenu($request->getParam('controller') == 'Ledger'
+                    ? (string)$request->getParam('action') : '') + [
+                    'vat' => [
+                        'visible' => true,
+                        'title' => __d('expenses', 'VAT'),
+                        'url' => ['plugin' => 'Expenses', 'controller' => 'Vat', 'action' => 'index'],
+                        'active' => $request->getParam('controller') == 'Vat',
+                    ],
+                    'fiscal_year' => [
+                        'visible' => $controller->getCurrentUser()->hasRole('admin'),
+                        'title' => __d('expenses', 'Fiscal Year'),
+                        'url' => ['plugin' => 'Expenses', 'controller' => 'FiscalYear', 'action' => 'index'],
+                        'active' => $request->getParam('controller') == 'FiscalYear',
+                    ],
+                ],
+            ],
             'bank_statements' => [
                 'title' => __d('expenses', 'Bank Statements'),
                 'visible' => true,
@@ -213,5 +257,35 @@ class ExpensesSidebar
         $sidebar->append($accounting);
 
         $event->setResult(['sidebar' => $sidebar]);
+    }
+
+    /**
+     * Submenu items for ledger reports.
+     *
+     * @param string $activeAction Current Ledger action, or empty string.
+     * @return array<string, array<string, mixed>>
+     */
+    private static function ledgerSubmenu(string $activeAction): array
+    {
+        $items = [
+            'journal' => __d('expenses', 'Journal'),
+            'card' => __d('expenses', 'Ledger Card'),
+            'trialBalance' => __d('expenses', 'Trial Balance'),
+            'incomeStatement' => __d('expenses', 'Income Statement'),
+            'partners' => __d('expenses', 'Partner Balances'),
+            'openItems' => __d('expenses', 'Open Items'),
+        ];
+
+        $submenu = [];
+        foreach ($items as $action => $title) {
+            $submenu[$action] = [
+                'visible' => true,
+                'title' => $title,
+                'url' => ['plugin' => 'Expenses', 'controller' => 'Ledger', 'action' => $action],
+                'active' => $activeAction === $action,
+            ];
+        }
+
+        return $submenu;
     }
 }

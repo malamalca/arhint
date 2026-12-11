@@ -22,6 +22,7 @@ class BookingOrderEntriesControllerTest extends TestCase
     public array $fixtures = [
         'app.Users',
         'plugin.Expenses.BookingOrders',
+        'plugin.Expenses.BookingLocks',
         'plugin.Expenses.BookingOrderEntries',
         'plugin.Expenses.Accounts',
         'plugin.Expenses.Partners',

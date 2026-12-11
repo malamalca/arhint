@@ -10,6 +10,7 @@ use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
 use Exception;
+use Expenses\Model\Entity\BookingOrder;
 
 /**
  * BookingOrderEntries Model
@@ -96,6 +97,14 @@ class BookingOrderEntriesTable extends Table
             ->maxLength('descript', 255);
 
         $validator
+            ->allowEmptyString('doc_no')
+            ->maxLength('doc_no', 100);
+
+        $validator
+            ->allowEmptyDate('date_due')
+            ->date('date_due');
+
+        $validator
             ->decimal('debit')
             ->greaterThanOrEqual('debit', 0)
             ->allowEmptyString('debit')
@@ -163,6 +172,31 @@ class BookingOrderEntriesTable extends Table
             'errorField' => 'foreign_id',
             'message' => __('The foreign record does not exist.'),
         ]);
+
+        $orderIsDraft = function ($entity) {
+            $orderIds = array_unique(array_filter([
+                $entity->get('booking_order_id'),
+                $entity->getOriginal('booking_order_id'),
+            ]));
+            foreach ($orderIds as $orderId) {
+                $order = $this->BookingOrders->find()
+                    ->select(['status'])
+                    ->where(['id' => $orderId])
+                    ->disableHydration()
+                    ->first();
+                if ($order !== null && $order['status'] !== BookingOrder::STATUS_DRAFT) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+        $orderIsDraftOptions = [
+            'errorField' => 'booking_order_id',
+            'message' => __d('expenses', 'Entries of a posted booking order cannot be changed.'),
+        ];
+        $rules->add($orderIsDraft, 'orderIsDraft', $orderIsDraftOptions);
+        $rules->addDelete($orderIsDraft, 'orderIsDraft', $orderIsDraftOptions);
 
         return $rules;
     }

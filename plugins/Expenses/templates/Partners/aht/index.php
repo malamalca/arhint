@@ -1,4 +1,5 @@
 <?php
+use Cake\Datasource\ResultSetInterface;
 use Cake\Routing\Router;
 
 /**
@@ -9,26 +10,26 @@ use Cake\Routing\Router;
  */
 
 $reloadUrl = h(Router::url([
-    'plugin'     => 'Expenses',
+    'plugin' => 'Expenses',
     'controller' => 'Partners',
-    'action'     => 'index',
-    '_ext'       => 'aht',
-    '?'          => ['contact_id' => $contactId],
+    'action' => 'index',
+    '_ext' => 'aht',
+    '?' => ['contact_id' => $contactId],
 ]));
 
 $addUrl = h(Router::url([
-    'plugin'     => 'Expenses',
+    'plugin' => 'Expenses',
     'controller' => 'Partners',
-    'action'     => 'edit',
-    '?'          => ['contact_id' => $contactId],
+    'action' => 'edit',
+    '?' => ['contact_id' => $contactId],
 ]));
 
-$partnersList = $partners instanceof \Cake\Datasource\ResultSetInterface ? $partners->toList() : iterator_to_array($partners);
+$partnersList = $partners instanceof ResultSetInterface ? $partners->toList() : iterator_to_array($partners);
 ?>
 
 <div class="partners-tab">
 
-<?php if (!empty($partnersList)): ?>
+<?php if (!empty($partnersList)) : ?>
     <table class="lil-table striped">
         <thead>
             <tr>
@@ -39,11 +40,11 @@ $partnersList = $partners instanceof \Cake\Datasource\ResultSetInterface ? $part
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($partnersList as $partner): ?>
+            <?php foreach ($partnersList as $partner) : ?>
             <tr>
                 <td><?= h($roleList[$partner->role] ?? $partner->role) ?></td>
                 <td><?= $partner->date_start ? h($partner->date_start->toDateString()) : '—' ?></td>
-                <td><?= $partner->date_end   ? h($partner->date_end->toDateString())   : '—' ?></td>
+                <td><?= $partner->date_end ? h($partner->date_end->toDateString()) : '—' ?></td>
                 <td class="actions">
                     <a href="<?= h(Router::url(['plugin' => 'Expenses', 'controller' => 'Partners', 'action' => 'edit', $partner->id])) ?>"
                        class="edit-partner-link btn-small waves-effect waves-light">
@@ -59,7 +60,7 @@ $partnersList = $partners instanceof \Cake\Datasource\ResultSetInterface ? $part
             <?php endforeach; ?>
         </tbody>
     </table>
-<?php else: ?>
+<?php else : ?>
     <p class="hint"><?= __d('expenses', 'No partner records for this contact.') ?></p>
 <?php endif; ?>
 

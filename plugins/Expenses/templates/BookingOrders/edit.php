@@ -2,7 +2,6 @@
 /**
  * @var \App\View\AppView $this
  * @var \Expenses\Model\Entity\BookingOrder $bookingOrder
- * @var array<string, string> $statusList
  */
 
 $boEdit = [
@@ -11,12 +10,12 @@ $boEdit = [
         : __d('expenses', 'Add Booking Order'),
     'menu' => [
         'delete' => [
-            'title'   => __d('expenses', 'Delete'),
+            'title' => __d('expenses', 'Delete'),
             'visible' => (bool)$bookingOrder->id && $bookingOrder->status === 'draft',
-            'url'     => [
-                'plugin'     => 'Expenses',
+            'url' => [
+                'plugin' => 'Expenses',
                 'controller' => 'BookingOrders',
-                'action'     => 'delete',
+                'action' => 'delete',
                 $bookingOrder->id,
             ],
             'params' => [
@@ -26,55 +25,47 @@ $boEdit = [
     ],
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => ['model' => $bookingOrder],
             ],
             'id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'id'],
             ],
 
             'fs_start' => '<fieldset>',
-            'lg'       => sprintf('<legend>%s</legend>', __d('expenses', 'Booking Order')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Booking Order')),
 
             'no' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'no', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'No') . ':',
+                    'placeholder' => __d('expenses', 'Automatic'),
                 ]],
             ],
             'title' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'title', [
-                    'type'  => 'text',
+                    'type' => 'text',
                     'label' => __d('expenses', 'Title') . ':',
                 ]],
             ],
             'date_created' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'date_created', [
-                    'type'  => 'date',
+                    'type' => 'date',
                     'label' => __d('expenses', 'Date') . ':',
                 ]],
             ],
-            'status' => [
-                'method'     => 'control',
-                'parameters' => ['field' => 'status', [
-                    'type'    => 'select',
-                    'label'   => __d('expenses', 'Status') . ':',
-                    'options' => $statusList,
-                ]],
-            ],
-
             'fs_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => ['label' => __d('expenses', 'Save')],
             ],
             'form_end' => [

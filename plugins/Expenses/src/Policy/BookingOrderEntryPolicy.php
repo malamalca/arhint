@@ -32,7 +32,7 @@ class BookingOrderEntryPolicy
      */
     public function canEdit(User $user, BookingOrderEntry $entity): bool
     {
-        if (!empty($entity->booking_order) && $entity->booking_order->status === 'locked') {
+        if (!empty($entity->booking_order) && $entity->booking_order->status !== 'draft') {
             return false;
         }
 

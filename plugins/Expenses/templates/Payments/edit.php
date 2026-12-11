@@ -66,7 +66,7 @@ $payment_edit = [
                     'default' => $this->getRequest()->getQuery('amount') ? : null,
                 ]],
             ],
-            
+
             'account_id' => [
                 'method' => 'control',
                 'parameters' => ['account_id', [
@@ -98,7 +98,7 @@ $payment_edit = [
             ],
             'add_expense_cancel' => sprintf(
                 ' <a href="javascript:void(0);" onclick="toggleAddExpense();" class="btn-small filled">%s</a>',
-                __d('expenses', 'Cancel')
+                __d('expenses', 'Cancel'),
             ),
             'add_expense_end' => '</div>',
 
@@ -106,7 +106,7 @@ $payment_edit = [
                 '<div id="add-expense-link">' .
                 '<a href="javascript:void(0);" id="add-expense-link" onclick="toggleAddExpense();" class="btn-small filled">%s</a>' .
                 '</div>',
-                __d('expenses', 'Add Expense')
+                __d('expenses', 'Add Expense'),
             ),
             'fs_expenses_end' => '</fieldset>',
 
@@ -151,14 +151,14 @@ if (!empty($payment->expenses)) {
                     'payment' => $payment->id,
                     'expense' => $expense->id,
                 ],
-                ['escape' => false, 'onclick' => 'return removeExpenseRow(this);']
-            )
+                ['escape' => false, 'onclick' => 'return removeExpenseRow(this);'],
+            ),
         );
     }
     $this->Lil->insertIntoArray(
         $payment_edit['form']['lines'],
         $existing_expenses,
-        ['before' => 'add_expense_table_end']
+        ['before' => 'add_expense_table_end'],
     );
 }
 

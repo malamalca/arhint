@@ -12,12 +12,12 @@ $brfEdit = [
         : __d('expenses', 'Add Filter'),
     'menu' => [
         'delete' => [
-            'title'   => __d('expenses', 'Delete'),
+            'title' => __d('expenses', 'Delete'),
             'visible' => (bool)$filter->id,
-            'url'     => [
-                'plugin'     => 'Expenses',
+            'url' => [
+                'plugin' => 'Expenses',
                 'controller' => 'BookingRuleFilters',
-                'action'     => 'delete',
+                'action' => 'delete',
                 $filter->id,
             ],
             'params' => [
@@ -27,80 +27,80 @@ $brfEdit = [
     ],
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => ['model' => $filter],
             ],
             'id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'id'],
             ],
             'rule_id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'rule_id'],
             ],
 
             'fs_start' => '<fieldset>',
-            'lg'       => sprintf('<legend>%s</legend>', __d('expenses', 'Filter Condition')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Filter Condition')),
 
             'left_bracket_count' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'left_bracket_count', [
-                    'type'  => 'number',
-                    'min'   => 0,
-                    'step'  => 1,
+                    'type' => 'number',
+                    'min' => 0,
+                    'step' => 1,
                     'label' => __d('expenses', 'Opening brackets (') . ':',
                 ]],
             ],
             'field' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'field', [
-                    'type'        => 'text',
-                    'label'       => __d('expenses', 'Field') . ':',
+                    'type' => 'text',
+                    'label' => __d('expenses', 'Field') . ':',
                     'placeholder' => __d('expenses', 'e.g. no, iban, descript, net_total'),
                 ]],
             ],
             'operator' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'operator', [
-                    'type'    => 'select',
-                    'label'   => __d('expenses', 'Operator') . ':',
+                    'type' => 'select',
+                    'label' => __d('expenses', 'Operator') . ':',
                     'options' => $operatorList,
                 ]],
             ],
             'value' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'value', [
-                    'type'        => 'text',
-                    'label'       => __d('expenses', 'Value') . ':',
+                    'type' => 'text',
+                    'label' => __d('expenses', 'Value') . ':',
                     'placeholder' => __d('expenses', 'e.g. IV, SI56610006100000062, Placa'),
                 ]],
             ],
             'right_bracket_count' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'right_bracket_count', [
-                    'type'  => 'number',
-                    'min'   => 0,
-                    'step'  => 1,
+                    'type' => 'number',
+                    'min' => 0,
+                    'step' => 1,
                     'label' => __d('expenses', 'Closing brackets )') . ':',
                 ]],
             ],
             'end_operator' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'end_operator', [
-                    'type'    => 'select',
-                    'label'   => __d('expenses', 'Connect next') . ':',
+                    'type' => 'select',
+                    'label' => __d('expenses', 'Connect next') . ':',
                     'options' => $endOperatorList,
                 ]],
             ],
             'sort' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'sort', [
-                    'type'  => 'number',
-                    'step'  => 1,
+                    'type' => 'number',
+                    'step' => 1,
                     'label' => __d('expenses', 'Sort order') . ':',
                 ]],
             ],
@@ -108,7 +108,7 @@ $brfEdit = [
             'fs_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => ['label' => __d('expenses', 'Save')],
             ],
             'form_end' => [

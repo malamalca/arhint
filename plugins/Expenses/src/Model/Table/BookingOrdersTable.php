@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace Expenses\Model\Table;
 
+use ArrayObject;
+use Cake\Datasource\EntityInterface;
+use Cake\Event\EventInterface;
 use Cake\I18n\Date;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -24,6 +27,21 @@ class BookingOrdersTable extends Table
 {
     /** @var array<string> Allowed status values */
     public const STATUSES = ['draft', 'posted', 'locked'];
+
+    /**
+     * Allowed status transitions (from => [to, ...]).
+     *
+     * @var array<string, array<string>>
+     */
+    public const TRANSITIONS = [
+        BookingOrder::STATUS_DRAFT => [BookingOrder::STATUS_DRAFT, BookingOrder::STATUS_POSTED],
+        BookingOrder::STATUS_POSTED => [
+            BookingOrder::STATUS_POSTED,
+            BookingOrder::STATUS_DRAFT,
+            BookingOrder::STATUS_LOCKED,
+        ],
+        BookingOrder::STATUS_LOCKED => [BookingOrder::STATUS_LOCKED],
+    ];
 
     /**
      * Initialize method
@@ -80,7 +98,7 @@ class BookingOrdersTable extends Table
             ->notEmptyString('opener_id');
 
         $validator
-            ->notEmptyString('no')
+            ->allowEmptyString('no', null, 'create')
             ->maxLength('no', 50);
 
         $validator
@@ -118,8 +136,190 @@ class BookingOrdersTable extends Table
     public function buildRules(RulesChecker $rules): RulesChecker
     {
         $rules->add($rules->existsIn('opener_id', 'Openers'));
+        $rules->add($rules->isUnique(
+            ['owner_id', 'no'],
+            __d('expenses', 'A booking order with this number already exists.'),
+        ));
+
+        $rules->add(function (BookingOrder $entity) {
+            if ($entity->isNew()) {
+                return $entity->status === BookingOrder::STATUS_DRAFT;
+            }
+            $from = (string)$entity->getOriginal('status');
+
+            return in_array($entity->status, self::TRANSITIONS[$from] ?? [], true);
+        }, 'statusTransition', [
+            'errorField' => 'status',
+            'message' => __d('expenses', 'This status change is not allowed.'),
+        ]);
+
+        $rules->add(function (BookingOrder $entity) {
+            if ($entity->isNew() || $entity->getOriginal('status') === BookingOrder::STATUS_DRAFT) {
+                return true;
+            }
+            $changed = array_diff($entity->getDirty(), ['status', 'modified']);
+
+            return $changed === [];
+        }, 'postedIsImmutable', [
+            'errorField' => 'status',
+            'message' => __d('expenses', 'A posted booking order cannot be changed. Return it to draft first.'),
+        ]);
+
+        $rules->add(function (BookingOrder $entity) {
+            if (
+                $entity->isNew()
+                || $entity->status !== BookingOrder::STATUS_POSTED
+                || $entity->getOriginal('status') !== BookingOrder::STATUS_DRAFT
+            ) {
+                return true;
+            }
+
+            return $this->balanceError((string)$entity->id) ?? true;
+        }, 'balanced', [
+            'errorField' => 'status',
+        ]);
+
+        $rules->add(function (BookingOrder $entity) {
+            // Locking posted orders is always allowed; it is how a period gets closed.
+            $onlyStatus = array_diff($entity->getDirty(), ['status', 'modified']) === [];
+            if (!$entity->isNew() && $onlyStatus && $entity->status === BookingOrder::STATUS_LOCKED) {
+                return true;
+            }
+            $dates = [$entity->date_created];
+            if (!$entity->isNew()) {
+                $dates[] = $entity->getOriginal('date_created');
+            }
+
+            return $this->periodError((string)$entity->owner_id, $dates) ?? true;
+        }, 'periodOpen', [
+            'errorField' => 'date_created',
+        ]);
+
+        $rules->addDelete(function (BookingOrder $entity) {
+            return $this->periodError((string)$entity->owner_id, [$entity->date_created]) ?? true;
+        }, 'periodOpen', [
+            'errorField' => 'date_created',
+        ]);
+
+        $rules->addDelete(function (BookingOrder $entity) {
+            return $entity->status === BookingOrder::STATUS_DRAFT;
+        }, 'deleteOnlyDraft', [
+            'errorField' => 'status',
+            'message' => __d('expenses', 'Only draft booking orders can be deleted.'),
+        ]);
 
         return $rules;
+    }
+
+    /**
+     * Returns an error message when any of the dates is in the company's locked period.
+     *
+     * @param string $ownerId Company id.
+     * @param array<mixed> $dates Dates to check.
+     * @return string|null
+     */
+    public function periodError(string $ownerId, array $dates): ?string
+    {
+        /** @var \Expenses\Model\Table\BookingLocksTable $locks */
+        $locks = TableRegistry::getTableLocator()->get('Expenses.BookingLocks');
+        foreach ($dates as $date) {
+            if ($locks->isLocked($ownerId, $date)) {
+                return __d(
+                    'expenses',
+                    'The period until {0} is locked.',
+                    $locks->lockedUntil($ownerId)?->format('d.m.Y'),
+                );
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Assigns the next number to a new booking order without one.
+     *
+     * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event Event.
+     * @param \Cake\Datasource\EntityInterface $entity Entity.
+     * @param \ArrayObject<string, mixed> $options Options.
+     * @param string $operation Operation.
+     * @return void
+     */
+    public function beforeRules(
+        EventInterface $event,
+        EntityInterface $entity,
+        ArrayObject $options,
+        string $operation,
+    ): void {
+        if ($operation === 'create' && $entity->isNew() && empty($entity->get('no'))) {
+            $date = $entity->get('date_created');
+            $year = $date instanceof Date ? (int)$date->format('Y') : (int)date('Y');
+            $entity->set('no', $this->nextNo((string)$entity->get('owner_id'), $year));
+        }
+    }
+
+    /**
+     * Returns the next booking order number for the company and year, e.g. "2026-0007".
+     *
+     * @param string $ownerId Company id.
+     * @param int $year Year.
+     * @return string
+     */
+    public function nextNo(string $ownerId, int $year): string
+    {
+        $prefix = $year . '-';
+        $numbers = $this->find()
+            ->select(['no'])
+            ->where(['owner_id' => $ownerId, 'no LIKE' => $prefix . '%'])
+            ->all()
+            ->extract('no')
+            ->toList();
+
+        $max = 0;
+        foreach ($numbers as $no) {
+            if (preg_match('/^' . $year . '-(\d+)$/', (string)$no, $m)) {
+                $max = max($max, (int)$m[1]);
+            }
+        }
+
+        return sprintf('%s%04d', $prefix, $max + 1);
+    }
+
+    /**
+     * Checks that the booking order has at least two entries and that debit equals credit.
+     *
+     * @param string $bookingOrderId Booking order id.
+     * @return string|null Error message, or null when balanced.
+     */
+    public function balanceError(string $bookingOrderId): ?string
+    {
+        $query = $this->BookingOrderEntries->find();
+        $row = $query
+            ->select([
+                'cnt' => $query->func()->count('*'),
+                'debit' => $query->func()->sum('debit'),
+                'credit' => $query->func()->sum('credit'),
+            ])
+            ->where(['booking_order_id' => $bookingOrderId])
+            ->disableHydration()
+            ->first();
+
+        $count = (int)($row['cnt'] ?? 0);
+        $debit = (int)round((float)($row['debit'] ?? 0) * 100);
+        $credit = (int)round((float)($row['credit'] ?? 0) * 100);
+
+        if ($count < 2 || $debit === 0) {
+            return __d('expenses', 'A booking order needs at least two entries with amounts.');
+        }
+        if ($debit !== $credit) {
+            return __d(
+                'expenses',
+                'The booking order is not balanced: debit {0}, credit {1}.',
+                number_format($debit / 100, 2, ',', '.'),
+                number_format($credit / 100, 2, ',', '.'),
+            );
+        }
+
+        return null;
     }
 
     /**

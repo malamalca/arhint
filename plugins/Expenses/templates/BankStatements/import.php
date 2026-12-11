@@ -8,22 +8,22 @@ $bsImport = [
     'menu' => [],
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => [null, ['type' => 'file', 'url' => ['action' => 'import']]],
             ],
 
             'fs_start' => '<fieldset>',
-            'lg'       => sprintf('<legend>%s</legend>', __d('expenses', 'Import ISO 20022 camt.053 XML')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Import ISO 20022 camt.053 XML')),
 
             'xml_file' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['xml_file', [
-                    'type'   => 'file',
-                    'label'  => __d('expenses', 'XML File') . ':',
+                    'type' => 'file',
+                    'label' => __d('expenses', 'XML File') . ':',
                     'accept' => '.xml,application/xml,text/xml',
                 ]],
             ],
@@ -31,7 +31,7 @@ $bsImport = [
             'fs_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => ['label' => __d('expenses', 'Import')],
             ],
             'form_end' => [

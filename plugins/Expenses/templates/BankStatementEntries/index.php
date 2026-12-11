@@ -12,7 +12,7 @@ $tableIndex = [
     'panels' => [
         'rows' => [
             'params' => ['id' => 'panel-list'],
-            'lines'  => [],
+            'lines' => [],
         ],
     ],
 ];

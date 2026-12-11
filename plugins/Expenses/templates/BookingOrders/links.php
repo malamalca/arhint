@@ -10,6 +10,7 @@
  * @var array<int, array<string, mixed>> $displayEntries
  * @var string $initialBoId
  * @var string $initialBoLabel
+ * @var array{doc_no: string|null, date_due: \Cake\I18n\Date|null} $initialDocument
  */
 use Cake\Routing\Router;
 use Expenses\Lib\BookingLinker;
@@ -237,6 +238,23 @@ $pageView = [
                     ]],
                 ),
             ),
+
+            'doc_no' => [
+                'method' => 'control',
+                'parameters' => ['doc_no', [
+                    'type' => 'text',
+                    'label' => __d('expenses', 'Document (for open items)') . ':',
+                    'value' => (string)$initialDocument['doc_no'],
+                ]],
+            ],
+            'date_due' => [
+                'method' => 'control',
+                'parameters' => ['date_due', [
+                    'type' => 'date',
+                    'label' => __d('expenses', 'Due date') . ':',
+                    'value' => $initialDocument['date_due']?->format('Y-m-d'),
+                ]],
+            ],
 
             ...$infoLines,
 

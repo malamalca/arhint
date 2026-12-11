@@ -1091,3 +1091,558 @@ msgstr "Ni vpisanih dokumentov."
 
 #~ msgid "Expense or income"
 #~ msgstr "Strošek in prihodki"
+
+msgid "A booking order with this number already exists."
+msgstr "Temeljnica s to številko že obstaja."
+
+msgid "This status change is not allowed."
+msgstr "Ta sprememba statusa ni dovoljena."
+
+msgid "A posted booking order cannot be changed. Return it to draft first."
+msgstr "Zaključene temeljnice ni mogoče spreminjati. Najprej jo vrnite v osnutek."
+
+msgid "Only draft booking orders can be deleted."
+msgstr "Izbrisati je mogoče le temeljnice v osnutku."
+
+msgid "A booking order needs at least two entries with amounts."
+msgstr "Temeljnica mora imeti vsaj dve postavki z zneski."
+
+msgid "The booking order is not balanced: debit {0}, credit {1}."
+msgstr "Temeljnica ni uravnotežena: breme {0}, dobro {1}."
+
+msgid "Entries of a posted booking order cannot be changed."
+msgstr "Postavk zaključene temeljnice ni mogoče spreminjati."
+
+msgid "The booking order has been returned to draft."
+msgstr "Temeljnica je vrnjena v osnutek."
+
+msgid "The booking order could not be returned to draft."
+msgstr "Temeljnice ni bilo mogoče vrniti v osnutek."
+
+msgid "Return to draft"
+msgstr "Vrni v osnutek"
+
+msgid "Return this booking order to draft?"
+msgstr "Vrnem temeljnico v osnutek?"
+
+msgid "Automatic"
+msgstr "Samodejno"
+
+msgid "The account is used in bookings and cannot be deleted."
+msgstr "Konto je uporabljen v knjižbah, zato ga ni mogoče izbrisati."
+
+msgid "— all accounts —"
+msgstr "— vsi konti —"
+
+msgid "Only open balances"
+msgstr "Samo odprti saldi"
+
+msgid "Show"
+msgstr "Prikaži"
+
+msgid "Journal"
+msgstr "Dnevnik knjiženja"
+
+msgid "No posted entries in this period."
+msgstr "V tem obdobju ni zaključenih knjižb."
+
+msgid "Ledger Card"
+msgstr "Kartica"
+
+msgid "Remove partner filter"
+msgstr "Odstrani filter partnerja"
+
+msgid "Choose an account or a partner."
+msgstr "Izberite konto ali partnerja."
+
+msgid "Opening balance"
+msgstr "Začetno stanje"
+
+msgid "Balance"
+msgstr "Saldo"
+
+msgid "Turnover"
+msgstr "Promet"
+
+msgid "Closing balance"
+msgstr "Končno stanje"
+
+msgid "Trial Balance"
+msgstr "Bruto bilanca"
+
+msgid "Balance (debit)"
+msgstr "Saldo breme"
+
+msgid "Balance (credit)"
+msgstr "Saldo dobro"
+
+msgid "Partner Balances"
+msgstr "Saldakonti partnerjev"
+
+msgid "No partner balances in this period."
+msgstr "V tem obdobju ni saldov partnerjev."
+
+msgid "General Ledger"
+msgstr "Glavna knjiga"
+
+msgid "Received invoice"
+msgstr "Prejeti račun"
+
+msgid "Issued invoice"
+msgstr "Izdani račun"
+
+msgid "Net total"
+msgstr "Osnova"
+
+msgid "Not booked."
+msgstr "Ni knjiženo."
+
+msgid "Book"
+msgstr "Knjiži"
+
+msgid "Booked on booking order {0} ({1})."
+msgstr "Knjiženo na temeljnici {0} ({1})."
+
+msgid "Show booking"
+msgstr "Prikaži knjižbo"
+
+msgid "Booking"
+msgstr "Knjiženje"
+
+msgid "The period until {0} is locked."
+msgstr "Obdobje do {0} je zaklenjeno."
+
+msgid "There are {0} draft booking orders until {1}. Post or delete them first."
+msgstr "Do {1} je še {0} temeljnic v osnutku. Najprej jih zaključite ali izbrišite."
+
+msgid "The opening booking order for {0} is already posted. Return it to draft first."
+msgstr "Otvoritvena temeljnica za {0} je že zaključena. Najprej jo vrnite v osnutek."
+
+msgid "There are no posted entries in {0}."
+msgstr "V letu {0} ni zaključenih knjižb."
+
+msgid "Opening balances {0}"
+msgstr "Otvoritev {0}"
+
+msgid "Account {0} is missing in the chart of accounts."
+msgstr "Konta {0} ni v kontnem načrtu."
+
+msgid "Invalid date."
+msgstr "Neveljaven datum."
+
+msgid "The ledger has been unlocked."
+msgstr "Glavna knjiga je odklenjena."
+
+msgid "The ledger is locked until {0}."
+msgstr "Glavna knjiga je zaklenjena do {0}."
+
+msgid "Invalid year."
+msgstr "Neveljavno leto."
+
+msgid "The opening booking order has been created. Check and post it."
+msgstr "Otvoritvena temeljnica je pripravljena. Preverite jo in zaključite."
+
+msgid "Fiscal Year"
+msgstr "Poslovno leto"
+
+msgid "Locked period"
+msgstr "Zaklenjeno obdobje"
+
+msgid "Booking orders dated on or before this day cannot be changed, posted or deleted. Posted orders in the period become locked. Leave empty to unlock."
+msgstr "Temeljnic z datumom do vključno tega dne ni mogoče spreminjati, zaključevati ali brisati. Zaključene temeljnice v obdobju postanejo zaklenjene. Prazno polje pomeni brez zaklepa."
+
+msgid "Locked until"
+msgstr "Zaklenjeno do"
+
+msgid "Opening balances"
+msgstr "Otvoritev"
+
+msgid "Creates a draft booking order on 1 January with the closing balances of the previous year. Costs and revenues are not carried over; the result goes to account 930 (profit) or 931 (loss). A draft opening order is recreated on each run."
+msgstr "Pripravi temeljnico v osnutku na dan 1. 1. s končnimi stanji preteklega leta. Stroški in prihodki se ne prenesejo; poslovni izid se knjiži na 930 (dobiček) ali 931 (izguba). Otvoritev v osnutku se ob vsakem zagonu pripravi na novo."
+
+msgid "Year"
+msgstr "Leto"
+
+msgid "Create opening booking order"
+msgstr "Pripravi otvoritveno temeljnico"
+
+msgid "No opening booking orders yet."
+msgstr "Otvoritvenih temeljnic še ni."
+
+msgid "Opening booking orders"
+msgstr "Otvoritvene temeljnice"
+
+msgid "Payroll"
+msgstr "Plače"
+
+msgid "Payroll {0}"
+msgstr "Plača {0}"
+
+msgid "Amounts must not be negative."
+msgstr "Zneski ne smejo biti negativni."
+
+msgid "Enter the gross pay."
+msgstr "Vnesite bruto plačo."
+
+msgid "The net pay must be positive."
+msgstr "Neto plača mora biti pozitivna."
+
+msgid "Enter the booking date and title."
+msgstr "Vnesite datum in naziv temeljnice."
+
+msgid "The payroll booking order has been created. Check and post it."
+msgstr "Temeljnica za plačo je pripravljena. Preverite jo in zaključite."
+
+msgid "Enter the totals from the REK-1 form. The net pay is calculated as the difference and booked to account 250. The form is prefilled with the last payroll booking."
+msgstr "Vnesite zneske iz obrazca REK-1. Neto plača se izračuna kot razlika in knjiži na konto 250. Obrazec je izpolnjen z zneski zadnje knjižene plače."
+
+msgid "Pay"
+msgstr "Plača"
+
+msgid "Gross pay"
+msgstr "Bruto plača"
+
+msgid "Wage compensations"
+msgstr "Nadomestila plače"
+
+msgid "Holiday allowance and other benefits"
+msgstr "Regres in drugi prejemki"
+
+msgid "Reimbursements for meals and commuting"
+msgstr "Povračila za prehrano in prevoz"
+
+msgid "Deductions and contributions"
+msgstr "Odtegljaji in prispevki"
+
+msgid "Employee contributions"
+msgstr "Prispevki delojemalca"
+
+msgid "Income tax withheld"
+msgstr "Akontacija dohodnine"
+
+msgid "Other deductions (e.g. compulsory health contribution)"
+msgstr "Drugi odtegljaji (npr. obvezni zdravstveni prispevek)"
+
+msgid "Employer contributions"
+msgstr "Prispevki delodajalca"
+
+msgid "Create payroll booking order"
+msgstr "Pripravi temeljnico za plačo"
+
+msgid "No payroll bookings yet."
+msgstr "Knjiženih plač še ni."
+
+msgid "Recent payroll bookings"
+msgstr "Zadnje knjižene plače"
+
+msgid "Invalid tax period."
+msgstr "Neveljavno davčno obdobje."
+
+msgid "Quarter {0}"
+msgstr "{0}. četrtletje"
+
+msgid "The VAT settlement for {0} is already posted. Return it to draft first."
+msgstr "Obračun DDV za {0} je že zaključen. Najprej ga vrnite v osnutek."
+
+msgid "No VAT has been booked in {0}."
+msgstr "V obdobju {0} ni knjiženega DDV."
+
+msgid "VAT settlement {0}"
+msgstr "Obračun DDV {0}"
+
+msgid "The VAT settlement has been created. Check and post it."
+msgstr "Obračun DDV je pripravljen. Preverite ga in zaključite."
+
+msgid "Tax period"
+msgstr "Davčno obdobje"
+
+msgid "VAT"
+msgstr "DDV"
+
+msgid "Slovenia"
+msgstr "Slovenija"
+
+msgid "EU"
+msgstr "EU"
+
+msgid "Other countries"
+msgstr "Tretje države"
+
+msgid "Issued invoices (by date of service)"
+msgstr "Izdani računi (po datumu opravljene storitve)"
+
+msgid "Received invoices (by date of issue)"
+msgstr "Prejeti računi (po datumu izdaje)"
+
+msgid "No invoices in this period."
+msgstr "V tem obdobju ni računov."
+
+msgid "Market"
+msgstr "Trg"
+
+msgid "VAT rate"
+msgstr "Stopnja DDV"
+
+msgid "Base"
+msgstr "Osnova"
+
+msgid "Output VAT"
+msgstr "Obračunani DDV"
+
+msgid "Input VAT"
+msgstr "Vstopni DDV"
+
+msgid "VAT payable (261)"
+msgstr "Obveznost za DDV (261)"
+
+msgid "VAT refund (161)"
+msgstr "Terjatev za vračilo DDV (161)"
+
+msgid "Booked in the ledger (posted booking orders)"
+msgstr "Knjiženo v glavni knjigi (zaključene temeljnice)"
+
+msgid "VAT from invoices ({0}) differs from VAT in the ledger ({1}). Check unbooked invoices, draft booking orders and booking dates."
+msgstr "DDV iz računov ({0}) se razlikuje od DDV v glavni knjigi ({1}). Preverite neknjižene račune, temeljnice v osnutku in datume knjiženja."
+
+msgid "VAT settlement"
+msgstr "Obračun DDV"
+
+msgid "Creates a draft booking order on the last day of the period that closes output VAT (260x) and input VAT (160x) into 261 (payable) or 161 (refund). A draft settlement is recreated on each run."
+msgstr "Pripravi temeljnico v osnutku na zadnji dan obdobja, ki zapre obračunani DDV (260x) in vstopni DDV (160x) na 261 (obveznost) ali 161 (terjatev). Obračun v osnutku se ob vsakem zagonu pripravi na novo."
+
+msgid "Create VAT settlement"
+msgstr "Pripravi obračun DDV"
+
+msgid "Fixed Assets"
+msgstr "Osnovna sredstva"
+
+msgid "Whole year"
+msgstr "Celo leto"
+
+msgid "The depreciation for {0} is already posted. Return it to draft first."
+msgstr "Amortizacija za {0} je že zaključena. Najprej jo vrnite v osnutek."
+
+msgid "Depreciation {0}"
+msgstr "Amortizacija {0}"
+
+msgid "There is no depreciation to book until {0}."
+msgstr "Do {0} ni amortizacije za knjiženje."
+
+msgid "Must not exceed the cost."
+msgstr "Ne sme presegati nabavne vrednosti."
+
+msgid "Must not be before the date in use."
+msgstr "Ne sme biti pred datumom začetka uporabe."
+
+msgid "Depreciation of this asset has already been booked."
+msgstr "Amortizacija tega sredstva je že knjižena."
+
+msgid "The fixed asset has been saved."
+msgstr "Osnovno sredstvo je shranjeno."
+
+msgid "The fixed asset could not be saved. Please, try again."
+msgstr "Osnovnega sredstva ni bilo mogoče shraniti. Poskusite znova."
+
+msgid "The fixed asset has been deleted."
+msgstr "Osnovno sredstvo je izbrisano."
+
+msgid "The fixed asset could not be deleted. Please, try again."
+msgstr "Osnovnega sredstva ni bilo mogoče izbrisati. Poskusite znova."
+
+msgid "The depreciation booking order has been created. Check and post it."
+msgstr "Temeljnica za amortizacijo je pripravljena. Preverite jo in zaključite."
+
+msgid "disposed"
+msgstr "izločeno"
+
+msgid "No fixed assets yet."
+msgstr "Osnovnih sredstev še ni."
+
+msgid "Depreciation and net value include posted booking orders only."
+msgstr "Popravek in sedanja vrednost upoštevata samo zaključene temeljnice."
+
+msgid "No."
+msgstr "Št."
+
+msgid "In use since"
+msgstr "V uporabi od"
+
+msgid "Cost"
+msgstr "Nabavna vrednost"
+
+msgid "Rate"
+msgstr "Stopnja"
+
+msgid "Depreciation"
+msgstr "Amortizacija"
+
+msgid "Net value"
+msgstr "Sedanja vrednost"
+
+msgid "Period"
+msgstr "Obdobje"
+
+msgid "No depreciation until the end of this period."
+msgstr "Do konca tega obdobja ni amortizacije."
+
+msgid "Fixed asset"
+msgstr "Osnovno sredstvo"
+
+msgid "Due until {0}"
+msgstr "Obračunano do {0}"
+
+msgid "Already booked"
+msgstr "Že knjiženo"
+
+msgid "To book"
+msgstr "Za knjiženje"
+
+msgid "Depreciation booking order"
+msgstr "Temeljnica za amortizacijo"
+
+msgid "Creates a draft booking order on the last day of the period: debit depreciation expense (43x), credit accumulated depreciation. Amounts already booked for an asset are deducted, so periods may be booked monthly, quarterly or yearly. A draft booking is recreated on each run."
+msgstr "Pripravi temeljnico v osnutku na zadnji dan obdobja: v breme stroškov amortizacije (43x), v dobro popravka vrednosti. Že knjižena amortizacija sredstva se odšteje, zato lahko knjižite mesečno, četrtletno ali letno. Temeljnica v osnutku se ob vsakem zagonu pripravi na novo."
+
+msgid "Create depreciation booking order"
+msgstr "Pripravi temeljnico za amortizacijo"
+
+msgid "Add Fixed Asset"
+msgstr "Dodaj osnovno sredstvo"
+
+msgid "Edit Fixed Asset"
+msgstr "Uredi osnovno sredstvo"
+
+msgid "Inventory number"
+msgstr "Inventarna številka"
+
+msgid "Value and depreciation"
+msgstr "Vrednost in amortizacija"
+
+msgid "Date acquired"
+msgstr "Datum nabave"
+
+msgid "In use since (depreciation starts next month)"
+msgstr "V uporabi od (amortizacija od naslednjega meseca)"
+
+msgid "Annual depreciation rate (%)"
+msgstr "Letna stopnja amortizacije (%)"
+
+msgid "Depreciation booked before (outside this register)"
+msgstr "Prej obračunana amortizacija (izven registra)"
+
+msgid "Date disposed"
+msgstr "Datum izločitve"
+
+msgid "Accounts"
+msgstr "Konti"
+
+msgid "Asset account"
+msgstr "Konto sredstva"
+
+msgid "Accumulated depreciation account (empty = default)"
+msgstr "Konto popravka vrednosti (prazno = privzeto)"
+
+msgid "Depreciation expense account (empty = default)"
+msgstr "Konto stroška amortizacije (prazno = privzeto)"
+
+msgid "The closing booking order for {0} is already posted. Return it to draft first."
+msgstr "Zaključna temeljnica za {0} je že zaključena. Najprej jo vrnite v osnutek."
+
+msgid "Year-end closing {0}"
+msgstr "Zaključek {0}"
+
+msgid "The closing booking order has been created. Check and post it."
+msgstr "Zaključna temeljnica je pripravljena. Preverite jo in zaključite."
+
+msgid "Year-end closing"
+msgstr "Letni zaključek"
+
+msgid "Creates a draft booking order on 31 December that closes costs (class 4) and expenses and revenues (class 7) into 800, books the corporate income tax (810 / 263) and transfers the net result through 890 to 935 (profit) or 936 (loss). All booking orders of the year must be posted. A draft closing order is recreated on each run."
+msgstr "Pripravi temeljnico v osnutku na dan 31. 12., ki zapre stroške (razred 4) ter odhodke in prihodke (razred 7) na 800, knjiži davek od dohodkov pravnih oseb (810 / 263) in prenese čisti poslovni izid prek 890 na 935 (dobiček) ali 936 (izguba). Vse temeljnice leta morajo biti zaključene. Zaključna temeljnica v osnutku se ob vsakem zagonu pripravi na novo."
+
+msgid "Revenues"
+msgstr "Prihodki"
+
+msgid "Costs and expenses"
+msgstr "Stroški in odhodki"
+
+msgid "Result before tax"
+msgstr "Poslovni izid pred obdavčitvijo"
+
+msgid "Closing booking order"
+msgstr "Zaključna temeljnica"
+
+msgid "Corporate income tax (from the DDPO tax return)"
+msgstr "Davek od dohodkov pravnih oseb (iz obračuna DDPO)"
+
+msgid "Create closing booking order"
+msgstr "Pripravi zaključno temeljnico"
+
+msgid "No opening or closing booking orders yet."
+msgstr "Otvoritvenih in zaključnih temeljnic še ni."
+
+msgid "Opening and closing booking orders"
+msgstr "Otvoritvene in zaključne temeljnice"
+
+msgid "Income Statement"
+msgstr "Izkaz poslovnega izida"
+
+msgid "Company"
+msgstr "Podjetje"
+
+msgid "Address"
+msgstr "Sedež"
+
+msgid "Tax number"
+msgstr "Davčna št."
+
+msgid "Item"
+msgstr "Postavka"
+
+msgid "Current year"
+msgstr "Tekoče leto"
+
+msgid "These accounts have balances but no AOP item and are not included:"
+msgstr "Ti konti imajo stanje, vendar nimajo postavke AOP in niso vključeni:"
+
+msgid "Employer contributions for pension and disability insurance"
+msgstr "Prispevki delodajalca za pokojninsko in invalidsko zavarovanje"
+
+msgid "Other employer contributions"
+msgstr "Drugi prispevki delodajalca"
+
+msgid "Open Items"
+msgstr "Odprte postavke"
+
+msgid "Document (for open items)"
+msgstr "Dokument (za odprte postavke)"
+
+msgid "Due date"
+msgstr "Datum zapadlosti"
+
+msgid "On day"
+msgstr "Na dan"
+
+msgid "Open Items on"
+msgstr "Odprte postavke na dan"
+
+msgid "No open items."
+msgstr "Ni odprtih postavk."
+
+msgid "Days overdue"
+msgstr "Dni zamude"
+
+msgid "Document amount"
+msgstr "Znesek dokumenta"
+
+msgid "Open amount"
+msgstr "Odprti znesek"
+
+msgid "(without document)"
+msgstr "(brez dokumenta)"
+
+msgid "Total open"
+msgstr "Skupaj odprto"
+
+msgid "Open amount is debit minus credit: positive for receivables, negative for payables."
+msgstr "Odprti znesek je breme minus dobro: pozitiven pri terjatvah, negativen pri obveznostih."

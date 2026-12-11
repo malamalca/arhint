@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Expenses\Event;
 
 use App\Lib\LilForm;
+use App\View\AppView;
 use ArrayObject;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\Event;
@@ -13,6 +14,7 @@ use Cake\Routing\Router;
 use Documents\Model\Table\InvoicesTable;
 use Documents\Model\Table\TravelOrdersTable;
 use Expenses\Lib\ExpensesSidebar;
+use Expenses\Model\Entity\BookingOrder;
 
 class ExpensesEvents implements EventListenerInterface
 {
@@ -195,8 +197,52 @@ class ExpensesEvents implements EventListenerInterface
             $view->Lil->insertIntoArray($panels->panels, $paymentsPanels);
         }
 
+        $view->Lil->insertIntoArray($panels->panels, ['booking' => $this->bookingPanel($view, $invoice)]);
+
         //return $panels;
         $event->setResult($panels);
+    }
+
+    /**
+     * Booking status of an invoice with a link to the booking form.
+     *
+     * @param \App\View\AppView $view View.
+     * @param \Cake\Datasource\EntityInterface $invoice Invoice.
+     * @return string
+     */
+    private function bookingPanel(AppView $view, EntityInterface $invoice): string
+    {
+        /** @var \Expenses\Model\Entity\BookingOrderEntry|null $entry */
+        $entry = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries')->find()
+            ->contain(['BookingOrders'])
+            ->where(['BookingOrderEntries.model' => 'Invoice', 'BookingOrderEntries.foreign_id' => $invoice->id])
+            ->first();
+
+        $linksUrl = [
+            'plugin' => 'Expenses',
+            'controller' => 'BookingOrders',
+            'action' => 'links',
+            '?' => ['model' => 'Invoice', 'foreignid' => $invoice->id],
+        ];
+
+        if ($entry === null) {
+            $status = __d('expenses', 'Not booked.');
+            $button = $view->Html->link(__d('expenses', 'Book'), $linksUrl, ['class' => 'btn filled']);
+        } else {
+            $order = $entry->booking_order;
+            $status = __d(
+                'expenses',
+                'Booked on booking order {0} ({1}).',
+                $view->Html->link(
+                    (string)$order,
+                    ['plugin' => 'Expenses', 'controller' => 'BookingOrders', 'action' => 'view', $order->id],
+                ),
+                BookingOrder::statusLabels()[$order->status] ?? h($order->status),
+            );
+            $button = $view->Html->link(__d('expenses', 'Show booking'), $linksUrl, ['class' => 'btn text']);
+        }
+
+        return sprintf('<h3>%s</h3><p>%s %s</p>', __d('expenses', 'Booking'), $status, $button);
     }
 
     /**

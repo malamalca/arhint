@@ -6,6 +6,7 @@ namespace Expenses\Lib;
 use Cake\Collection\CollectionInterface;
 use Cake\Datasource\EntityInterface;
 use Cake\Http\Exception\ForbiddenException;
+use Cake\I18n\Date;
 use Cake\ORM\TableRegistry;
 use Expenses\Service\BookingRuleMatcher;
 
@@ -23,7 +24,7 @@ class BookingLinker
      */
     private const SUPPORTED_MODELS = [
         'BankStatementEntry' => ['Expenses.BankStatementEntries', ['BankStatements']],
-        'Invoice' => ['Documents.Invoices', []],
+        'Invoice' => ['Documents.Invoices', ['DocumentsCounters', 'InvoicesTaxes', 'Issuers', 'Receivers']],
         'TravelOrder' => ['Documents.TravelOrders', []],
     ];
 
@@ -113,8 +114,13 @@ class BookingLinker
             ],
             'Invoice' => [
                 __d('expenses', 'No') => h((string)$entity->get('no')),
+                __d('expenses', 'Kind') => InvoiceBooking::isReceived($entity)
+                    ? __d('expenses', 'Received invoice') : __d('expenses', 'Issued invoice'),
                 __d('expenses', 'Date') => h((string)$entity->get('dat_issue')),
+                __d('expenses', 'Client') => h((string)(InvoiceBooking::counterparty($entity)?->get('title') ?? '')),
                 __d('expenses', 'Title') => h((string)($entity->get('title') ?? '')),
+                __d('expenses', 'Net total') => number_format((float)$entity->get('net_total'), 2, ',', '.'),
+                __d('expenses', 'Total') => number_format((float)$entity->get('total'), 2, ',', '.'),
             ],
             'TravelOrder' => [
                 __d('expenses', 'No') => h((string)$entity->get('no')),
@@ -134,7 +140,118 @@ class BookingLinker
      */
     public function entityDescript(EntityInterface $entity, string $model): string
     {
-        return (string)($entity->get('descript') ?? '');
+        $descript = match ($model) {
+            'Invoice' => trim(sprintf(
+                '%s %s %s',
+                (string)$entity->get('no'),
+                (string)(InvoiceBooking::counterparty($entity)?->get('title') ?? ''),
+                (string)($entity->get('title') ?? ''),
+            )),
+            default => (string)($entity->get('descript') ?? ''),
+        };
+
+        return mb_substr($descript, 0, 255);
+    }
+
+    /**
+     * Returns the partner to preselect for the entity, when one can be derived.
+     *
+     * @param \Cake\Datasource\EntityInterface $entity Source entity.
+     * @param string $model Model name.
+     * @return \Cake\Datasource\EntityInterface|null
+     */
+    public function defaultPartner(EntityInterface $entity, string $model): ?EntityInterface
+    {
+        if ($model === 'Invoice') {
+            return InvoiceBooking::partner($entity);
+        }
+        if ($model === 'BankStatementEntry') {
+            return $this->partnerByIban((string)$entity->get('iban'));
+        }
+
+        return null;
+    }
+
+    /**
+     * Partner whose contact has the bank account with the given IBAN.
+     *
+     * @param string $iban IBAN.
+     * @return \Cake\Datasource\EntityInterface|null
+     */
+    public function partnerByIban(string $iban): ?EntityInterface
+    {
+        $iban = strtoupper((string)preg_replace('/\s+/', '', $iban));
+        if ($iban === '') {
+            return null;
+        }
+        $contactIds = TableRegistry::getTableLocator()->get('Crm.ContactsAccounts')->find()
+            ->select(['contact_id'])
+            ->where(['iban IN' => [$iban, trim(chunk_split($iban, 4, ' '))]])
+            ->all()
+            ->extract('contact_id')
+            ->toList();
+        if (empty($contactIds)) {
+            return null;
+        }
+
+        return TableRegistry::getTableLocator()->get('Expenses.Partners')->find()
+            ->contain(['Contacts'])
+            ->where(['Partners.contact_id IN' => $contactIds])
+            ->first();
+    }
+
+    /**
+     * Document number and due date to put on the entries of the source: the number and due date
+     * of an invoice; for a bank transaction the open document of the partner that its reference
+     * or description names, or the only open document with the same amount.
+     *
+     * @param \Cake\Datasource\EntityInterface $entity Source entity.
+     * @param string $model Model name.
+     * @param string $ownerId Company id.
+     * @param \Cake\Datasource\EntityInterface|null $partner Partner of the entries.
+     * @return array{doc_no: string|null, date_due: \Cake\I18n\Date|null}
+     */
+    public function defaultDocument(
+        EntityInterface $entity,
+        string $model,
+        string $ownerId,
+        ?EntityInterface $partner,
+    ): array {
+        if ($model === 'Invoice') {
+            $due = $entity->get('dat_expire');
+
+            return [
+                'doc_no' => $entity->get('no') ? (string)$entity->get('no') : null,
+                'date_due' => $due instanceof Date ? $due : null,
+            ];
+        }
+        if ($model !== 'BankStatementEntry' || $partner === null) {
+            return ['doc_no' => null, 'date_due' => null];
+        }
+
+        $normalize = fn(string $text): string => strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', $text));
+        $text = $normalize($entity->get('ref') . ' ' . $entity->get('descript'));
+        $amount = round((float)$entity->get('credit') - (float)$entity->get('debit'), 2);
+
+        $byAmount = [];
+        $groups = (new Ledger($ownerId))->openItems(null, Date::today(), (string)$partner->get('id'));
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $item) {
+                if ($item['doc_no'] === null) {
+                    continue;
+                }
+                $docNo = $normalize($item['doc_no']);
+                if ($docNo !== '' && strlen($docNo) >= 3 && str_contains($text, $docNo)) {
+                    return ['doc_no' => $item['doc_no'], 'date_due' => null];
+                }
+                // Money received closes a debit (receivable), money paid a credit (payable).
+                if (abs(abs($item['open']) - abs($amount)) < 0.005 && ($item['open'] > 0) === ($amount > 0)) {
+                    $byAmount[] = $item['doc_no'];
+                }
+            }
+        }
+
+        return ['doc_no' => count($byAmount) === 1 ? $byAmount[0] : null, 'date_due' => null];
     }
 
     /**
@@ -175,6 +292,10 @@ class BookingLinker
             ])->toList();
         }
 
+        if ($model === 'Invoice') {
+            InvoiceBooking::applyAmounts($entity);
+        }
+
         // Propose from a matching BookingRule.
         $matcher = new BookingRuleMatcher();
         $rule = $matcher->findMatchingRule($entity, $model, $ownerId);
@@ -206,6 +327,34 @@ class BookingLinker
 
                 return $result;
             }
+        }
+
+        // Invoices: debit/credit by VAT rate and counterparty.
+        if ($model === 'Invoice') {
+            $proposed = InvoiceBooking::propose($entity);
+            $accountIds = array_filter(array_column($proposed, 'account_id'));
+            $accounts = empty($accountIds) ? [] : TableRegistry::getTableLocator()->get('Expenses.Accounts')
+                ->find()
+                ->where(['id IN' => $accountIds])
+                ->all()
+                ->indexBy('id')
+                ->toArray();
+
+            $result = [];
+            $position = $nextNo;
+            foreach ($proposed as $pe) {
+                $result[] = [
+                    'id' => null,
+                    'no' => $position++,
+                    'account_id' => (string)$pe['account_id'],
+                    'account_label' => $pe['account_id'] !== null && isset($accounts[$pe['account_id']])
+                        ? (string)$accounts[$pe['account_id']] : '',
+                    'debit' => number_format($pe['debit'], 2, '.', ''),
+                    'credit' => number_format($pe['credit'], 2, '.', ''),
+                ];
+            }
+
+            return $result;
         }
 
         // Default: one empty row.

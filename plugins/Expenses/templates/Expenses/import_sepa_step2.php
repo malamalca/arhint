@@ -6,7 +6,7 @@ use Cake\Routing\Router;
 $linkUnfinished = $this->Html->link(
     !empty($filter['onlyunfinished']) ? __d('expenses', 'Unfinished') : __d('expenses', 'All Payments'),
     ['action' => 'filter'],
-    ['class' => 'dropdown-trigger', 'id' => 'filter-unfinished', 'data-target' => 'dropdown-unfinished']
+    ['class' => 'dropdown-trigger', 'id' => 'filter-unfinished', 'data-target' => 'dropdown-unfinished'],
 );
 
 $popupUnfinished = ['items' => [[
@@ -92,7 +92,6 @@ $report = [
     ],
 ];
 
-
 $jsPaymentData = '';
 $total_positive = 0;
 $total_negative = 0;
@@ -133,7 +132,7 @@ foreach ($importedPayments as $p) {
             $p['id'],
             $p['date'],
             $p['amount'],
-            h($p['descr'])
+            h($p['descr']),
         );
     }
 }

@@ -36,7 +36,7 @@
                 'parameters' => ['class' => 'center'],
                 'html' => sprintf(
                     '<input type="checkbox" disabled="disabled" %s/>',
-                    $item->active ? 'checked="checked" ' : ''
+                    $item->active ? 'checked="checked" ' : '',
                 ),
             ],
             'actions' => [

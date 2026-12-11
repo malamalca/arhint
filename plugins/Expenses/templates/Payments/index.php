@@ -6,7 +6,7 @@ use Cake\Routing\Router;
 $accountsLink = $this->Html->link(
     !empty($filter['account']) ? $accounts[$filter['account']] : __d('expenses', 'all accounts'),
     ['action' => 'filter'],
-    ['class' => 'dropdown-trigger', 'id' => 'filter-accounts', 'data-target' => 'dropdown-accounts']
+    ['class' => 'dropdown-trigger', 'id' => 'filter-accounts', 'data-target' => 'dropdown-accounts'],
 );
 $popupAccounts = ['items' => [0 => [
     'title' => __d('expenses', 'All Accounts'),
@@ -28,7 +28,7 @@ $fromto = ['from' => __d('expenses', 'From'), 'to' => __d('expenses', 'To')];
 $fromtoLink = $this->Html->link(
     !empty($filter['type']) ? $fromto[$filter['type']] : __d('expenses', 'from+to'),
     ['action' => 'filter'],
-    ['class' => 'dropdown-trigger', 'id' => 'filter-fromto', 'data-target' => 'dropdown-fromto']
+    ['class' => 'dropdown-trigger', 'id' => 'filter-fromto', 'data-target' => 'dropdown-fromto'],
 );
 $popupFromto = ['items' => [[
         'title' => __d('expenses', 'From + To'),
@@ -58,23 +58,23 @@ if (isset($filter['span'])) {
             $start_link = $this->Html->link(
                 $this->Time->format($filter['start'], $dateFormat),
                 ['action' => 'filter'],
-                ['id' => 'lil-payments-link-date-start']
+                ['id' => 'lil-payments-link-date-start'],
             );
             $end_link = $this->Html->link(
                 $this->Time->format($filter['end'], $dateFormat),
                 ['action' => 'filter'],
-                ['id' => 'lil-payments-link-date-end']
+                ['id' => 'lil-payments-link-date-end'],
             );
             $hiddenControls = sprintf(
                 '<input type="hidden" value="%1$s" id="lil-payments-input-date-start" />' .
                 '<input type="hidden" value="%2$s" id="lil-payments-input-date-end" />',
                 $filter['start'],
-                $filter['end']
+                $filter['end'],
             );
             $title = __d(
                 'expenses',
                 'Payments {0} {1} from {2} to {3}',
-                [$fromtoLink, $accountsLink, $start_link, $end_link]
+                [$fromtoLink, $accountsLink, $start_link, $end_link],
             );
             break;
         case 'month':
@@ -96,7 +96,7 @@ if (isset($filter['span'])) {
             $month_link = $this->Html->link(
                 isset($filter['month']) ? $months[(int)$filter['month']] : __d('expenses', 'Entire Year'),
                 ['action' => 'filter'],
-                ['class' => 'dropdown-trigger', 'id' => 'filter-month', 'data-target' => 'dropdown-month']
+                ['class' => 'dropdown-trigger', 'id' => 'filter-month', 'data-target' => 'dropdown-month'],
             );
 
             $popupMonths = $this->Lil->popup('month', $popupMonths, true);
@@ -113,14 +113,14 @@ if (isset($filter['span'])) {
             $year_link = $this->Html->link(
                 $filter['year'],
                 ['action' => 'filter'],
-                ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year']
+                ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year'],
             );
             $popupYears = $this->Lil->popup('year', $popupYears, true);
 
             $title = __d(
                 'expenses',
                 'Payments {0} {1} for {2} {3}',
-                [$fromtoLink, $accountsLink, $month_link, $year_link]
+                [$fromtoLink, $accountsLink, $month_link, $year_link],
             );
             break;
     }

@@ -4,7 +4,6 @@
  * @var \Expenses\Model\Entity\BookingOrder $bookingOrder
  */
 
-$isLocked = $bookingOrder->status === 'locked';
 $isDraft = $bookingOrder->status === 'draft';
 $isPosted = $bookingOrder->status === 'posted';
 
@@ -17,7 +16,7 @@ foreach ($bookingOrder->booking_order_entries ?? [] as $entry) {
 }
 
 // Build entries rows for $this->Lil->table()
-$addEntryLink = !$isLocked ? $this->Html->link(
+$addEntryLink = $isDraft ? $this->Html->link(
     '+ ' . __d('expenses', 'Add entry'),
     [
         'plugin' => 'Expenses',
@@ -57,7 +56,7 @@ foreach ($bookingOrder->booking_order_entries ?? [] as $entry) {
             ['html' => $this->Number->currency((float)$entry->debit), 'params' => ['class' => 'right-align']],
             ['html' => $this->Number->currency((float)$entry->credit), 'params' => ['class' => 'right-align']],
             [
-                'html' => $isLocked ? '&nbsp;' :
+                'html' => !$isDraft ? '&nbsp;' :
                     $this->Lil->editLink([
                         'plugin' => 'Expenses',
                         'controller' => 'BookingOrderEntries',
@@ -80,7 +79,7 @@ $boView = [
     'menu' => [
         'edit' => [
             'title' => __d('expenses', 'Edit'),
-            'visible' => !$isLocked,
+            'visible' => $isDraft,
             'url' => ['action' => 'edit', $bookingOrder->id],
         ],
         'post' => [
@@ -88,6 +87,12 @@ $boView = [
             'visible' => $isDraft,
             'url' => ['action' => 'post', $bookingOrder->id],
             'params' => ['confirm' => __d('expenses', 'Post this booking order?')],
+        ],
+        'unpost' => [
+            'title' => __d('expenses', 'Return to draft'),
+            'visible' => $isPosted,
+            'url' => ['action' => 'unpost', $bookingOrder->id],
+            'params' => ['confirm' => __d('expenses', 'Return this booking order to draft?')],
         ],
         'lock' => [
             'title' => __d('expenses', 'Lock'),

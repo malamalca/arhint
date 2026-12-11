@@ -11,45 +11,45 @@ $partnerEdit = [
         : __d('expenses', 'Add Partner'),
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre'  => '<div class="form">',
+        'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
             'form_start' => [
-                'method'     => 'create',
+                'method' => 'create',
                 'parameters' => ['model' => $partner],
             ],
             'id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'id'],
             ],
             'contact_id' => [
-                'method'     => 'hidden',
+                'method' => 'hidden',
                 'parameters' => ['field' => 'contact_id'],
             ],
 
             'fs_start' => '<fieldset>',
-            'lg'       => sprintf('<legend>%s</legend>', __d('expenses', 'Partner')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Partner')),
 
             'role' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'role', [
-                    'type'    => 'select',
-                    'label'   => __d('expenses', 'Role') . ':',
+                    'type' => 'select',
+                    'label' => __d('expenses', 'Role') . ':',
                     'options' => $roleList,
-                    'empty'   => false,
+                    'empty' => false,
                 ]],
             ],
             'date_start' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'date_start', [
-                    'type'  => 'date',
+                    'type' => 'date',
                     'label' => __d('expenses', 'Date from') . ':',
                 ]],
             ],
             'date_end' => [
-                'method'     => 'control',
+                'method' => 'control',
                 'parameters' => ['field' => 'date_end', [
-                    'type'  => 'date',
+                    'type' => 'date',
                     'label' => __d('expenses', 'Date to') . ':',
                 ]],
             ],
@@ -57,7 +57,7 @@ $partnerEdit = [
             'fs_end' => '</fieldset>',
 
             'submit' => [
-                'method'     => 'submit',
+                'method' => 'submit',
                 'parameters' => ['label' => __d('expenses', 'Save')],
             ],
             'form_end' => [

@@ -30,14 +30,14 @@ foreach ($bookingRule->booking_rule_filters ?? [] as $filter) {
             ['html' => $endOp],
             [
                 'html' => $this->Lil->editLink([
-                    'plugin'     => 'Expenses',
+                    'plugin' => 'Expenses',
                     'controller' => 'BookingRuleFilters',
-                    'action'     => 'edit',
+                    'action' => 'edit',
                     $filter->id,
                 ], ['class' => 'br-edit-filter']) . ' ' . $this->Lil->deleteLink([
-                    'plugin'     => 'Expenses',
+                    'plugin' => 'Expenses',
                     'controller' => 'BookingRuleFilters',
-                    'action'     => 'delete',
+                    'action' => 'delete',
                     $filter->id,
                 ], ['confirm' => __d('expenses', 'Are you sure you want to delete this filter?')]),
                 'params' => ['class' => 'right-align nowrap'],
@@ -59,14 +59,14 @@ foreach ($bookingRule->booking_rule_account_entries ?? [] as $entry) {
             ['html' => h($entry->value)],
             [
                 'html' => $this->Lil->editLink([
-                    'plugin'     => 'Expenses',
+                    'plugin' => 'Expenses',
                     'controller' => 'BookingRuleAccountEntries',
-                    'action'     => 'edit',
+                    'action' => 'edit',
                     $entry->id,
                 ], ['class' => 'br-edit-account-entry']) . ' ' . $this->Lil->deleteLink([
-                    'plugin'     => 'Expenses',
+                    'plugin' => 'Expenses',
                     'controller' => 'BookingRuleAccountEntries',
-                    'action'     => 'delete',
+                    'action' => 'delete',
                     $entry->id,
                 ], ['confirm' => __d('expenses', 'Are you sure you want to delete this account entry?')]),
                 'params' => ['class' => 'right-align nowrap'],
@@ -78,10 +78,10 @@ foreach ($bookingRule->booking_rule_account_entries ?? [] as $entry) {
 $addFilterLink = $this->Html->link(
     '+ ' . __d('expenses', 'Add filter'),
     [
-        'plugin'     => 'Expenses',
+        'plugin' => 'Expenses',
         'controller' => 'BookingRuleFilters',
-        'action'     => 'edit',
-        '?'          => ['rule_id' => $bookingRule->id],
+        'action' => 'edit',
+        '?' => ['rule_id' => $bookingRule->id],
     ],
     ['class' => 'btn btn-small filled', 'id' => 'AddFilterLink'],
 );
@@ -89,10 +89,10 @@ $addFilterLink = $this->Html->link(
 $addEntryLink = $this->Html->link(
     '+ ' . __d('expenses', 'Add account entry'),
     [
-        'plugin'     => 'Expenses',
+        'plugin' => 'Expenses',
         'controller' => 'BookingRuleAccountEntries',
-        'action'     => 'edit',
-        '?'          => ['rule_id' => $bookingRule->id],
+        'action' => 'edit',
+        '?' => ['rule_id' => $bookingRule->id],
     ],
     ['class' => 'btn btn-small filled', 'id' => 'AddAccountEntryLink'],
 );
@@ -102,11 +102,11 @@ $brView = [
     'menu' => [
         'edit' => [
             'title' => __d('expenses', 'Edit'),
-            'url'   => ['action' => 'edit', $bookingRule->id],
+            'url' => ['action' => 'edit', $bookingRule->id],
         ],
         'delete' => [
-            'title'  => __d('expenses', 'Delete'),
-            'url'    => ['action' => 'delete', $bookingRule->id],
+            'title' => __d('expenses', 'Delete'),
+            'url' => ['action' => 'delete', $bookingRule->id],
             'params' => ['confirm' => __d('expenses', 'Are you sure you want to delete this booking rule?')],
         ],
     ],

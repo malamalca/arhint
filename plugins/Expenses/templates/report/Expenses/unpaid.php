@@ -6,7 +6,7 @@ if (!empty($filter['start']) && !empty($filter['end'])) {
         'expenses',
         'from {0} to {1}',
         (string)Date::parseDate($filter['start'], 'yyyy-MM-dd'),
-        (string)Date::parseDate($filter['end'], 'yyyy-MM-dd')
+        (string)Date::parseDate($filter['end'], 'yyyy-MM-dd'),
     );
 } elseif (!empty($filter['end'])) {
     $date_caption = __d('expenses', 'to {0}', $this->LilDate->format($filter['end']));
@@ -38,7 +38,7 @@ $analytics = [
  * @param array $target_table Target table
  * @return void
  */
-function initUnpaidDocumentsTableHead(&$target_table)
+function initUnpaidDocumentsTableHead(array &$target_table): void
 {
     $target_table['parameters'] = [
         'width' => '100%',
@@ -91,7 +91,7 @@ function initUnpaidDocumentsTableHead(&$target_table)
  * @param object $Number Number helper
  * @return void
  */
-function initUnpaidDocumentsTableFoot(&$target_table, $column_total, $Number = null)
+function initUnpaidDocumentsTableFoot(array &$target_table, int $column_total, ?object $Number = null): void
 {
     $target_table['foot']['rows'] = [
         0 => [
@@ -138,7 +138,7 @@ if (empty($data)) {
 
                 $analytics['panels']['cntr_hr_' . $expense->invoice->counter_id] = sprintf(
                     '<h2>%s</h2>',
-                    h($counters[$expense->invoice->counter_id])
+                    h($counters[$expense->invoice->counter_id]),
                 );
                 $analytics['panels']['cntr_' . $expense->invoice->counter_id]['table']['element'] = [];
                 $target =& $analytics['panels']['cntr_' . $expense->invoice->counter_id]['table'];

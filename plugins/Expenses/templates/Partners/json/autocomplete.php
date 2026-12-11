@@ -3,8 +3,8 @@ $ret = [];
 foreach ($partners as $partner) {
     $title = $partner->contact->title ?? '';
     $ret[] = [
-        'id'    => $partner->id,
-        'text'  => h($title),
+        'id' => $partner->id,
+        'text' => h($title),
         'value' => $title,
     ];
 }

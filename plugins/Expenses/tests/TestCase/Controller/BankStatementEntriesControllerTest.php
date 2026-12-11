@@ -25,6 +25,7 @@ class BankStatementEntriesControllerTest extends TestCase
         'plugin.Expenses.BankStatementEntries',
         'plugin.Expenses.Accounts',
         'plugin.Expenses.BookingOrders',
+        'plugin.Expenses.BookingLocks',
         'plugin.Expenses.BookingOrderEntries',
     ];
 

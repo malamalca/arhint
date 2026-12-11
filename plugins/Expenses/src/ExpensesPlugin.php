@@ -7,6 +7,7 @@ use Cake\Core\BasePlugin;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Event\EventManagerInterface;
 use Cake\Routing\RouteBuilder;
+use Expenses\Event\AccountingMcpEvents;
 use Expenses\Event\ExpensesEvents;
 use Expenses\Event\ExpensesMcpEvents;
 
@@ -67,6 +68,7 @@ class ExpensesPlugin extends BasePlugin
     {
         $eventManager->on(new ExpensesEvents());
         $eventManager->on(new ExpensesMcpEvents());
+        $eventManager->on(new AccountingMcpEvents());
 
         return $eventManager;
     }

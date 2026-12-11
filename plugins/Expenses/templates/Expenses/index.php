@@ -9,7 +9,7 @@ $fromto = ['income' => __d('expenses', 'Income'), 'expenses' => __d('expenses', 
 $kindLink = $this->Html->link(
     !empty($filter['type']) ? $fromto[$filter['type']] : __d('expenses', 'Income and Expenses'),
     ['action' => 'filter'],
-    ['class' => 'dropdown-trigger', 'id' => 'filter-kind', 'data-target' => 'dropdown-kind']
+    ['class' => 'dropdown-trigger', 'id' => 'filter-kind', 'data-target' => 'dropdown-kind'],
 );
 $popupKind = ['items' => [[
         'title' => __d('expenses', 'Income and Expenses'),
@@ -36,23 +36,23 @@ if (isset($filter['span'])) {
             $start_link = $this->Html->link(
                 $this->Time->format($filter['start'], $dateFormat),
                 ['action' => 'filter'],
-                ['id' => 'lil-expenses-link-date-start']
+                ['id' => 'lil-expenses-link-date-start'],
             );
             $end_link = $this->Html->link(
                 $this->Time->format($filter['end'], $dateFormat),
                 ['action' => 'filter'],
-                ['id' => 'lil-expenses-link-date-end']
+                ['id' => 'lil-expenses-link-date-end'],
             );
             $hiddenControls = sprintf(
                 '<input type="hidden" value="%1$s" id="lil-expenses-input-date-start" />' .
                 '<input type="hidden" value="%2$s" id="lil-expenses-input-date-end" />',
                 $filter['start'],
-                $filter['end']
+                $filter['end'],
             );
             $title = __d(
                 'expenses',
                 'Expenses {0} from {1} to {2}',
-                [$fromto_link, $start_link, $end_link]
+                [$fromto_link, $start_link, $end_link],
             );
             break;
         case 'month':
@@ -74,7 +74,7 @@ if (isset($filter['span'])) {
             $monthLink = $this->Html->link(
                 isset($filter['month']) ? $months[(int)$filter['month']] : __d('expenses', 'Entire Year'),
                 ['action' => 'filter'],
-                ['class' => 'dropdown-trigger', 'id' => 'filter-month', 'data-target' => 'dropdown-month']
+                ['class' => 'dropdown-trigger', 'id' => 'filter-month', 'data-target' => 'dropdown-month'],
             );
 
             $popupMonths = $this->Lil->popup('month', $popupMonths, true);
@@ -91,14 +91,14 @@ if (isset($filter['span'])) {
             $yearLink = $this->Html->link(
                 $filter['year'],
                 ['action' => 'filter'],
-                ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year']
+                ['class' => 'dropdown-trigger', 'id' => 'filter-year', 'data-target' => 'dropdown-year'],
             );
             $popupYears = $this->Lil->popup('year', $popupYears, true);
 
             $title = __d(
                 'expenses',
                 '{0} for {1} {2}',
-                [$kindLink, $monthLink, $yearLink]
+                [$kindLink, $monthLink, $yearLink],
             );
             break;
     }

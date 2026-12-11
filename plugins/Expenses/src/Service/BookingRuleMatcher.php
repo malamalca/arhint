@@ -264,12 +264,15 @@ class BookingRuleMatcher
     {
         $trimmed = trim($valueExpr);
 
-        // Check if it looks like a field reference (alphanumeric + underscore, no spaces)
-        if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $trimmed)) {
-            $fieldValue = $entity->get($trimmed);
+        // Field reference (alphanumeric + underscore, no spaces), optionally negated with a leading "-"
+        // so a rule can put an amount on the credit side (e.g. "-total").
+        if (preg_match('/^(-?)([a-zA-Z_][a-zA-Z0-9_]*)$/', $trimmed, $m)) {
+            $fieldValue = $entity->get($m[2]);
             if ($fieldValue !== null) {
-                return (float)$fieldValue;
+                return $m[1] === '-' ? -(float)$fieldValue : (float)$fieldValue;
             }
+
+            return 0.0;
         }
 
         return (float)$trimmed;

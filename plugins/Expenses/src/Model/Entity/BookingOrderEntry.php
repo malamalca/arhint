@@ -14,6 +14,8 @@ use Cake\ORM\Entity;
  * @property string|null $partner_id
  * @property string|null $model
  * @property string|null $foreign_id
+ * @property string|null $doc_no
+ * @property \Cake\I18n\Date|null $date_due
  * @property int $no
  * @property string|null $descript
  * @property \Cake\Database\Type\DecimalType $debit
