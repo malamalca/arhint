@@ -50,7 +50,7 @@ class LedgerControllerTest extends TestCase
     private function postFirstOrder(): void
     {
         TableRegistry::getTableLocator()->get('Expenses.BookingOrders')
-            ->updateAll(['status' => 'posted'], ['id' => BOOKING_ORDER_1]);
+            ->updateAll(['status' => 'posted', 'no' => 'BO-2026-001'], ['id' => BOOKING_ORDER_1]);
     }
 
     /**

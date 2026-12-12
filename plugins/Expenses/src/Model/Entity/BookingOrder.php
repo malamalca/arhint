@@ -11,7 +11,7 @@ use Cake\ORM\Entity;
  * @property string $id
  * @property string $owner_id
  * @property string $opener_id
- * @property string $no
+ * @property string|null $no Number, given when posted
  * @property string|null $model
  * @property string|null $foreign_id
  * @property string $title
@@ -47,7 +47,7 @@ class BookingOrder extends Entity
      */
     public function __toString(): string
     {
-        return $this->no . ' - ' . $this->title;
+        return ($this->no ?? __d('expenses', 'draft')) . ' - ' . $this->title;
     }
 
     /**

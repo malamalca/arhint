@@ -13,7 +13,7 @@ class AddMonthToExpenses extends BaseMigration
      *
      * @return void
      */
-    public function change()
+    public function change(): void
     {
         $table = $this->table('expenses');
         $table->addColumn('month', 'string', [

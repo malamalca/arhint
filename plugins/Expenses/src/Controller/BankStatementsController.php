@@ -92,14 +92,7 @@ class BankStatementsController extends AppController
             $bookedEntryIds = array_flip(
                 $boeTable->find()
                     ->select(['foreign_id'])
-                    ->where([
-                        'OR' => [
-                            // New model name used by BookingOrders/links action.
-                            ['model' => 'BankStatementEntry', 'foreign_id IN' => $entryIds],
-                            // Legacy model name from the old BankStatementEntries/bookings action.
-                            ['model' => 'BankStatements', 'foreign_id IN' => $entryIds],
-                        ],
-                    ])
+                    ->where(['model' => 'BankStatementEntry', 'foreign_id IN' => $entryIds])
                     ->disableHydration()
                     ->all()
                     ->extract('foreign_id')

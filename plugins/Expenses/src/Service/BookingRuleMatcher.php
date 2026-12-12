@@ -16,7 +16,7 @@ use Expenses\Model\Entity\BookingRuleFilter;
  *
  * Usage:
  *   $matcher = new BookingRuleMatcher();
- *   $rule    = $matcher->findMatchingRule($entity, 'Invoices', $ownerId);
+ *   $rule    = $matcher->findMatchingRule($entity, 'Invoice', $ownerId);
  *   if ($rule) {
  *       $proposed = $matcher->buildProposedEntries($rule, $entity);
  *   }
@@ -27,7 +27,7 @@ class BookingRuleMatcher
      * Find the first BookingRule whose filters match the given entity.
      *
      * @param \Cake\Datasource\EntityInterface $entity    Source entity (Invoice, TravelOrder, …)
-     * @param string                           $modelName Model name, e.g. 'Invoices'
+     * @param string                           $modelName Model name, e.g. 'Invoice'
      * @param string                           $ownerId   Company/owner UUID
      * @return \Expenses\Model\Entity\BookingRule|null
      */

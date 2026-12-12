@@ -421,6 +421,14 @@ class BookingOrdersController extends AppController
                 ]]);
             }
 
+            if (!$this->Authorization->can($initialBookingOrder, 'edit')) {
+                $this->Flash->error(__d('expenses', 'You cannot change this booking order.'));
+
+                return $this->redirect(['action' => 'links', '?' => [
+                    'model' => $model, 'foreignid' => $foreignId,
+                ]]);
+            }
+
             $entriesData = (array)$this->getRequest()->getData('entries', []);
             $entriesToSave = [];
             $newEntryNos = [];

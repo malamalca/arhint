@@ -117,11 +117,12 @@ class AccountingMcpEventsTest extends TestCase
         $this->assertFalse($created['error'], $created['text']);
         $this->assertSame('draft', $created['data']['status']);
         $this->assertTrue($created['data']['balanced']);
-        $this->assertSame('2025-0001', $created['data']['no']);
+        $this->assertNull($created['data']['no'], 'drafts get a number when posted');
 
         $posted = $this->callTool('post_booking_order', ['id' => $created['data']['id'], 'dry_run' => false]);
         $this->assertFalse($posted['error'], $posted['text']);
         $this->assertSame('posted', $posted['data']['status']);
+        $this->assertSame('2025-0001', $posted['data']['no']);
 
         $deleted = $this->callTool('delete_booking_order', ['id' => $created['data']['id'], 'dry_run' => false]);
         $this->assertTrue($deleted['error'], 'posted orders cannot be deleted');

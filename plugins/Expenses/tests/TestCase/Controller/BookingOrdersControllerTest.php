@@ -308,7 +308,7 @@ class BookingOrdersControllerTest extends TestCase
         $Boe = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries');
         $Boe->save($Boe->newEntity([
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'model' => 'BankStatementEntry',
             'foreign_id' => BANK_STATEMENT_ENTRY_1,
             'no' => 10,
@@ -354,7 +354,7 @@ class BookingOrdersControllerTest extends TestCase
                 [
                     'id' => '',
                     'no' => '1',
-                    'account_id' => '1',
+                    'account_id' => '2',
                     'debit' => '106.43',
                     'credit' => '0.00',
                 ],
@@ -394,7 +394,7 @@ class BookingOrdersControllerTest extends TestCase
                 [
                     'id' => '',
                     'no' => '3',
-                    'account_id' => '1',
+                    'account_id' => '2',
                     'debit' => '50.00',
                     'credit' => '0.00',
                 ],
@@ -457,7 +457,7 @@ class BookingOrdersControllerTest extends TestCase
             'bookingid' => BOOKING_ORDER_2,
             'entries' => [
                 [
-                    'account_id' => '1',
+                    'account_id' => '2',
                     'partner_id' => '',
                     'debit' => '10.00',
                     'credit' => '0.00',
@@ -598,8 +598,8 @@ class BookingOrdersControllerTest extends TestCase
             'bookingid' => $newOrder->id,
             'partner_id' => PARTNER_1,
             'entries' => [
-                ['id' => '', 'no' => '1', 'account_id' => '1', 'debit' => '100.00', 'credit' => '0.00'],
-                ['id' => '', 'no' => '2', 'account_id' => '1', 'debit' => '0.00', 'credit' => '100.00'],
+                ['id' => '', 'no' => '1', 'account_id' => '2', 'debit' => '100.00', 'credit' => '0.00'],
+                ['id' => '', 'no' => '2', 'account_id' => '2', 'debit' => '0.00', 'credit' => '100.00'],
             ],
         ]);
         $this->assertRedirectContains('/expenses/booking-orders/view/');
@@ -629,8 +629,8 @@ class BookingOrdersControllerTest extends TestCase
             'bookingid' => BOOKING_ORDER_1,
             'partner_id' => PARTNER_1,
             'entries' => [
-                ['id' => '', 'no' => '3', 'account_id' => '1', 'debit' => '50.00', 'credit' => '0.00'],
-                ['id' => '', 'no' => '4', 'account_id' => '1', 'debit' => '0.00', 'credit' => '50.00'],
+                ['id' => '', 'no' => '3', 'account_id' => '2', 'debit' => '50.00', 'credit' => '0.00'],
+                ['id' => '', 'no' => '4', 'account_id' => '2', 'debit' => '0.00', 'credit' => '50.00'],
             ],
         ]);
         $this->assertRedirectContains('/expenses/booking-orders/view/' . BOOKING_ORDER_1);
@@ -669,7 +669,7 @@ class BookingOrdersControllerTest extends TestCase
         // Seed BSE_2 entries at no=3, no=4 in the same order.
         $Boe->saveOrFail($Boe->newEntity([
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => PARTNER_1,
             'model' => 'BankStatementEntry',
             'foreign_id' => BANK_STATEMENT_ENTRY_2,
@@ -680,7 +680,7 @@ class BookingOrdersControllerTest extends TestCase
         ]));
         $Boe->saveOrFail($Boe->newEntity([
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => PARTNER_1,
             'model' => 'BankStatementEntry',
             'foreign_id' => BANK_STATEMENT_ENTRY_2,
@@ -706,9 +706,9 @@ class BookingOrdersControllerTest extends TestCase
             'bookingid' => BOOKING_ORDER_1,
             'partner_id' => PARTNER_1,
             'entries' => [
-                ['id' => $bse1Entries[0]->id, 'no' => '1', 'account_id' => '1', 'debit' => '100.00', 'credit' => '0.00'],
-                ['id' => $bse1Entries[1]->id, 'no' => '2', 'account_id' => '1', 'debit' => '0.00', 'credit' => '100.00'],
-                ['id' => '', 'no' => '3', 'account_id' => '1', 'debit' => '20.00', 'credit' => '0.00'],
+                ['id' => $bse1Entries[0]->id, 'no' => '1', 'account_id' => '2', 'debit' => '100.00', 'credit' => '0.00'],
+                ['id' => $bse1Entries[1]->id, 'no' => '2', 'account_id' => '2', 'debit' => '0.00', 'credit' => '100.00'],
+                ['id' => '', 'no' => '3', 'account_id' => '2', 'debit' => '20.00', 'credit' => '0.00'],
             ],
         ]);
         $this->assertRedirectContains('/expenses/booking-orders/view/' . BOOKING_ORDER_1);
@@ -751,7 +751,7 @@ class BookingOrdersControllerTest extends TestCase
         // Add a third entry at no=3 for BSE_2 so we can verify it also stays correct.
         $Boe->saveOrFail($Boe->newEntity([
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => PARTNER_1,
             'model' => 'BankStatementEntry',
             'foreign_id' => BANK_STATEMENT_ENTRY_2,
@@ -767,7 +767,7 @@ class BookingOrdersControllerTest extends TestCase
             'bookingid' => BOOKING_ORDER_1,
             'partner_id' => PARTNER_1,
             'entries' => [
-                ['id' => BOOKING_ORDER_ENTRY_1, 'no' => '1', 'account_id' => '1', 'debit' => '100.00', 'credit' => '0.00'],
+                ['id' => BOOKING_ORDER_ENTRY_1, 'no' => '1', 'account_id' => '2', 'debit' => '100.00', 'credit' => '0.00'],
             ],
         ]);
         $this->assertRedirectContains('/expenses/booking-orders/view/' . BOOKING_ORDER_1);

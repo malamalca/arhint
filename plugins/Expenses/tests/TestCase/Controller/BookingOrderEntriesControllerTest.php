@@ -27,6 +27,8 @@ class BookingOrderEntriesControllerTest extends TestCase
         'plugin.Expenses.Accounts',
         'plugin.Expenses.Partners',
         'plugin.Crm.Contacts',
+        'plugin.Expenses.BankStatements',
+        'plugin.Expenses.BankStatementEntries',
     ];
 
     /**
@@ -94,7 +96,7 @@ class BookingOrderEntriesControllerTest extends TestCase
 
         $data = [
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => '',
             'descript' => 'New entry',
             'debit' => '50.00',
@@ -123,7 +125,7 @@ class BookingOrderEntriesControllerTest extends TestCase
 
         $this->post('/expenses/booking-order-entries/edit', [
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => '',
             'descript' => 'Intruder',
             'debit' => '50.00',
@@ -197,7 +199,7 @@ class BookingOrderEntriesControllerTest extends TestCase
 
         $data = [
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => PARTNER_1,
             'descript' => 'Updated entry',
             'debit' => '200.00',
@@ -263,5 +265,24 @@ class BookingOrderEntriesControllerTest extends TestCase
         /** @var \Expenses\Model\Table\BookingOrderEntriesTable $Entries */
         $Entries = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries');
         $this->assertSame(1, $Entries->find()->where(['booking_order_id' => BOOKING_ORDER_1])->count());
+    }
+
+    /**
+     * Bank transactions are linked one by one, under the same model name as the bank booking.
+     *
+     * @return void
+     */
+    public function testAutocompleteBankTransactions(): void
+    {
+        $this->login(USER_ADMIN);
+        $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']]);
+        $this->get('/expenses/booking-order-entries/model-autocomplete.json?model=BankStatementEntry&term=dohodnine');
+        $this->assertResponseOk();
+        $items = json_decode((string)$this->_response->getBody(), true);
+        $this->assertSame(BANK_STATEMENT_ENTRY_1, $items[0]['id']);
+        $this->assertStringContainsString('Akontacija dohodnine', $items[0]['value']);
+
+        $this->get('/expenses/booking-order-entries/model-autocomplete.json?model=BankStatements&term=dohodnine');
+        $this->assertSame([], json_decode((string)$this->_response->getBody(), true));
     }
 }

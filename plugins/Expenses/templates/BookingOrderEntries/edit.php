@@ -5,6 +5,7 @@
  * @var string $linkedTitle
  */
 use Cake\Routing\Router;
+use Expenses\Model\Table\BookingOrderEntriesTable;
 
 $boeEdit = [
     'title_for_layout' => $bookingOrderEntry->id
@@ -118,12 +119,7 @@ $boeEdit = [
                 'parameters' => ['model', [
                     'type' => 'select',
                     'empty' => __d('expenses', '— None —'),
-                    'options' => [
-                        'Invoices' => __d('expenses', 'Invoices'),
-                        'Documents' => __d('expenses', 'Documents'),
-                        'TravelOrders' => __d('expenses', 'Travel Orders'),
-                        'BankStatements' => __d('expenses', 'Bank Statements'),
-                    ],
+                    'options' => BookingOrderEntriesTable::selectableModels(),
                     'label' => __d('expenses', 'Model') . ':',
                     'id' => 'doc-model',
                 ]],

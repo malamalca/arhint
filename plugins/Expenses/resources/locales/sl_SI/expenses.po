@@ -1649,3 +1649,24 @@ msgstr "Odprti znesek je breme minus dobro: pozitiven pri terjatvah, negativen p
 
 msgid "self-assessed"
 msgstr "samoobdavčitev"
+
+msgid "Book to an analytic account, not to a group of accounts."
+msgstr "Knjiži na analitični konto, ne na skupino kontov."
+
+msgid "A partner is required for receivables and payables."
+msgstr "Pri terjatvah in obveznostih je partner obvezen."
+
+msgid "A numbered booking order cannot be deleted; correct it instead."
+msgstr "Oštevilčene temeljnice ni mogoče izbrisati; namesto tega jo popravi."
+
+msgid "The date must stay in the year of the booking order number."
+msgstr "Datum mora ostati v letu številke temeljnice."
+
+msgid "draft"
+msgstr "osnutek"
+
+msgid "Given when posted"
+msgstr "Dodeljena ob zaključitvi"
+
+msgid "You cannot change this booking order."
+msgstr "Te temeljnice ne moreš spreminjati."

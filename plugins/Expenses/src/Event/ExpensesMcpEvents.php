@@ -302,7 +302,7 @@ class ExpensesMcpEvents implements EventListenerInterface
         if ($entryIds !== []) {
             $booked = array_flip($this->fetchTable('Expenses.BookingOrderEntries')->find()
                 ->select(['foreign_id'])
-                ->where(['model IN' => ['BankStatementEntry', 'BankStatements'], 'foreign_id IN' => $entryIds])
+                ->where(['model' => 'BankStatementEntry', 'foreign_id IN' => $entryIds])
                 ->disableHydration()
                 ->all()
                 ->extract('foreign_id')

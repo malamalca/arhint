@@ -19,7 +19,7 @@ class BookingOrderEntriesFixture extends TestFixture
         [
             'id' => BOOKING_ORDER_ENTRY_1,
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => PARTNER_1,
             'model' => null,
             'foreign_id' => null,
@@ -31,7 +31,7 @@ class BookingOrderEntriesFixture extends TestFixture
         [
             'id' => BOOKING_ORDER_ENTRY_2,
             'booking_order_id' => BOOKING_ORDER_1,
-            'account_id' => 1,
+            'account_id' => 2,
             'partner_id' => null,
             'model' => null,
             'foreign_id' => null,

@@ -7,6 +7,7 @@ use Cake\Core\Configure;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\ORM\TableRegistry;
+use Expenses\Model\Table\BookingOrderEntriesTable;
 
 /**
  * BookingOrderEntries Controller
@@ -108,23 +109,10 @@ class BookingOrderEntriesController extends AppController
         // Resolve display title for the linked document (for autocomplete pre-population)
         $linkedTitle = '';
         if (!$bookingOrderEntry->isNew() && $bookingOrderEntry->model && $bookingOrderEntry->foreign_id) {
-            $tableMap = [
-                'Invoices' => 'Documents.Invoices',
-                'Documents' => 'Documents.Documents',
-                'TravelOrders' => 'Documents.TravelOrders',
-                'BankStatements' => 'Expenses.BankStatements',
-            ];
-            if (isset($tableMap[$bookingOrderEntry->model])) {
-                $linkedDoc = TableRegistry::getTableLocator()
-                    ->get($tableMap[$bookingOrderEntry->model])
-                    ->find()
-                    ->select(['no', 'title'])
-                    ->where(['id' => $bookingOrderEntry->foreign_id])
-                    ->first();
-                if ($linkedDoc) {
-                    $linkedTitle = $linkedDoc->no . ' – ' . $linkedDoc->title;
-                }
-            }
+            $linkedTitle = (string)BookingOrderEntriesTable::linkedTitle(
+                $bookingOrderEntry->model,
+                $bookingOrderEntry->foreign_id,
+            );
         }
 
         $this->set(compact('bookingOrderEntry', 'linkedTitle'));
@@ -147,34 +135,29 @@ class BookingOrderEntriesController extends AppController
             $modelName = $this->getRequest()->getQuery('model');
             $term = $this->getRequest()->getQuery('term');
 
-            $allowedModels = ['Invoices', 'Documents', 'TravelOrders', 'BankStatements'];
-            $tableMap = [
-                'Invoices' => 'Documents.Invoices',
-                'Documents' => 'Documents.Documents',
-                'TravelOrders' => 'Documents.TravelOrders',
-                'BankStatements' => 'Expenses.BankStatements',
-            ];
-
             $items = [];
             if (
-                is_string($modelName) && in_array($modelName, $allowedModels, true)
+                is_string($modelName) && isset(BookingOrderEntriesTable::selectableModels()[$modelName])
                 && is_string($term) && $term !== ''
             ) {
                 $user = $this->getCurrentUser();
-                $table = TableRegistry::getTableLocator()->get($tableMap[$modelName]);
+                $table = TableRegistry::getTableLocator()->get(BookingOrderEntriesTable::MODEL_TABLES[$modelName]);
 
-                if ($modelName === 'BankStatements') {
-                    // BankStatements are scoped by owner_id; search by no or iban
+                if ($modelName === 'BankStatementEntry') {
+                    // Entries of the company's bank statements; search by partner, description or reference.
                     $items = $table->find()
-                        ->select(['id', 'no', 'iban', 'dat_issue'])
+                        ->innerJoinWith(
+                            'BankStatements',
+                            fn($q) => $q->where(['BankStatements.owner_id' => $user->company_id]),
+                        )
                         ->where([
-                            'owner_id' => $user->company_id,
                             'OR' => [
-                                'no LIKE' => '%' . $term . '%',
-                                'iban LIKE' => '%' . $term . '%',
+                                'BankStatementEntries.client LIKE' => '%' . $term . '%',
+                                'BankStatementEntries.descript LIKE' => '%' . $term . '%',
+                                'BankStatementEntries.ref LIKE' => '%' . $term . '%',
                             ],
                         ])
-                        ->orderBy(['dat_issue' => 'DESC'])
+                        ->orderBy(['BankStatementEntries.dat_issue' => 'DESC'])
                         ->limit(20)
                         ->all();
                 } else {
@@ -189,7 +172,7 @@ class BookingOrderEntriesController extends AppController
                         ->extract('id')
                         ->toList();
 
-                    $items = $table->find()
+                    $items = $activeCounterIds === [] ? [] : $table->find()
                         ->select(['id', 'no', 'title'])
                         ->where([
                             'OR' => [
@@ -204,7 +187,8 @@ class BookingOrderEntriesController extends AppController
                 }
             }
 
-            $this->set(compact('items'));
+            $model = (string)$modelName;
+            $this->set(compact('items', 'model'));
         } else {
             throw new NotFoundException(__d('expenses', 'Invalid ajax call.'));
         }

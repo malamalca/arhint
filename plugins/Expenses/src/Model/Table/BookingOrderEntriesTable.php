@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Expenses\Model\Table;
 
 use Cake\Database\Expression\QueryExpression;
+use Cake\Datasource\EntityInterface;
 use Cake\Datasource\ResultSetInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -24,6 +25,88 @@ use Expenses\Model\Entity\BookingOrder;
  */
 class BookingOrderEntriesTable extends Table
 {
+    /**
+     * Linked document models (entity names stored in `model`) and their tables.
+     *
+     * @var array<string, string>
+     */
+    public const MODEL_TABLES = [
+        'Invoice' => 'Documents.Invoices',
+        'Document' => 'Documents.Documents',
+        'TravelOrder' => 'Documents.TravelOrders',
+        'BankStatementEntry' => 'Expenses.BankStatementEntries',
+        'BankStatement' => 'Expenses.BankStatements',
+        'FixedAsset' => 'Expenses.FixedAssets',
+    ];
+
+    /**
+     * Account groups that need a partner: trade receivables (12) and payables (22).
+     *
+     * @var array<string>
+     */
+    public const PARTNER_ACCOUNTS = ['12', '22'];
+
+    /**
+     * Models that can be picked in the entry form.
+     *
+     * @return array<string, string>
+     */
+    public static function selectableModels(): array
+    {
+        return [
+            'Invoice' => __d('expenses', 'Invoices'),
+            'Document' => __d('expenses', 'Documents'),
+            'TravelOrder' => __d('expenses', 'Travel Orders'),
+            'BankStatementEntry' => __d('expenses', 'Bank Statements'),
+        ];
+    }
+
+    /**
+     * Returns a display title of a linked document, or null when it does not exist.
+     *
+     * @param string $model Entity model name.
+     * @param string $foreignId Document id.
+     * @return string|null
+     */
+    public static function linkedTitle(string $model, string $foreignId): ?string
+    {
+        if (!isset(self::MODEL_TABLES[$model])) {
+            return null;
+        }
+        $doc = TableRegistry::getTableLocator()->get(self::MODEL_TABLES[$model])
+            ->find()
+            ->where(['id' => $foreignId])
+            ->first();
+        if ($doc === null) {
+            return null;
+        }
+
+        return self::documentTitle($model, $doc);
+    }
+
+    /**
+     * Display title of a document entity.
+     *
+     * @param string $model Entity model name.
+     * @param \Cake\Datasource\EntityInterface $doc Document.
+     * @return string
+     */
+    public static function documentTitle(string $model, EntityInterface $doc): string
+    {
+        $parts = match ($model) {
+            'BankStatementEntry' => [
+                $doc->get('dat_issue') ? $doc->get('dat_issue')->i18nFormat('dd.MM.yyyy') : null,
+                $doc->get('client'),
+                $doc->get('descript'),
+                number_format((float)$doc->get('debit') - (float)$doc->get('credit'), 2, ',', '.'),
+            ],
+            'BankStatement' => [$doc->get('no'), $doc->get('iban')],
+            default => [$doc->get('no'), $doc->get('title')],
+        };
+
+        return implode(' – ', array_filter(array_map('strval', $parts), fn($p) => $p !== ''));
+    }
+
     /**
      * Initialize method
      *
@@ -146,18 +229,13 @@ class BookingOrderEntriesTable extends Table
         $rules->add($rules->existsIn('account_id', 'Accounts'));
         $rules->add($rules->existsIn('partner_id', 'Partners'));
 
-        $tableMap = [
-            'Invoices' => 'Documents.Invoices',
-            'Documents' => 'Documents.Documents',
-            'TravelOrders' => 'Documents.TravelOrders',
-        ];
-
+        $tableMap = self::MODEL_TABLES;
         $rules->add(function ($entity, $options) use ($tableMap) {
             if (empty($entity->get('model'))) {
                 return true;
             }
             if (!isset($tableMap[$entity->get('model')])) {
-                return true;
+                return false;
             }
             try {
                 $table = TableRegistry::getTableLocator()->get($tableMap[$entity->get('model')]);
@@ -171,6 +249,43 @@ class BookingOrderEntriesTable extends Table
         }, 'foreignIdExists', [
             'errorField' => 'foreign_id',
             'message' => __('The foreign record does not exist.'),
+        ]);
+
+        // The patched entity, not only the submitted fields, may have one side only.
+        $rules->add(
+            fn($entity) => !((float)$entity->get('debit') > 0 && (float)$entity->get('credit') > 0),
+            'oneSide',
+            [
+                'errorField' => 'debit',
+                'message' => __d('expenses', 'Only one of debit or credit can be non-zero.'),
+            ],
+        );
+
+        // Only analytic accounts (without sub-accounts) can be booked.
+        $rules->add(function ($entity) {
+            $accountId = $entity->get('account_id');
+
+            return $accountId === null || !$this->Accounts->exists(['parent_id' => $accountId]);
+        }, 'analyticAccount', [
+            'errorField' => 'account_id',
+            'message' => __d('expenses', 'Book to an analytic account, not to a group of accounts.'),
+        ]);
+
+        // Receivables and payables (12x, 22x) are kept per partner (saldakonti, open items).
+        $rules->add(function ($entity) {
+            if (!empty($entity->get('partner_id')) || $entity->get('account_id') === null) {
+                return true;
+            }
+            $account = $this->Accounts->find()
+                ->select(['code'])
+                ->where(['id' => $entity->get('account_id')])
+                ->disableHydration()
+                ->first();
+
+            return !in_array(substr((string)($account['code'] ?? ''), 0, 2), self::PARTNER_ACCOUNTS, true);
+        }, 'partnerRequired', [
+            'errorField' => 'partner_id',
+            'message' => __d('expenses', 'A partner is required for receivables and payables.'),
         ]);
 
         $orderIsDraft = function ($entity) {

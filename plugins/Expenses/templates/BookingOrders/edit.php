@@ -45,7 +45,7 @@ $boEdit = [
                 'parameters' => ['field' => 'no', [
                     'type' => 'text',
                     'label' => __d('expenses', 'No') . ':',
-                    'placeholder' => __d('expenses', 'Automatic'),
+                    'placeholder' => __d('expenses', 'Given when posted'),
                 ]],
             ],
             'title' => [

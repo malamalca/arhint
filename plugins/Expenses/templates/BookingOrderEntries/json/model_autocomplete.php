@@ -1,7 +1,13 @@
 <?php
+/**
+ * @var iterable<\Cake\Datasource\EntityInterface> $items
+ * @var string $model
+ */
+use Expenses\Model\Table\BookingOrderEntriesTable;
+
 $ret = [];
 foreach ($items as $item) {
-    $value = $item->no . ' – ' . $item->title;
+    $value = BookingOrderEntriesTable::documentTitle($model, $item);
     $ret[] = [
         'id' => $item->id,
         'text' => h($value),

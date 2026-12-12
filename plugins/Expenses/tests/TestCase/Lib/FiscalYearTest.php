@@ -165,6 +165,7 @@ class FiscalYearTest extends TestCase
         $Accounts = TableRegistry::getTableLocator()->get('Expenses.Accounts');
         $revenue = $Accounts->saveOrFail($Accounts->newEntity(['code' => '760', 'name' => 'Revenue']));
         $Accounts->saveOrFail($Accounts->newEntity(['code' => '930', 'name' => 'Profit']));
+        $bank = $Accounts->saveOrFail($Accounts->newEntity(['code' => '110', 'name' => 'Bank']));
         $Entries = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries');
         $post = function (string $date, array $lines) use ($Entries): string {
             $order = $this->BookingOrders->saveOrFail($this->BookingOrders->newEntity([
@@ -196,7 +197,7 @@ class FiscalYearTest extends TestCase
         $this->BookingOrders->updateAll(['status' => 'posted'], ['id' => $opening->id]);
 
         $post('2026-01-15', [
-            ['account_id' => 1, 'debit' => '100.00', 'credit' => '0.00'],
+            ['account_id' => $bank->id, 'debit' => '100.00', 'credit' => '0.00'],
             ['account_id' => 2, 'partner_id' => PARTNER_1, 'doc_no' => 'IR-1', 'debit' => '0.00', 'credit' => '100.00'],
         ]);
 
@@ -208,6 +209,29 @@ class FiscalYearTest extends TestCase
         // Before the opening is posted, last year's entries are counted directly.
         $before = (new Ledger(COMPANY_FIRST))->openItems(2, Date::create(2025, 12, 31));
         $this->assertEquals(140.0, $before[0]['open']);
+
+        // Reports over both years count the receivable once: the opening restates last year.
+        $ledger = new Ledger(COMPANY_FIRST);
+        $from = Date::create(2025, 1, 1);
+        $to = Date::create(2026, 12, 31);
+        $card = $ledger->card(2, null, $from, $to);
+        $this->assertEqualsWithDelta(
+            40.0,
+            array_sum(array_map(fn($e) => (float)$e->debit - (float)$e->credit, $card['lines'])),
+            0.001,
+        );
+        $trial = array_column(array_map(fn($r) => [$r['account']->id, $r['debit'] - $r['credit']], $ledger->trialBalance($from, $to)), 1, 0);
+        $this->assertEqualsWithDelta(40.0, $trial[2], 0.001);
+        $partners = $ledger->partnerBalances(2, $from, $to);
+        $this->assertEqualsWithDelta(40.0, $partners[0]['debit'] - $partners[0]['credit'], 0.001);
+
+        // A report of the new year alone starts with the opening.
+        $card = $ledger->card(2, null, Date::create(2026, 1, 1), $to);
+        $this->assertEqualsWithDelta(
+            40.0,
+            array_sum(array_map(fn($e) => (float)$e->debit - (float)$e->credit, $card['lines'])),
+            0.001,
+        );
     }
 
     /**

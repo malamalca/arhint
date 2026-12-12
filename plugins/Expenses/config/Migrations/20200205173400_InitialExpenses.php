@@ -13,7 +13,7 @@ class InitialExpenses extends BaseMigration
      *
      * @return void
      */
-    public function up()
+    public function up(): void
     {
         $this->table('expenses', ['id' => false, 'primary_key' => ['id']])
             ->addColumn('id', 'uuid', [
@@ -72,7 +72,7 @@ class InitialExpenses extends BaseMigration
                 [
                     'owner_id',
                     'dat_happened',
-                ]
+                ],
             )
             ->create();
 
@@ -127,7 +127,7 @@ class InitialExpenses extends BaseMigration
                 [
                     'owner_id',
                     'dat_happened',
-                ]
+                ],
             )
             ->create();
 
@@ -170,7 +170,7 @@ class InitialExpenses extends BaseMigration
             ->addIndex(
                 [
                     'owner_id',
-                ]
+                ],
             )
             ->create();
 
@@ -196,7 +196,7 @@ class InitialExpenses extends BaseMigration
      *
      * @return void
      */
-    public function down()
+    public function down(): void
     {
         $this->table('expenses')->drop()->save();
         $this->table('payments')->drop()->save();

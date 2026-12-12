@@ -104,7 +104,7 @@ class BookingRulesControllerTest extends TestCase
         $this->enableCsrfToken();
 
         $data = [
-            'model' => 'TravelOrders',
+            'model' => 'TravelOrder',
             'title' => 'New travel order rule',
         ];
 
@@ -142,7 +142,7 @@ class BookingRulesControllerTest extends TestCase
         $this->enableCsrfToken();
 
         $data = [
-            'model' => 'Invoices',
+            'model' => 'Invoice',
             'title' => 'Updated invoice rule',
         ];
 

@@ -19,7 +19,7 @@ class BookingRulesFixture extends TestFixture
         [
             'id' => BOOKING_RULE_1,
             'owner_id' => COMPANY_FIRST,
-            'model' => 'Invoices',
+            'model' => 'Invoice',
             'title' => 'Standard invoice rule',
             'created' => '2026-01-10 08:00:00',
             'modified' => '2026-01-10 08:00:00',
@@ -27,7 +27,7 @@ class BookingRulesFixture extends TestFixture
         [
             'id' => BOOKING_RULE_2,
             'owner_id' => COMPANY_FIRST,
-            'model' => 'BankStatements',
+            'model' => 'BankStatementEntry',
             'title' => 'Bank statement rule with brackets',
             'created' => '2026-01-11 08:00:00',
             'modified' => '2026-01-11 08:00:00',

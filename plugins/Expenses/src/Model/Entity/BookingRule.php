@@ -21,7 +21,7 @@ use Cake\ORM\Entity;
 class BookingRule extends Entity
 {
     /** @var array<string> Supported model names */
-    public const MODELS = ['Invoices', 'Documents', 'TravelOrders', 'BankStatements'];
+    public const MODELS = ['Invoice', 'Document', 'TravelOrder', 'BankStatementEntry'];
 
     /**
      * Fields that can be mass assigned using newEntity() or patchEntity().
@@ -41,10 +41,10 @@ class BookingRule extends Entity
     public static function modelLabels(): array
     {
         return [
-            'Invoices' => __d('expenses', 'Invoices'),
-            'Documents' => __d('expenses', 'Documents'),
-            'TravelOrders' => __d('expenses', 'Travel Orders'),
-            'BankStatements' => __d('expenses', 'Bank Statements'),
+            'Invoice' => __d('expenses', 'Invoices'),
+            'Document' => __d('expenses', 'Documents'),
+            'TravelOrder' => __d('expenses', 'Travel Orders'),
+            'BankStatementEntry' => __d('expenses', 'Bank Statements'),
         ];
     }
 }

@@ -103,7 +103,7 @@ class Ledger
         }
 
         /** @var array<\Expenses\Model\Entity\BookingOrderEntry> $lines */
-        $lines = $this->entriesQuery($from, $to)
+        $lines = $this->continuous($this->entriesQuery($from, $to), $from)
             ->where($conditions)
             ->orderBy([
                 'BookingOrders.date_created' => 'ASC',
@@ -125,7 +125,7 @@ class Ledger
      */
     public function trialBalance(Date $from, Date $to): array
     {
-        $query = $this->ledgerQuery($from, $to);
+        $query = $this->continuous($this->ledgerQuery($from, $to), $from);
         $sums = $query
             ->select([
                 'account_id' => 'BookingOrderEntries.account_id',
@@ -184,7 +184,7 @@ class Ledger
      */
     public function partnerBalances(?int $accountId, Date $from, Date $to, bool $openOnly = true): array
     {
-        $query = $this->ledgerQuery($from, $to);
+        $query = $this->continuous($this->ledgerQuery($from, $to), $from);
         $query
             ->select([
                 'partner_id' => 'BookingOrderEntries.partner_id',
@@ -450,6 +450,23 @@ class Ledger
             'debit' => round((float)($row['debit'] ?? 0), 2),
             'credit' => round((float)($row['credit'] ?? 0), 2),
         ];
+    }
+
+    /**
+     * Leaves out opening orders after the first day: over a period that spans years they would
+     * restate balances already summed from the previous year's entries.
+     *
+     * @param \Cake\ORM\Query\SelectQuery $query Query joined with BookingOrders.
+     * @param \Cake\I18n\Date $from First day.
+     * @return \Cake\ORM\Query\SelectQuery
+     */
+    private function continuous(SelectQuery $query, Date $from): SelectQuery
+    {
+        return $query->where(['OR' => [
+            'BookingOrders.kind IS' => null,
+            'BookingOrders.kind !=' => FiscalYear::KIND_OPENING,
+            'BookingOrders.date_created <=' => $from,
+        ]]);
     }
 
     /**

@@ -37,9 +37,7 @@ class BookingOrderPolicy
             return true;
         }
 
-        return $entity->owner_id == $user->company_id
-            && $entity->status === BookingOrder::STATUS_DRAFT
-            && ($entity->opener_id == $user->id || $user->hasRole('root'));
+        return self::changesDraft($user, $entity);
     }
 
     /**
@@ -51,9 +49,7 @@ class BookingOrderPolicy
      */
     public function canDelete(User $user, BookingOrder $entity): bool
     {
-        return $entity->owner_id == $user->company_id
-            && $entity->status === BookingOrder::STATUS_DRAFT
-            && ($user->hasRole('admin') || $user->hasRole('root'));
+        return self::changesDraft($user, $entity);
     }
 
     /**
@@ -65,9 +61,7 @@ class BookingOrderPolicy
      */
     public function canPost(User $user, BookingOrder $entity): bool
     {
-        return $entity->owner_id == $user->company_id
-            && $entity->status === 'draft'
-            && ($entity->opener_id == $user->id || $user->hasRole('admin'));
+        return self::changesDraft($user, $entity);
     }
 
     /**
@@ -96,5 +90,20 @@ class BookingOrderPolicy
         return $entity->owner_id == $user->company_id
             && $entity->status === 'posted'
             && $user->hasRole('admin');
+    }
+
+    /**
+     * One rule for changing a draft and its entries (edit, add entries, post, delete): the draft
+     * belongs to the user's company and the user opened it or is an administrator.
+     *
+     * @param \App\Model\Entity\User $user User.
+     * @param \Expenses\Model\Entity\BookingOrder $order Booking order.
+     * @return bool
+     */
+    public static function changesDraft(User $user, BookingOrder $order): bool
+    {
+        return $order->owner_id == $user->company_id
+            && $order->status === BookingOrder::STATUS_DRAFT
+            && ($order->opener_id == $user->id || $user->hasRole('admin'));
     }
 }

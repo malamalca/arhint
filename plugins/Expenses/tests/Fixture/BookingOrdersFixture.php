@@ -20,7 +20,7 @@ class BookingOrdersFixture extends TestFixture
             'id' => BOOKING_ORDER_1,
             'owner_id' => COMPANY_FIRST,
             'opener_id' => USER_ADMIN,
-            'no' => 'BO-2026-001',
+            'no' => null,
             'model' => null,
             'foreign_id' => null,
             'title' => 'First booking order',

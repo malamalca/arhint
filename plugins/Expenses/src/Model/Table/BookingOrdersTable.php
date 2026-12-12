@@ -98,7 +98,7 @@ class BookingOrdersTable extends Table
             ->notEmptyString('opener_id');
 
         $validator
-            ->allowEmptyString('no', null, 'create')
+            ->allowEmptyString('no')
             ->maxLength('no', 50);
 
         $validator
@@ -208,6 +208,25 @@ class BookingOrdersTable extends Table
             'message' => __d('expenses', 'Only draft booking orders can be deleted.'),
         ]);
 
+        // A number, once given at posting, stays: the order is corrected, not deleted, to keep numbers continuous.
+        $rules->addDelete(fn(BookingOrder $entity) => empty($entity->no), 'deleteUnnumbered', [
+            'errorField' => 'no',
+            'message' => __d('expenses', 'A numbered booking order cannot be deleted; correct it instead.'),
+        ]);
+
+        // The number carries the year; a numbered order stays in that year.
+        $rules->add(function (BookingOrder $entity) {
+            if (empty($entity->no) || !preg_match('/^(\d{4})-\d+$/', (string)$entity->no, $m)) {
+                return true;
+            }
+            $date = $entity->date_created;
+
+            return !$date instanceof Date || $date->format('Y') === $m[1];
+        }, 'numberYear', [
+            'errorField' => 'date_created',
+            'message' => __d('expenses', 'The date must stay in the year of the booking order number.'),
+        ]);
+
         return $rules;
     }
 
@@ -236,7 +255,24 @@ class BookingOrdersTable extends Table
     }
 
     /**
-     * Assigns the next number to a new booking order without one.
+     * An empty number is stored as null, so that drafts without numbers are not duplicates.
+     *
+     * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event Event.
+     * @param \ArrayObject<string, mixed> $data Request data.
+     * @param \ArrayObject<string, mixed> $options Options.
+     * @return void
+     */
+    public function beforeMarshal(EventInterface $event, ArrayObject $data, ArrayObject $options): void
+    {
+        if (isset($data['no']) && trim((string)$data['no']) === '') {
+            $data['no'] = null;
+        }
+    }
+
+    /**
+     * Assigns the next number to a posted booking order without one.
+     * Drafts have no number; the number is given when the order is posted, so that numbers
+     * are continuous and carry the year of the booking date.
      *
      * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event Event.
      * @param \Cake\Datasource\EntityInterface $entity Entity.
@@ -250,7 +286,7 @@ class BookingOrdersTable extends Table
         ArrayObject $options,
         string $operation,
     ): void {
-        if ($operation === 'create' && $entity->isNew() && empty($entity->get('no'))) {
+        if ($entity->get('status') !== BookingOrder::STATUS_DRAFT && empty($entity->get('no'))) {
             $date = $entity->get('date_created');
             $year = $date instanceof Date ? (int)$date->format('Y') : (int)date('Y');
             $entity->set('no', $this->nextNo((string)$entity->get('owner_id'), $year));

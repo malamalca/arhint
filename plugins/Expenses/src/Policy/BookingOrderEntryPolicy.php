@@ -42,7 +42,7 @@ class BookingOrderEntryPolicy
             return $entity->isNew() && empty($entity->booking_order_id);
         }
 
-        return $order->owner_id == $user->company_id && $order->status === BookingOrder::STATUS_DRAFT;
+        return BookingOrderPolicy::changesDraft($user, $order);
     }
 
     /**
@@ -56,9 +56,7 @@ class BookingOrderEntryPolicy
     {
         $order = $this->order($entity);
 
-        return $order !== null
-            && $order->owner_id == $user->company_id
-            && $order->status === BookingOrder::STATUS_DRAFT;
+        return $order !== null && BookingOrderPolicy::changesDraft($user, $order);
     }
 
     /**

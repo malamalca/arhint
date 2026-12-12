@@ -57,7 +57,7 @@ class BookingRuleMatcherTest extends TestCase
     public function testFindMatchingRuleStartsWith(): void
     {
         $entity = new Entity(['descript' => 'Placa za januar 2026']);
-        $rule = $this->matcher->findMatchingRule($entity, 'Invoices', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'Invoice', COMPANY_FIRST);
         $this->assertNotNull($rule);
         $this->assertSame(BOOKING_RULE_1, $rule->id);
     }
@@ -70,7 +70,7 @@ class BookingRuleMatcherTest extends TestCase
     public function testFindMatchingRuleStartsWithNoMatch(): void
     {
         $entity = new Entity(['descript' => 'Invoice for services']);
-        $rule = $this->matcher->findMatchingRule($entity, 'Invoices', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'Invoice', COMPANY_FIRST);
         $this->assertNull($rule);
     }
 
@@ -82,7 +82,7 @@ class BookingRuleMatcherTest extends TestCase
     public function testFindMatchingRuleWrongModel(): void
     {
         $entity = new Entity(['descript' => 'Placa za januar 2026']);
-        $rule = $this->matcher->findMatchingRule($entity, 'TravelOrders', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'TravelOrder', COMPANY_FIRST);
         $this->assertNull($rule);
     }
 
@@ -97,7 +97,7 @@ class BookingRuleMatcherTest extends TestCase
     public function testFindMatchingRuleBracketOrFirstMatch(): void
     {
         $entity = new Entity(['iban' => 'SI56610006100000062']);
-        $rule = $this->matcher->findMatchingRule($entity, 'BankStatements', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'BankStatementEntry', COMPANY_FIRST);
         $this->assertNotNull($rule);
         $this->assertSame(BOOKING_RULE_2, $rule->id);
     }
@@ -110,7 +110,7 @@ class BookingRuleMatcherTest extends TestCase
     public function testFindMatchingRuleBracketOrSecondMatch(): void
     {
         $entity = new Entity(['iban' => 'SI56610006100000063']);
-        $rule = $this->matcher->findMatchingRule($entity, 'BankStatements', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'BankStatementEntry', COMPANY_FIRST);
         $this->assertNotNull($rule);
         $this->assertSame(BOOKING_RULE_2, $rule->id);
     }
@@ -123,7 +123,7 @@ class BookingRuleMatcherTest extends TestCase
     public function testFindMatchingRuleBracketOrNoMatch(): void
     {
         $entity = new Entity(['iban' => 'SI56000000000000000']);
-        $rule = $this->matcher->findMatchingRule($entity, 'BankStatements', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'BankStatementEntry', COMPANY_FIRST);
         $this->assertNull($rule);
     }
 
@@ -142,7 +142,7 @@ class BookingRuleMatcherTest extends TestCase
     {
         $entity = new Entity(['descript' => 'Placa', 'net_total' => 1500.00]);
 
-        $rule = $this->matcher->findMatchingRule($entity, 'Invoices', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'Invoice', COMPANY_FIRST);
         $this->assertNotNull($rule);
 
         $proposed = $this->matcher->buildProposedEntries($rule, $entity);
@@ -165,7 +165,7 @@ class BookingRuleMatcherTest extends TestCase
     {
         $entity = new Entity(['descript' => 'Placa', 'net_total' => 500.00]);
 
-        $rule = $this->matcher->findMatchingRule($entity, 'Invoices', COMPANY_FIRST);
+        $rule = $this->matcher->findMatchingRule($entity, 'Invoice', COMPANY_FIRST);
         $this->assertNotNull($rule);
 
         // Temporarily override the second entry's value to a negative literal via fixture data.
@@ -208,7 +208,7 @@ class BookingRuleMatcherTest extends TestCase
         $rule = new BookingRule([
             'id' => 'ffffffff-ffff-ffff-ffff-ffffffffffff',
             'owner_id' => COMPANY_FIRST,
-            'model' => 'Invoices',
+            'model' => 'Invoice',
             'title' => 'Operator test rule',
             'booking_rule_filters' => [$filter],
             'booking_rule_account_entries' => [],
