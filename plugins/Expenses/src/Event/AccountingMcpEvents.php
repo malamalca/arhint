@@ -882,7 +882,7 @@ class AccountingMcpEvents extends ExpensesMcpEvents
     protected function proposeInvoice(string $invoiceId, User $user): array
     {
         $invoice = $this->fetchTable('Documents.Invoices')->find()
-            ->contain(['DocumentsCounters', 'InvoicesTaxes', 'Issuers', 'Receivers'])
+            ->contain(['DocumentsCounters', 'InvoicesTaxes', 'InvoicesItems', 'Issuers', 'Receivers'])
             ->where(['Invoices.id' => $invoiceId, 'Invoices.owner_id' => $user->company_id])
             ->first();
         if ($invoice === null) {

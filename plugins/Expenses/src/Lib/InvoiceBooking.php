@@ -14,7 +14,7 @@ use Cake\ORM\TableRegistry;
  * Issued invoice:    debit customer 12x with the total,
  *                    credit revenue 76x (per VAT rate) with the base, credit output VAT 260x.
  *
- * The invoice must be loaded with DocumentsCounters, InvoicesTaxes, Issuers and Receivers.
+ * The invoice must be loaded with DocumentsCounters, InvoicesTaxes, InvoicesItems, Issuers and Receivers.
  * Amounts are also exposed as virtual fields for booking rules (see applyAmounts()).
  */
 class InvoiceBooking
@@ -228,16 +228,30 @@ class InvoiceBooking
     /**
      * Base and VAT per VAT rate.
      *
+     * A received invoice carries its VAT in the tax breakdown (invoices_taxes); an issued invoice only on
+     * its line items (invoices_items, its invoices_taxes stay empty), summed here by VAT rate.
+     *
      * @param \Cake\Datasource\EntityInterface $invoice Invoice.
      * @return array<string, array{percent: float, base: float, vat: float}>
      */
     public static function rates(EntityInterface $invoice): array
     {
+        $bases = [];
+        if (self::isReceived($invoice)) {
+            foreach ((array)$invoice->get('invoices_taxes') as $tax) {
+                $bases[] = [(float)$tax->get('vat_percent'), (float)$tax->get('base')];
+            }
+        } else {
+            foreach ((array)$invoice->get('invoices_items') as $item) {
+                $bases[] = [(float)$item->get('vat_percent'), (float)$item->get('net_total')];
+            }
+        }
+
+        // VAT is rounded per line, as InvoicesItem::tax_total does, so the rates add up to the invoice total.
         $rates = [];
-        foreach ((array)$invoice->get('invoices_taxes') as $tax) {
-            $percent = round((float)$tax->get('vat_percent'), 2);
+        foreach ($bases as [$percent, $base]) {
+            $percent = round($percent, 2);
             $key = str_replace('.', '_', rtrim(rtrim(number_format($percent, 2, '.', ''), '0'), '.'));
-            $base = (float)$tax->get('base');
             $rates[$key]['percent'] = $percent;
             $rates[$key]['base'] = round(($rates[$key]['base'] ?? 0.0) + $base, 2);
             $rates[$key]['vat'] = round(($rates[$key]['vat'] ?? 0.0) + round($base * $percent / 100, 2), 2);

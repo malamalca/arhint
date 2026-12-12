@@ -96,7 +96,7 @@ class Vat
     {
         $Invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
         $invoices = $Invoices->find()
-            ->contain(['DocumentsCounters', 'InvoicesTaxes', 'Issuers', 'Receivers'])
+            ->contain(['DocumentsCounters', 'InvoicesTaxes', 'InvoicesItems', 'Issuers', 'Receivers'])
             ->where([
                 'Invoices.owner_id' => $this->ownerId,
                 'DocumentsCounters.direction IN' => ['issued', 'received'],

@@ -7,6 +7,7 @@ use Cake\ORM\Entity;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Documents\Model\Entity\InvoicesItem;
 use Expenses\Lib\InvoiceBooking;
 use Expenses\Model\Entity\BookingRule;
 use Expenses\Model\Entity\BookingRuleAccountEntry;
@@ -35,12 +36,14 @@ class InvoiceBookingTest extends TestCase
         'plugin.Crm.Contacts',
         'plugin.Documents.Invoices',
         'plugin.Documents.InvoicesTaxes',
+        'plugin.Documents.InvoicesItems',
         'plugin.Documents.DocumentsCounters',
         'plugin.Documents.DocumentsClients',
     ];
 
     /**
-     * Builds an in-memory invoice.
+     * Builds an in-memory invoice: a received one with a tax breakdown, an issued one with line items
+     * (its invoices_taxes stay empty, as in the application).
      *
      * @param string $direction received|issued
      * @param array<array{0: float, 1: float}> $taxes [percent, base] pairs
@@ -51,10 +54,18 @@ class InvoiceBookingTest extends TestCase
     private function invoice(string $direction, array $taxes, float $total, string $country = 'SI'): Entity
     {
         $client = new Entity(['country_code' => $country, 'title' => 'Client']);
+        $received = $direction === 'received';
 
         return new Entity([
             'documents_counter' => new Entity(['direction' => $direction]),
-            'invoices_taxes' => array_map(fn($t) => new Entity(['vat_percent' => $t[0], 'base' => $t[1]]), $taxes),
+            'invoices_taxes' => $received
+                ? array_map(fn($t) => new Entity(['vat_percent' => $t[0], 'base' => $t[1]]), $taxes)
+                : [],
+            'invoices_items' => $received
+                ? []
+                : array_map(fn($t) => new InvoicesItem(
+                    ['qty' => 1, 'price' => $t[1], 'discount' => 0, 'vat_percent' => $t[0]],
+                ), $taxes),
             'net_total' => array_sum(array_column($taxes, 1)),
             'total' => $total,
             'issuer' => $client,
@@ -132,6 +143,42 @@ class InvoiceBookingTest extends TestCase
         $this->assertCount(2, $lines);
         $this->assertSame(500.0, $lines[0]['debit']);
         $this->assertSame(500.0, $lines[1]['credit']);
+    }
+
+    /**
+     * An issued invoice made of line items has no tax breakdown: rates come from the items.
+     *
+     * @return void
+     */
+    public function testIssuedInvoiceWithItemsOnly(): void
+    {
+        $client = new Entity(['country_code' => 'SI', 'title' => 'Client']);
+        $invoice = new Entity([
+            'documents_counter' => new Entity(['direction' => 'issued']),
+            'invoices_taxes' => [],
+            'invoices_items' => [
+                new InvoicesItem(['qty' => 1, 'price' => 180, 'discount' => 0, 'vat_percent' => 22]),
+                new InvoicesItem(['qty' => 3, 'price' => 33.33, 'discount' => 10, 'vat_percent' => 22]),
+                new InvoicesItem(['qty' => 2, 'price' => 50, 'discount' => 0, 'vat_percent' => 9.5]),
+            ],
+            'net_total' => 369.99,
+            'total' => 438.89,
+            'issuer' => $client,
+            'receiver' => $client,
+        ]);
+
+        // 180 + round(99.99 - 9.999, 2) = 269.99; VAT 39.60 + round(19.7978, 2) = 59.40; total 438.89.
+        $this->assertSame([
+            '22' => ['percent' => 22.0, 'base' => 269.99, 'vat' => 59.4],
+            '9_5' => ['percent' => 9.5, 'base' => 100.0, 'vat' => 9.5],
+        ], InvoiceBooking::rates($invoice));
+
+        $lines = InvoiceBooking::propose($invoice);
+        $this->assertCount(5, $lines);
+        $this->assertSame(438.89, $lines[0]['debit']);
+        $this->assertSame(269.99, $lines[1]['credit']);
+        $this->assertSame(59.4, $lines[2]['credit']);
+        $this->assertBalanced($lines);
     }
 
     /**
