@@ -15,6 +15,11 @@ use Ramsey\Uuid\Uuid;
  * Filtri lahko sledijo povezavam (documents_counter.direction). Besedilo se primerja
  * brez razlike med velikimi in malimi črkami, števila kot števila.
  *
+ * Bančna pravila temeljijo na izvozu camt.053: opis (descript) je pogosto prazen, zato
+ * uporabljajo tudi kodo namena (purpose: SALA, VATX, TAXS), sklic (ref, SI19 …-62006)
+ * in prejemnika (client). Nadomestila banke in kartična plačila imajo za IBAN interni
+ * račun banke.
+ *
  * Izdanih računov in prejetih računov iz tujine pravila ne pokrivajo namenoma: ujeto
  * pravilo nadomesti vgrajeni predlog (InvoiceBooking::propose), ki že loči trg
  * (12x/22x/76x), DDV po stopnjah in samoobdavčitev. Zato tudi ni pravila, ki bi ujelo
@@ -27,6 +32,10 @@ use Ramsey\Uuid\Uuid;
  *   bin/cake seeds run BookingRules --plugin Expenses
  * Podjetje se razreši iz EXPENSES_SEED_COMPANY_ID, sicer iz prve vrstice
  * tabele companies, sicer iz prvega company_id med uporabniki.
+ *
+ * Če ima podjetje pravila že vnesena, seed ne naredi ničesar. Z EXPENSES_SEED_REPLACE=1
+ * izbriše VSA pravila knjiženja podjetja (tudi ročno dodana) in vnese ta pravila znova:
+ *   EXPENSES_SEED_REPLACE=1 bin/cake seeds run BookingRules --plugin Expenses
  */
 class BookingRulesSeed extends BaseSeed
 {
@@ -81,7 +90,20 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['415', 'debit'], ['110', '-debit']],
         ],
         [
-            'title' => '11 Banka – prejete obresti',
+            // Banke opis pogosto pustijo prazen (nadomestila s sklicem SI99); prejemnik je banka sama.
+            // Odplačilo kredita banki bi se ujelo tudi tu: popravi ga na 270 oz. 960.
+            'title' => '11 Banka – nadomestila banke',
+            'filters' => [
+                ['client', 'contains', 'hranilnica', 'or', 1, 0],
+                ['client', 'contains', 'banka', 'or', 0, 0],
+                ['client', 'contains', 'bank ', 'or', 0, 0],
+                ['client', 'startsWith', 'nlb', 'and', 0, 1],
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['415', 'debit'], ['110', '-debit']],
+        ],
+        [
+            'title' => '12 Banka – prejete obresti',
             'filters' => [
                 ['descript', 'contains', 'obresti', 'and', 0, 0],
                 ['credit', 'isGreaterThan', '0', null, 0, 0],
@@ -89,7 +111,7 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['110', 'credit'], ['772', '-credit']],
         ],
         [
-            'title' => '12 Banka – plačane obresti',
+            'title' => '13 Banka – plačane obresti',
             'filters' => [
                 ['descript', 'contains', 'obresti', 'and', 0, 0],
                 ['debit', 'isGreaterThan', '0', null, 0, 0],
@@ -97,10 +119,11 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['744', 'debit'], ['110', '-debit']],
         ],
         [
-            // "plač" sam bi ujel tudi "plačilo", zato iskanje s presledkom ali na koncu opisa.
-            'title' => '13 Banka – izplačilo plač',
+            // Koda namena SALA; v opisu "plač" sam bi ujel tudi "plačilo", zato s presledkom ali na koncu.
+            'title' => '14 Banka – izplačilo plač',
             'filters' => [
-                ['descript', 'contains', 'plača ', 'or', 1, 0],
+                ['purpose', 'isEqual', 'SALA', 'or', 1, 0],
+                ['descript', 'contains', 'plača ', 'or', 0, 0],
                 ['descript', 'contains', 'plače ', 'or', 0, 0],
                 ['descript', 'endsWith', 'plača', 'or', 0, 0],
                 ['descript', 'endsWith', 'plače', 'and', 0, 1],
@@ -109,10 +132,64 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['250', 'debit'], ['110', '-debit']],
         ],
         [
-            // Uporabnik razdeli znesek na 261 (DDV), 262 (prispevki), 252 (dohodnina) …
-            'title' => '14 Banka – plačila FURS',
+            // Koda namena PRCP ali opis "Povračila …": prehrana in prevoz, izplačana s plačo.
+            'title' => '15 Banka – povračila stroškov zaposlenim',
             'filters' => [
-                ['client', 'contains', 'furs', 'or', 1, 0],
+                ['purpose', 'isEqual', 'PRCP', 'or', 1, 0],
+                ['descript', 'startsWith', 'povračil', 'and', 0, 1],
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['253', 'debit'], ['110', '-debit']],
+        ],
+        [
+            // Koda namena VATX ali sklic FURS z vrsto dajatve 62006 (DDV).
+            'title' => '16 Banka – plačilo DDV',
+            'filters' => [
+                ['purpose', 'isEqual', 'VATX', 'or', 1, 0],
+                ['ref', 'endsWith', '-62006', 'and', 0, 1],
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['261', 'debit'], ['110', '-debit']],
+        ],
+        [
+            // Sklic SI19 …-40002: akontacija dohodnine od plač.
+            'title' => '17 Banka – akontacija dohodnine',
+            'filters' => [
+                ['ref', 'endsWith', '-40002', 'or', 1, 0],
+                ['descript', 'contains', 'akontacija dohodnine', 'and', 0, 1],
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['252', 'debit'], ['110', '-debit']],
+        ],
+        [
+            // Sklic SI19 …-80004: akontacija davka od dohodkov pravnih oseb.
+            'title' => '18 Banka – akontacija DDPO',
+            'filters' => [
+                ['ref', 'endsWith', '-80004', 'or', 1, 0],
+                ['descript', 'contains', 'ddpo', 'and', 0, 1],
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['263', 'debit'], ['110', '-debit']],
+        ],
+        [
+            // Prispevki iz plače in prispevki delodajalca gredo skupaj (ZPIZ, ZZZS, "Pris. za zaposlovanje"):
+            // razdeli na 251 in 262.
+            'title' => '19 Banka – prispevki za socialno varnost',
+            'filters' => [
+                ['client', 'contains', 'zpiz', 'or', 1, 0],
+                ['client', 'contains', 'zzzs', 'or', 0, 0],
+                ['descript', 'startsWith', 'prispev', 'or', 0, 0],
+                ['descript', 'startsWith', 'pris.', 'and', 0, 1],
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['251', 'debit'], ['110', '-debit']],
+        ],
+        [
+            // Druge dajatve (koda TAXS ali prehodni davčni podračun): uporabnik izbere 26x po sklicu.
+            'title' => '20 Banka – druga plačila FURS',
+            'filters' => [
+                ['purpose', 'isEqual', 'TAXS', 'or', 1, 0],
+                ['client', 'contains', 'furs', 'or', 0, 0],
                 ['client', 'contains', 'finančna uprava', 'or', 0, 0],
                 ['client', 'contains', 'davčni podračun', 'or', 0, 0],
                 ['client', 'contains', 'davcni podracun', 'and', 0, 1],
@@ -121,7 +198,7 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['269', 'debit'], ['110', '-debit']],
         ],
         [
-            'title' => '15 Banka – poravnava poslovne kartice',
+            'title' => '21 Banka – poravnava poslovne kartice',
             'filters' => [
                 ['descript', 'contains', 'kartic', 'and', 0, 0],
                 ['debit', 'isGreaterThan', '0', null, 0, 0],
@@ -129,7 +206,7 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['285', 'debit'], ['110', '-debit']],
         ],
         [
-            'title' => '16 Banka – dvig gotovine',
+            'title' => '22 Banka – dvig gotovine',
             'filters' => [
                 ['descript', 'contains', 'dvig', 'and', 0, 0],
                 ['debit', 'isGreaterThan', '0', null, 0, 0],
@@ -137,7 +214,7 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['100', 'debit'], ['110', '-debit']],
         ],
         [
-            'title' => '17 Banka – polog gotovine',
+            'title' => '23 Banka – polog gotovine',
             'filters' => [
                 ['descript', 'contains', 'polog', 'and', 0, 0],
                 ['credit', 'isGreaterThan', '0', null, 0, 0],
@@ -145,18 +222,57 @@ class BookingRulesSeed extends BaseSeed
             'entries' => [['110', 'credit'], ['100', '-credit']],
         ],
         [
-            'title' => '98 Banka – drugi prilivi (kupci)',
+            // Vrnjeno preplačilo kupcu.
+            'title' => '24 Banka – vračilo kupcu',
             'filters' => [
+                ['descript', 'contains', 'vračilo', 'and', 0, 0],
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['120', 'debit'], ['110', '-debit']],
+        ],
+        [
+            // Dobavitelj vrne denar (dobropis, storno).
+            'title' => '25 Banka – vračilo dobavitelja',
+            'filters' => [
+                ['descript', 'contains', 'vračilo', 'and', 0, 0],
                 ['credit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['110', 'credit'], ['220', '-credit']],
+        ],
+        [
+            // Plačilo prejetega računa zapre obveznost do dobavitelja; domač IBAN ali brez njega (kartica).
+            'title' => '96 Banka – drugi odlivi, domači dobavitelji',
+            'filters' => [
+                ['debit', 'isGreaterThan', '0', 'and', 0, 0],
+                ['iban', 'startsWith', 'SI', 'or', 1, 0],
+                ['iban', 'isEmpty', '', null, 0, 1],
+            ],
+            'entries' => [['220', 'debit'], ['110', '-debit']],
+        ],
+        [
+            // Tuji IBAN; dobavitelj zunaj EU gre na 222.
+            'title' => '97 Banka – drugi odlivi, tuji dobavitelji',
+            'filters' => [
+                ['debit', 'isGreaterThan', '0', null, 0, 0],
+            ],
+            'entries' => [['221', 'debit'], ['110', '-debit']],
+        ],
+        [
+            'title' => '98 Banka – drugi prilivi, domači kupci',
+            'filters' => [
+                ['credit', 'isGreaterThan', '0', 'and', 0, 0],
+                ['iban', 'startsWith', 'SI', 'or', 1, 0],
+                ['iban', 'isEmpty', '', null, 0, 1],
             ],
             'entries' => [['110', 'credit'], ['120', '-credit']],
         ],
         [
-            'title' => '99 Banka – drugi odlivi (dobavitelji)',
+            // Tuji IBAN; kupec zunaj EU gre na 122.
+            'title' => '99 Banka – drugi prilivi, tuji kupci',
             'filters' => [
-                ['debit', 'isGreaterThan', '0', null, 0, 0],
+                ['credit', 'isGreaterThan', '0', null, 0, 0],
             ],
-            'entries' => [['220', 'debit'], ['110', '-debit']],
+            'entries' => [['110', 'credit'], ['121', '-credit']],
         ],
     ];
 
@@ -232,12 +348,18 @@ class BookingRulesSeed extends BaseSeed
             "SELECT COUNT(*) AS cnt FROM booking_rules WHERE owner_id = '%s'",
             $ownerId,
         ));
+        $replace = in_array(getenv('EXPENSES_SEED_REPLACE'), ['1', 'true', 'yes'], true);
         if ($existing && (int)$existing['cnt'] > 0) {
-            $this->getIo()?->warning(
-                'Podjetje že ima pravila knjiženja; seed ne bo ničesar spremenil.',
-            );
+            if (!$replace) {
+                $this->getIo()?->warning(
+                    'Podjetje že ima pravila knjiženja; seed ne bo ničesar spremenil. '
+                    . 'Za zamenjavo vseh pravil nastavi EXPENSES_SEED_REPLACE=1.',
+                );
 
-            return;
+                return;
+            }
+            $this->deleteRules($ownerId);
+            $this->getIo()?->warning(sprintf('Izbrisanih %d obstoječih pravil knjiženja.', (int)$existing['cnt']));
         }
 
         $accountIds = $this->fetchAccountIds();
@@ -296,6 +418,23 @@ class BookingRulesSeed extends BaseSeed
             count($ruleRows),
             $ownerId,
         ));
+    }
+
+    /**
+     * Izbriše vsa pravila knjiženja podjetja z njihovimi filtri in vnosi.
+     *
+     * @param string $ownerId UUID podjetja.
+     * @return void
+     */
+    private function deleteRules(string $ownerId): void
+    {
+        if (!preg_match('/^[0-9a-f-]{36}$/i', $ownerId)) {
+            throw new RuntimeException(sprintf('Neveljaven UUID podjetja: %s', $ownerId));
+        }
+        $rules = sprintf("SELECT id FROM booking_rules WHERE owner_id = '%s'", $ownerId);
+        $this->execute(sprintf('DELETE FROM booking_rule_filters WHERE rule_id IN (%s)', $rules));
+        $this->execute(sprintf('DELETE FROM booking_rule_account_entries WHERE rule_id IN (%s)', $rules));
+        $this->execute(sprintf("DELETE FROM booking_rules WHERE owner_id = '%s'", $ownerId));
     }
 
     /**

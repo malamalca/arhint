@@ -148,13 +148,17 @@ class ExpensesMcpEvents implements EventListenerInterface
                 'import_bank_statement',
                 'Import a bank statement',
                 'Imports a bank statement from an ISO 20022 camt.053 XML file, as the import form of the '
-                . 'application does. Pass the XML text in xml, or the file as base64 in xml_base64. A statement '
-                . 'already imported (same number) is refused. The dry run parses and checks the file and shows '
+                . 'application does. Pass the XML text in xml, or the file as base64 in xml_base64; a ZIP archive '
+                . 'of statements (base64) imports each of its XML files and skips the ones already imported. '
+                . 'A single statement already imported (same number) is refused. The dry run parses and checks the file and shows '
                 . 'the statement and its transactions. Needs the editor role.',
                 fn(array $args, User $user): array => $this->importStatement($args, $user),
                 [
                     'xml' => ['type' => 'string', 'description' => 'Content of the camt.053 XML file.'],
-                    'xml_base64' => ['type' => 'string', 'description' => 'The XML file as base64, instead of xml.'],
+                    'xml_base64' => [
+                        'type' => 'string',
+                        'description' => 'The XML file or a ZIP archive of XML files as base64, instead of xml.',
+                    ],
                 ],
                 [],
                 false,
@@ -421,8 +425,9 @@ class ExpensesMcpEvents implements EventListenerInterface
         if ($xml === null) {
             return ['error' => 'Give the content of the camt.053 file in xml or xml_base64.'];
         }
-        if (strlen($xml) > self::MAX_STATEMENT_BYTES) {
-            return ['error' => 'The file is larger than 10 MB.'];
+        $isZip = BankStatementImport::isZip($xml);
+        if (strlen($xml) > self::MAX_STATEMENT_BYTES * ($isZip ? 5 : 1)) {
+            return ['error' => sprintf('The file is larger than %d MB.', $isZip ? 50 : 10)];
         }
 
         /** @var \Expenses\Model\Table\BankStatementsTable $Statements */
@@ -430,6 +435,10 @@ class ExpensesMcpEvents implements EventListenerInterface
         $statement = $Statements->newEmptyEntity();
         if (!$user->can('import', $statement)) {
             return ['error' => 'You may not import bank statements (editor role needed).'];
+        }
+
+        if ($isZip) {
+            return $this->importArchive($xml, $user);
         }
 
         try {
@@ -475,6 +484,33 @@ class ExpensesMcpEvents implements EventListenerInterface
             'new_account' => !$knownAccount,
             'transactions' => array_slice($entries, 0, 100),
             'transactions_shown' => min(100, count($entries)),
+        ];
+    }
+
+    /**
+     * Import the camt.053 statements of a ZIP archive; ones already imported are skipped.
+     *
+     * @param string $zip ZIP content.
+     * @param \App\Model\Entity\User $user User.
+     * @return array<string, mixed>
+     */
+    protected function importArchive(string $zip, User $user): array
+    {
+        $importer = new BankStatementImport();
+        try {
+            $files = $importer->xmlFiles($zip);
+        } catch (RuntimeException $e) {
+            return ['error' => $e->getMessage()];
+        }
+        $result = $importer->importFiles($files, (string)$user->company_id, (string)$user->id);
+
+        return [
+            'files' => count($files),
+            'imported' => array_map(fn($statement): array => $this->statementSummary($statement), $result['imported']),
+            'skipped' => array_map(fn(array $skip): array => $skip + [
+                'view_url' => $this->viewUrl($skip['id']),
+            ], $result['skipped']),
+            'errors' => $result['errors'],
         ];
     }
 
@@ -581,6 +617,7 @@ class ExpensesMcpEvents implements EventListenerInterface
             'iban' => $entry->iban,
             'reference' => $entry->ref,
             'description' => $entry->descript,
+            'purpose' => $entry->purpose,
             'credit' => $entry->credit,
             'debit' => $entry->debit,
             'bank_ref' => $entry->no,

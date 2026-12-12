@@ -18,6 +18,14 @@ use Expenses\Service\BookingRuleMatcher;
 class BookingLinker
 {
     /**
+     * Where the rows of the last buildDisplayEntries() call came from: type is existing (saved entries),
+     * rule (a booking rule, given in rule), invoice (built-in invoice proposal) or empty (one empty row).
+     *
+     * @var array{type: string, rule: \Expenses\Model\Entity\BookingRule|null}
+     */
+    public array $proposalSource = ['type' => 'empty', 'rule' => null];
+
+    /**
      * Whitelisted source models and their ORM table alias + contains.
      *
      * @var array<string, array{0: string, 1: array<string>}>
@@ -282,6 +290,8 @@ class BookingLinker
     ): array {
         // Prefill from existing entries (draft or locked).
         if (!$existing->isEmpty()) {
+            $this->proposalSource = ['type' => 'existing', 'rule' => null];
+
             return $existing->map(fn($e) => [
                 'id' => (string)$e->id,
                 'no' => (int)$e->no,
@@ -291,6 +301,10 @@ class BookingLinker
                 'credit' => (string)$e->credit,
             ])->toList();
         }
+
+        // Without a selected booking order ($nextNo 0) new rows are numbered from 1; the form
+        // renumbers them from the order's next free position once an order is chosen.
+        $nextNo = max(1, $nextNo);
 
         if ($model === 'Invoice') {
             InvoiceBooking::applyAmounts($entity);
@@ -302,6 +316,7 @@ class BookingLinker
         if ($rule) {
             $proposed = $matcher->buildProposedEntries($rule, $entity);
             if (!empty($proposed)) {
+                $this->proposalSource = ['type' => 'rule', 'rule' => $rule];
                 $accountIds = array_unique(array_column($proposed, 'account_id'));
                 /** @var \Expenses\Model\Table\AccountsTable $acctTable */
                 $acctTable = TableRegistry::getTableLocator()->get('Expenses.Accounts');
@@ -340,6 +355,7 @@ class BookingLinker
                 ->indexBy('id')
                 ->toArray();
 
+            $this->proposalSource = ['type' => 'invoice', 'rule' => null];
             $result = [];
             $position = $nextNo;
             foreach ($proposed as $pe) {
@@ -358,6 +374,8 @@ class BookingLinker
         }
 
         // Default: one empty row.
+        $this->proposalSource = ['type' => 'empty', 'rule' => null];
+
         return [[
             'id' => null,
             'no' => $nextNo,

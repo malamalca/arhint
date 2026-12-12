@@ -66,6 +66,10 @@ class BankStatementEntriesTable extends Table
             ->maxLength('descript', 500);
 
         $validator
+            ->allowEmptyString('purpose')
+            ->maxLength('purpose', 35);
+
+        $validator
             ->decimal('credit')
             ->greaterThanOrEqual('credit', 0)
             ->notEmptyString('credit');

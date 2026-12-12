@@ -1670,3 +1670,57 @@ msgstr "Dodeljena ob zaključitvi"
 
 msgid "You cannot change this booking order."
 msgstr "Te temeljnice ne moreš spreminjati."
+
+msgid "Import Bank Statement"
+msgstr "Uvoz bančnega izpiska"
+
+msgid "Import ISO 20022 camt.053 XML or a ZIP of them"
+msgstr "Uvoz ISO 20022 camt.053 XML ali ZIP z več izpiski"
+
+msgid "XML or ZIP File"
+msgstr "Datoteka XML ali ZIP"
+
+msgid "Please select a valid XML or ZIP file to upload."
+msgstr "Izberi veljavno datoteko XML ali ZIP."
+
+msgid "Only XML and ZIP files are accepted."
+msgstr "Sprejete so samo datoteke XML in ZIP."
+
+msgid "The ZIP file could not be read."
+msgstr "Datoteke ZIP ni mogoče prebrati."
+
+msgid "The ZIP file has too many or too large files."
+msgstr "Datoteka ZIP ima preveč ali prevelike datoteke."
+
+msgid "The ZIP file has no XML statement."
+msgstr "Datoteka ZIP ne vsebuje izpiska XML."
+
+msgid "Already imported, skipped: {0}."
+msgstr "Že uvoženi, preskočeni: {0}."
+
+msgid "This bank statement has already been imported."
+msgstr "Ta bančni izpisek je že uvožen."
+
+msgid "Bank statement has been imported successfully."
+msgstr "Bančni izpisek je uvožen."
+
+msgid "{0} bank statements have been imported."
+msgstr "Uvoženih bančnih izpiskov: {0}."
+
+msgid "Invalid XML file: {0}"
+msgstr "Neveljavna datoteka XML: {0}"
+
+msgid "The statement could not be saved. Errors: {0}"
+msgstr "Izpiska ni bilo mogoče shraniti. Napake: {0}"
+
+msgid "Saved entries are shown; booking rules were not applied."
+msgstr "Prikazani so shranjeni vnosi; pravila knjiženja niso bila uporabljena."
+
+msgid "Proposed by booking rule {0}."
+msgstr "Predlog po pravilu knjiženja {0}."
+
+msgid "No booking rule matched; proposed from the invoice VAT and counterparty."
+msgstr "Nobeno pravilo knjiženja se ni ujelo; predlog je narejen iz DDV in partnerja računa."
+
+msgid "No booking rule matched; enter the entries."
+msgstr "Nobeno pravilo knjiženja se ni ujelo; vnose vpiši ročno."

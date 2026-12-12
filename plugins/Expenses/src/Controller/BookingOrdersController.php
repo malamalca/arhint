@@ -503,7 +503,7 @@ class BookingOrdersController extends AppController
 
         // When there are no existing entries for this entity, new rows should start after the
         // last position already occupied in the selected booking order.
-        // Use 0 when no booking order is selected yet – the JS will update via updateNoForNewRows().
+        // 0 when no booking order is selected yet: new rows start at 1 and the JS renumbers them via updateNoForNewRows().
         $nextNo = 0;
         if ($existing->isEmpty() && $initialBookingOrder) {
             $nextNo = $boeTable->maxNoForOrder($initialBookingOrder->id) + 1;
@@ -519,6 +519,8 @@ class BookingOrdersController extends AppController
             $nextNo,
         );
 
+        $proposalSource = $linker->proposalSource;
+
         // Resolve the initial booking order label
         $initialBoId = $initialBookingOrder ? $initialBookingOrder->id : '';
         $initialBoLabel = $initialBookingOrder ? (string)$initialBookingOrder : '';
@@ -532,6 +534,7 @@ class BookingOrdersController extends AppController
             'entityInfo',
             'isLocked',
             'displayEntries',
+            'proposalSource',
             'initialBoId',
             'initialBoLabel',
             'initialPartnerId',

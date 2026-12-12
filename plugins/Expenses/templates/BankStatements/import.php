@@ -17,14 +17,14 @@ $bsImport = [
             ],
 
             'fs_start' => '<fieldset>',
-            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Import ISO 20022 camt.053 XML')),
+            'lg' => sprintf('<legend>%s</legend>', __d('expenses', 'Import ISO 20022 camt.053 XML or a ZIP of them')),
 
             'xml_file' => [
                 'method' => 'control',
                 'parameters' => ['xml_file', [
                     'type' => 'file',
-                    'label' => __d('expenses', 'XML File') . ':',
-                    'accept' => '.xml,application/xml,text/xml',
+                    'label' => __d('expenses', 'XML or ZIP File') . ':',
+                    'accept' => '.xml,.zip,application/xml,text/xml,application/zip,application/x-zip-compressed',
                 ]],
             ],
 
