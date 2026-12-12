@@ -49,9 +49,11 @@ class UsersController extends AppController
             /** @var \App\Model\Entity\User $user */
             $user = $this->Authentication->getIdentity();
 
-            $redirect = $user->login_redirect ?? $this->Authentication->getLoginRedirect();
+            // A page that sent the user to log in (e.g. the OAuth consent of an AI assistant) comes first;
+            // the user's own start page only when no page asked for the login.
+            $redirect = $this->Authentication->getLoginRedirect() ?: $user->login_redirect;
             if (empty($redirect)) {
-                $redirect = $this->getRequest()->getQuery('redirect', '/');
+                $redirect = '/';
             }
 
             return $this->redirect($redirect);

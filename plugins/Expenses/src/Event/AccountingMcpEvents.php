@@ -192,13 +192,19 @@ class AccountingMcpEvents extends ExpensesMcpEvents
                 'create_booking_order',
                 'Create a booking order',
                 'Creates a draft booking order (temeljnica) with entries. Each entry has an account code, '
-                . 'debit or credit, and optionally partner_id, description and invoice_id (links the entry to '
-                . 'an invoice). Debit and credit must balance before posting. The number is assigned '
-                . 'automatically. Needs a period that is not locked.',
+                . 'debit or credit, and optionally partner_id, description, invoice_id (links the entry to '
+                . 'an invoice) or transaction_id (links it to a bank transaction from search_bank_transactions, '
+                . 'which then counts as booked). bank_statement_id links the whole order to a bank statement. '
+                . 'Debit and credit must balance before posting. The number is assigned automatically. Needs a '
+                . 'period that is not locked.',
                 fn(array $args, User $user): array => $this->createOrder($args, $user),
                 [
                     'title' => ['type' => 'string', 'description' => 'Title.'],
                     'date' => $date('Booking date'),
+                    'bank_statement_id' => [
+                        'type' => 'string',
+                        'description' => 'Bank statement the order books (search_bank_statements).',
+                    ],
                     'entries' => [
                         'type' => 'array',
                         'description' => 'Entries.',
@@ -211,6 +217,10 @@ class AccountingMcpEvents extends ExpensesMcpEvents
                                 'partner_id' => ['type' => 'string'],
                                 'description' => ['type' => 'string'],
                                 'invoice_id' => ['type' => 'string'],
+                                'transaction_id' => [
+                                    'type' => 'string',
+                                    'description' => 'Bank transaction the entry books.',
+                                ],
                                 'doc_no' => ['type' => 'string', 'description' => 'Document no. for open items.'],
                                 'date_due' => ['type' => 'string', 'description' => 'Due date (YYYY-MM-DD).'],
                             ],
@@ -401,13 +411,17 @@ class AccountingMcpEvents extends ExpensesMcpEvents
             $this->tool(
                 'update_booking_order',
                 'Update a booking order',
-                'Changes a draft booking order: title, date and, when entries are given, replaces all its '
-                . 'entries (same form as in create_booking_order).',
+                'Changes a draft booking order: title, date, bank_statement_id and, when entries are given, '
+                . 'replaces all its entries (same form as in create_booking_order).',
                 fn(array $args, User $user): array => $this->updateOrder($args, $user),
                 [
                     'id' => $id,
                     'title' => ['type' => 'string'],
                     'date' => $date('Booking date'),
+                    'bank_statement_id' => [
+                        'type' => 'string',
+                        'description' => 'Bank statement the order books.',
+                    ],
                     'entries' => [
                         'type' => 'array',
                         'description' => 'All entries, as in create_booking_order.',
@@ -951,6 +965,13 @@ class AccountingMcpEvents extends ExpensesMcpEvents
         if (isset($rows['error'])) {
             return $rows;
         }
+        $linkError = $this->bankLinkError($args, $rows, $user, null);
+        if ($linkError !== null) {
+            return $linkError;
+        }
+        if (!empty($args['bank_statement_id'])) {
+            $order->patch(['model' => 'BankStatement', 'foreign_id' => (string)$args['bank_statement_id']]);
+        }
 
         $Entries = $this->fetchTable('Expenses.BookingOrderEntries');
         // Returning false from the closure rolls the order back when an entry cannot be saved.
@@ -1131,6 +1152,69 @@ class AccountingMcpEvents extends ExpensesMcpEvents
     }
 
     /**
+     * Checks the bank links of an order: the statement (bank_statement_id) and the transactions of the rows
+     * belong to the company, and no transaction is booked in another order already.
+     *
+     * @param array<string, mixed> $args Arguments.
+     * @param array<array<string, mixed>> $rows Entry rows (entryRows()).
+     * @param \App\Model\Entity\User $user User.
+     * @param string|null $orderId The order being changed; its own entries do not count as booked elsewhere.
+     * @return array<string, mixed>|null Error or null.
+     */
+    protected function bankLinkError(array $args, array $rows, User $user, ?string $orderId): ?array
+    {
+        if (!empty($args['bank_statement_id'])) {
+            $exists = $this->fetchTable('Expenses.BankStatements')->exists([
+                'id' => (string)$args['bank_statement_id'],
+                'owner_id' => $user->company_id,
+            ]);
+            if (!$exists) {
+                return ['error' => 'Bank statement not found.'];
+            }
+        }
+
+        $ids = [];
+        foreach ($rows as $row) {
+            if (($row['model'] ?? null) === 'BankStatementEntry') {
+                $ids[(string)$row['foreign_id']] = true;
+            }
+        }
+        if ($ids === []) {
+            return null;
+        }
+        $ids = array_keys($ids);
+        $found = $this->fetchTable('Expenses.BankStatementEntries')->find()
+            ->innerJoinWith('BankStatements')
+            ->where(['BankStatementEntries.id IN' => $ids, 'BankStatements.owner_id' => $user->company_id])
+            ->all()
+            ->extract('id')
+            ->toList();
+        $missing = array_diff($ids, array_map('strval', $found));
+        if ($missing !== []) {
+            return ['error' => 'Bank transaction not found: ' . implode(', ', $missing) . '.'];
+        }
+
+        $booked = $this->fetchTable('Expenses.BookingOrderEntries')->find()
+            ->contain(['BookingOrders'])
+            ->where(['BookingOrderEntries.model' => 'BankStatementEntry', 'BookingOrderEntries.foreign_id IN' => $ids]);
+        if ($orderId !== null) {
+            $booked->where(['BookingOrderEntries.booking_order_id !=' => $orderId]);
+        }
+        $booked = $booked->first();
+        if ($booked !== null) {
+            $other = $booked->get('booking_order');
+
+            return ['error' => sprintf(
+                'Bank transaction %s is already booked in %s.',
+                $booked->get('foreign_id'),
+                $other?->get('no') ?? $other?->get('title') ?? $booked->get('booking_order_id'),
+            )];
+        }
+
+        return null;
+    }
+
+    /**
      * Entry rows from the entries argument of the tools.
      *
      * @param array<mixed> $entries Entries.
@@ -1170,6 +1254,13 @@ class AccountingMcpEvents extends ExpensesMcpEvents
             if (!empty($entry['invoice_id'])) {
                 $row['model'] = 'Invoice';
                 $row['foreign_id'] = (string)$entry['invoice_id'];
+            }
+            if (!empty($entry['transaction_id'])) {
+                if (!empty($entry['invoice_id'])) {
+                    return ['error' => sprintf('Entry %d: give invoice_id or transaction_id, not both.', $i + 1)];
+                }
+                $row['model'] = 'BankStatementEntry';
+                $row['foreign_id'] = (string)$entry['transaction_id'];
             }
             if (!empty($entry['model']) && !empty($entry['foreign_id'])) {
                 $row['model'] = (string)$entry['model'];
@@ -1396,6 +1487,14 @@ class AccountingMcpEvents extends ExpensesMcpEvents
             if (isset($rows['error'])) {
                 return $rows;
             }
+        }
+        $linkError = $this->bankLinkError($args, $rows, $user, (string)$order->id);
+        if ($linkError !== null) {
+            return $linkError;
+        }
+        if (!empty($args['bank_statement_id'])) {
+            $data['model'] = 'BankStatement';
+            $data['foreign_id'] = (string)$args['bank_statement_id'];
         }
         $error = $this->saveRows($order, $rows, $replace, $data);
 
@@ -1708,6 +1807,7 @@ class AccountingMcpEvents extends ExpensesMcpEvents
             'title' => $order->title,
             'status' => $order->status,
             'kind' => $order->kind,
+            'linked' => $order->model ? $order->model . ':' . $order->foreign_id : null,
         ];
     }
 
