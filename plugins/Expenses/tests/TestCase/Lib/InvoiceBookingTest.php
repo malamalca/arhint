@@ -190,6 +190,14 @@ class InvoiceBookingTest extends TestCase
         $this->assertSame(10.01, $lines[0]['credit']);
         $this->assertSame(12.22, $lines[2]['debit']);
         $this->assertBalanced($lines);
+
+        // Issued credit note: VAT from the negative line item.
+        $lines = InvoiceBooking::propose($this->invoice('issued', [[22, -100]], -122.0));
+        $this->assertCount(3, $lines);
+        $this->assertSame(122.0, $lines[0]['credit']);
+        $this->assertSame(100.0, $lines[1]['debit']);
+        $this->assertSame(22.0, $lines[2]['debit']);
+        $this->assertBalanced($lines);
     }
 
     /**

@@ -32,7 +32,10 @@ class BookingLinker
      */
     private const SUPPORTED_MODELS = [
         'BankStatementEntry' => ['Expenses.BankStatementEntries', ['BankStatements']],
-        'Invoice' => ['Documents.Invoices', ['DocumentsCounters', 'InvoicesTaxes', 'InvoicesItems', 'Issuers', 'Receivers']],
+        'Invoice' => [
+            'Documents.Invoices',
+            ['DocumentsCounters', 'InvoicesTaxes', 'InvoicesItems', 'Issuers', 'Receivers'],
+        ],
         'TravelOrder' => ['Documents.TravelOrders', []],
     ];
 
