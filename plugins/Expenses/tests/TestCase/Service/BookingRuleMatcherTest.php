@@ -255,6 +255,129 @@ class BookingRuleMatcherTest extends TestCase
         ];
     }
 
+    /**
+     * Builds an in-memory rule from filter rows and evaluates it against the entity.
+     *
+     * @param array<int, array<string, mixed>> $filters Filter data.
+     * @param \Cake\ORM\Entity $entity Entity.
+     * @return bool
+     */
+    private function ruleMatches(array $filters, Entity $entity): bool
+    {
+        $rule = new BookingRule([
+            'booking_rule_filters' => array_map(fn($f) => new BookingRuleFilter($f + [
+                'left_bracket_count' => 0,
+                'right_bracket_count' => 0,
+                'end_operator' => null,
+            ]), $filters),
+            'booking_rule_account_entries' => [],
+        ]);
+
+        return (new ReflectionClass($this->matcher))->getMethod('ruleMatchesEntity')
+            ->invoke($this->matcher, $rule, $entity);
+    }
+
+    /**
+     * A dotted field follows associated entities.
+     *
+     * @return void
+     */
+    public function testDottedFieldFollowsAssociation(): void
+    {
+        $filters = [['field' => 'documents_counter.direction', 'operator' => 'isEqual', 'value' => 'received']];
+
+        $this->assertTrue($this->ruleMatches($filters, new Entity([
+            'documents_counter' => new Entity(['direction' => 'received']),
+        ])));
+        $this->assertFalse($this->ruleMatches($filters, new Entity([
+            'documents_counter' => new Entity(['direction' => 'issued']),
+        ])));
+        $this->assertFalse($this->ruleMatches($filters, new Entity([])));
+    }
+
+    /**
+     * Text compares without regard to letter case, also for non-ASCII letters.
+     *
+     * @return void
+     */
+    public function testTextIsCaseInsensitive(): void
+    {
+        $filters = [['field' => 'descript', 'operator' => 'contains', 'value' => 'članarin']];
+
+        $this->assertTrue($this->ruleMatches($filters, new Entity(['descript' => 'ČLANARINA 2026'])));
+        $this->assertTrue($this->ruleMatches(
+            [['field' => 'descript', 'operator' => 'contains', 'value' => 'provizij']],
+            new Entity(['descript' => 'Provizija za plačilo']),
+        ));
+    }
+
+    /**
+     * Numbers compare as numbers, decimal strings included.
+     *
+     * @return void
+     */
+    public function testNumbersCompareNumerically(): void
+    {
+        $gt = [['field' => 'debit', 'operator' => 'isGreaterThan', 'value' => '0']];
+
+        $this->assertTrue($this->ruleMatches($gt, new Entity(['debit' => '12.50'])));
+        $this->assertFalse($this->ruleMatches($gt, new Entity(['debit' => '0.00'])));
+        $this->assertTrue($this->ruleMatches(
+            [['field' => 'debit', 'operator' => 'isGreaterThan', 'value' => '9']],
+            new Entity(['debit' => '10.00']),
+        ));
+        $this->assertTrue($this->ruleMatches(
+            [['field' => 'total', 'operator' => 'isEqual', 'value' => '12.5']],
+            new Entity(['total' => '12.50']),
+        ));
+    }
+
+    /**
+     * A group closed with a right bracket carries the operator to the next filter.
+     *
+     * @return void
+     */
+    public function testGroupFollowedByAnd(): void
+    {
+        $filters = [
+            ['field' => 'descript', 'operator' => 'contains', 'value' => 'provizij',
+                'end_operator' => 'or', 'left_bracket_count' => 1],
+            ['field' => 'descript', 'operator' => 'contains', 'value' => 'vodenj',
+                'end_operator' => 'and', 'right_bracket_count' => 1],
+            ['field' => 'debit', 'operator' => 'isGreaterThan', 'value' => '0'],
+        ];
+
+        $this->assertTrue($this->ruleMatches($filters, new Entity(['descript' => 'Vodenje računa', 'debit' => '3.00'])));
+        $this->assertFalse($this->ruleMatches($filters, new Entity(['descript' => 'Vodenje računa', 'debit' => '0.00'])));
+        $this->assertFalse($this->ruleMatches($filters, new Entity(['descript' => 'Nakup', 'debit' => '3.00'])));
+    }
+
+    /**
+     * An entry whose field is zero adds no line; a literal zero stays.
+     *
+     * @return void
+     */
+    public function testBuildProposedEntriesSkipsZeroFields(): void
+    {
+        $rule = new BookingRule([
+            'booking_rule_filters' => [],
+            'booking_rule_account_entries' => [
+                new Entity(['account_id' => 1, 'value' => 'net_total']),
+                new Entity(['account_id' => 2, 'value' => 'vat_22']),
+                new Entity(['account_id' => 3, 'value' => 'vat_9_5']),
+                new Entity(['account_id' => 4, 'value' => '-total']),
+                new Entity(['account_id' => 5, 'value' => '0']),
+            ],
+        ]);
+        $entity = new Entity(['net_total' => 100.0, 'vat_22' => 22.0, 'vat_9_5' => 0.0, 'total' => 122.0]);
+
+        $proposed = $this->matcher->buildProposedEntries($rule, $entity);
+
+        $this->assertSame([1, 2, 4, 5], array_column($proposed, 'account_id'));
+        $this->assertSame([1, 2, 3, 4], array_column($proposed, 'no'));
+        $this->assertSame('122.00', $proposed[2]['credit']);
+    }
+
     // -------------------------------------------------------------------------
     // resolveValue
     // -------------------------------------------------------------------------

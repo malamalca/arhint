@@ -7,6 +7,7 @@ use Cake\Datasource\EntityInterface;
 use Cake\ORM\TableRegistry;
 use Expenses\Model\Entity\BookingRule;
 use Expenses\Model\Entity\BookingRuleFilter;
+use Stringable;
 
 /**
  * BookingRuleMatcher
@@ -70,7 +71,8 @@ class BookingRuleMatcher
      *
      * The `value` stored in BookingRuleAccountEntry is a field name on the entity
      * (e.g. 'net_total', 'total') or a plain numeric literal.  Positive resolved
-     * values go into `debit`; negative values go into `credit` (absolute).
+     * values go into `debit`; negative values go into `credit` (absolute). Lines whose field
+     * resolves to zero are left out.
      *
      * @param \Expenses\Model\Entity\BookingRule $rule Matched rule
      * @param \Cake\Datasource\EntityInterface $entity Source entity
@@ -83,6 +85,11 @@ class BookingRuleMatcher
 
         foreach ($rule->booking_rule_account_entries as $ruleEntry) {
             $amount = $this->resolveValue($ruleEntry->value, $entity);
+            // A field that is zero (e.g. vat_9_5 on an invoice without that rate) adds no line;
+            // a literal 0 stays as a line for the user to fill in.
+            if (round($amount, 2) === 0.0 && $this->isFieldReference($ruleEntry->value)) {
+                continue;
+            }
             $abs = abs($amount);
 
             $proposed[] = [
@@ -231,8 +238,24 @@ class BookingRuleMatcher
      */
     private function evaluateCondition(BookingRuleFilter $filter, EntityInterface $entity): bool
     {
-        $fieldValue = (string)($entity->get($filter->field) ?? '');
+        $raw = $this->fieldValue($entity, (string)$filter->field);
+        $fieldValue = is_scalar($raw) || $raw instanceof Stringable ? (string)$raw : '';
         $ruleValue = (string)$filter->value;
+
+        // Numbers compare as numbers, text without regard to letter case.
+        if (is_numeric($fieldValue) && is_numeric($ruleValue)) {
+            $fieldValue = (string)(float)$fieldValue;
+            $ruleValue = (string)(float)$ruleValue;
+            if ($filter->operator === 'isGreaterThan') {
+                return (float)$fieldValue > (float)$ruleValue;
+            }
+            if ($filter->operator === 'isLessThan') {
+                return (float)$fieldValue < (float)$ruleValue;
+            }
+        } else {
+            $fieldValue = mb_strtolower($fieldValue);
+            $ruleValue = mb_strtolower($ruleValue);
+        }
 
         return match ($filter->operator) {
             'isEqual' => $fieldValue === $ruleValue,
@@ -247,6 +270,41 @@ class BookingRuleMatcher
             'isNotEmpty' => $fieldValue !== '',
             default => false,
         };
+    }
+
+    /**
+     * Whether an account entry value names a field (optionally negated) rather than a number.
+     *
+     * @param string $valueExpr Field name or numeric literal
+     * @return bool
+     */
+    private function isFieldReference(string $valueExpr): bool
+    {
+        return (bool)preg_match('/^-?[a-zA-Z_][a-zA-Z0-9_]*$/', trim($valueExpr));
+    }
+
+    /**
+     * Value of a field, following a dotted path through associated entities
+     * (e.g. `documents_counter.direction`, `receiver.country_code`).
+     *
+     * @param \Cake\Datasource\EntityInterface $entity Source entity
+     * @param string $path Field name or dotted path
+     * @return mixed Null when a step is missing.
+     */
+    private function fieldValue(EntityInterface $entity, string $path): mixed
+    {
+        $value = $entity;
+        foreach (explode('.', $path) as $field) {
+            if ($value instanceof EntityInterface) {
+                $value = $value->get($field);
+            } elseif (is_array($value)) {
+                $value = $value[$field] ?? null;
+            } else {
+                return null;
+            }
+        }
+
+        return $value;
     }
 
     /**

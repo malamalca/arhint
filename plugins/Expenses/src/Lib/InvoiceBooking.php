@@ -101,8 +101,8 @@ class InvoiceBooking
     }
 
     /**
-     * Sets amounts() as virtual fields on the invoice so booking rules can use them
-     * (e.g. account 1600 = vat_22, account 2200 = -total).
+     * Sets amounts() and the market (SI, EU, OTHER) as virtual fields on the invoice so booking
+     * rules can use them (e.g. account 1600 = vat_22, account 220 = -total, filter market = SI).
      *
      * @param \Cake\Datasource\EntityInterface $invoice Invoice.
      * @return void
@@ -116,6 +116,9 @@ class InvoiceBooking
             $invoice->set($field, $value, ['setter' => false, 'guard' => false]);
             $invoice->setDirty($field, false);
         }
+        // Market of the counterparty (SI, EU or OTHER), so a rule can apply to domestic invoices only.
+        $invoice->set('market', self::market($invoice), ['setter' => false, 'guard' => false]);
+        $invoice->setDirty('market', false);
     }
 
     /**
