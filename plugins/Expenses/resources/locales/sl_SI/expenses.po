@@ -128,7 +128,7 @@ msgstr "Plačilo je shranjeno."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:98
 msgid "The partner has been saved."
-msgstr "Kupec/dobavitelj je shranjen."
+msgstr "Partner je shranjen."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:102
 msgid "The partner could not be saved. Please, try again."
@@ -136,7 +136,7 @@ msgstr "Kupca/dobavitelja ni mogoče shraniti. Preverite vpisana polja."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:151
 msgid "The partner has been deleted."
-msgstr "Kupec/dobavitelj je izbrisan."
+msgstr "Partner je izbrisan."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:153
 msgid "The partner could not be deleted. Please, try again."
@@ -205,7 +205,7 @@ msgstr "Ni ne prihodek, ne odhodek"
 
 #: plugins/Expenses/src/Event/ExpensesEvents.php:128
 msgid "Partners"
-msgstr "Kupec/dobavitelj"
+msgstr "Partnerji"
 
 #: plugins/Expenses/src/Event/ExpensesEvents.php:183
 #: plugins/Expenses/src/Lib/ExpensesSidebar.php:48
@@ -415,7 +415,7 @@ msgstr "Vpišite iskalni niz ali [$1prebrskajte kontni načrt]."
 #: plugins/Expenses/templates/BookingOrders/view.php:141
 #: plugins/Expenses/templates/Partners/edit.php:31
 msgid "Partner"
-msgstr "Kupec/dobavitelj"
+msgstr "Partner"
 
 #: plugins/Expenses/templates/BookingOrderEntries/edit.php:120
 msgid "— None —"
@@ -1724,3 +1724,36 @@ msgstr "Nobeno pravilo knjiženja se ni ujelo; predlog je narejen iz DDV in part
 
 msgid "No booking rule matched; enter the entries."
 msgstr "Nobeno pravilo knjiženja se ni ujelo; vnose vpiši ročno."
+
+msgid "The file is not a valid XML document."
+msgstr "Datoteka ni veljaven XML dokument."
+
+msgid "The file is not a REK-O form."
+msgstr "Datoteka ni obrazec REK-O."
+
+msgid "The REK-O form has no analytical data."
+msgstr "Obrazec REK-O nima analitičnih podatkov."
+
+msgid "Income type {0} is not known; its amount was added to the gross pay. Check it."
+msgstr "Vrsta dohodka {0} ni znana; njen znesek je prištet bruto plači. Preveri ga."
+
+msgid "The net pay {0} differs from the net pay {1} on the form. Check the amounts."
+msgstr "Neto plača {0} se razlikuje od neto plače {1} na obrazcu. Preveri zneske."
+
+msgid "Bonus {0}"
+msgstr "Regres {0}"
+
+msgid "Choose a REK-O XML file."
+msgstr "Izberi XML datoteko REK-O."
+
+msgid "The REK-O form has been read ({0} recipients, income types {1}). Check the amounts and create the booking order."
+msgstr "Obrazec REK-O je prebran (prejemnikov: {0}, vrste dohodka: {1}). Preveri zneske in ustvari temeljnico."
+
+msgid "Import REK-O"
+msgstr "Uvoz REK-O"
+
+msgid "Upload the REK-O XML file exported for eDavki. The amounts below are filled in from it; nothing is booked until you create the booking order."
+msgstr "Naloži XML datoteko REK-O, pripravljeno za eDavke. Spodnji zneski se izpolnijo iz nje; nič ni knjiženo, dokler ne ustvariš temeljnice."
+
+msgid "Read file"
+msgstr "Preberi datoteko"

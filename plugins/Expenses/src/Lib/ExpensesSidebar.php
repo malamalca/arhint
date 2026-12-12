@@ -210,9 +210,12 @@ class ExpensesSidebar
                 'expandable' => true,
                 'active' => in_array(
                     $request->getParam('controller'),
-                    ['PaymentsAccounts', 'Accounts', 'BookingRules', 'BookingRuleFilters', 'BookingRuleAccountEntries'],
+                    [
+                        'PaymentsAccounts', 'Accounts', 'Partners',
+                        'BookingRules', 'BookingRuleFilters', 'BookingRuleAccountEntries',
+                    ],
                 ),
-                'expand' => in_array($request->getParam('controller'), ['PaymentsAccounts', 'Accounts']),
+                'expand' => in_array($request->getParam('controller'), ['PaymentsAccounts', 'Accounts', 'Partners']),
                 'submenu' => [
                     'payments_accounts' => [
                         'visible' => true,
@@ -235,6 +238,17 @@ class ExpensesSidebar
                             'action' => 'index',
                         ],
                         'active' => $request->getParam('controller') == 'Accounts',
+                    ],
+                    'partners' => [
+                        'visible' => true,
+                        'title' => __d('expenses', 'Partners'),
+
+                        'url' => [
+                            'plugin' => 'Expenses',
+                            'controller' => 'Partners',
+                            'action' => 'index',
+                        ],
+                        'active' => $request->getParam('controller') == 'Partners',
                     ],
                     'booking_rules' => [
                         'visible' => true,

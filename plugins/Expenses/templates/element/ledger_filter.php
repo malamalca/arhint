@@ -19,8 +19,8 @@ $partnerId = $partnerId ?? null;
 $filterForm = [
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre' => '<div class="form ledger-filter">',
-        'post' => '</div>',
+        'pre' => '<div class="card ledger-filter"><div class="card-content">',
+        'post' => '</div></div>',
         'lines' => [
             'form_start' => [
                 'method' => 'create',
@@ -81,4 +81,12 @@ $filterForm = [
 
 echo $this->Lil->form($filterForm, 'Expenses.Ledger.filter');
 echo '<style>@media print{.ledger-filter{display:none!important}}'
+    . '.ledger-filter .card-content{padding:12px 16px}'
+    . '.ledger-filter form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px;margin:0}'
+    . '.ledger-filter form>*{margin:0!important;flex:0 0 auto}'
+    . '.ledger-filter .input-field{margin:0;min-width:150px}'
+    . '.ledger-filter .input-field.select{min-width:260px}'
+    . '.ledger-filter .input-field input{margin-bottom:0}'
+    . '.ledger-filter .input-field.checkbox{padding-bottom:10px}'
+    . '.ledger-filter .input-field.checkbox p{margin:0}'
     . '.ledger-table td,.ledger-table th{padding:4px 6px}</style>';

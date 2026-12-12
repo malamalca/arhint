@@ -199,24 +199,14 @@ class EslogInvoiceBuilder
      * @param string $ownerId Current user's company id.
      * @param mixed $taxNo Tax number parsed from the eSlog data, if any.
      * @return string|null Matching contact id, or null when not found.
+     * @see \Documents\Model\Table\DocumentsClientsTable::findContactIdByTaxNo()
      */
     private function _findContactIdByTaxNo(string $ownerId, mixed $taxNo): ?string
     {
-        if (empty($taxNo) || !is_string($taxNo) || $ownerId === '') {
-            return null;
-        }
+        /** @var \Documents\Model\Table\DocumentsClientsTable $DocumentsClients */
+        $DocumentsClients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
 
-        /** @var \Crm\Model\Table\ContactsTable $ContactsTable */
-        $ContactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
-        $contact = $ContactsTable->find()
-            ->select(['id'])
-            ->where([
-                'Contacts.owner_id' => $ownerId,
-                'Contacts.tax_no' => $taxNo,
-            ])
-            ->first();
-
-        return $contact?->id;
+        return $DocumentsClients->findContactIdByTaxNo($ownerId, $taxNo);
     }
 
     /**

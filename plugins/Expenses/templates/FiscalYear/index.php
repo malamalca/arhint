@@ -43,11 +43,11 @@ $lockForm = [
                     'label' => __d('expenses', 'Locked until') . ':',
                 ]],
             ],
-            'fs_end' => '</fieldset>',
             'submit' => [
                 'method' => 'submit',
                 'parameters' => [__d('expenses', 'Save')],
             ],
+            'fs_end' => '</fieldset>',
             'form_end' => [
                 'method' => 'end',
             ],
@@ -86,11 +86,11 @@ $openingForm = [
                     'default' => $currentYear,
                 ]],
             ],
-            'fs_end' => '</fieldset>',
             'submit' => [
                 'method' => 'submit',
                 'parameters' => [__d('expenses', 'Create opening booking order')],
             ],
+            'fs_end' => '</fieldset>',
             'form_end' => [
                 'method' => 'end',
             ],
@@ -100,28 +100,28 @@ $openingForm = [
 echo $this->Lil->form($openingForm, 'Expenses.FiscalYear.opening');
 
 $fmt = fn($v) => $this->Number->format((float)$v, ['places' => 2, 'precision' => 2]);
+// The year-end fieldset spans the year select, the preview and the closing form with its button.
+echo '<div class="form"><fieldset>'
+    . sprintf('<legend>%s</legend>', __d('expenses', 'Year-end closing'))
+    . sprintf(
+        '<p>%s</p>',
+        __d(
+            'expenses',
+            'Creates a draft booking order on 31 December that closes costs (class 4) and expenses and '
+            . 'revenues (class 7) into 800, books the corporate income tax (810 / 263) and transfers the '
+            . 'net result through 890 to 935 (profit) or 936 (loss). All booking orders of the year '
+            . 'must be posted. A draft closing order is recreated on each run.',
+        ),
+    );
+
 $closingYearForm = [
     'form' => [
         'defaultHelper' => $this->Form,
-        'pre' => '<div class="form">',
-        'post' => '</div>',
         'lines' => [
             'form_start' => [
                 'method' => 'create',
                 'parameters' => [null, ['type' => 'get', 'url' => ['action' => 'index']]],
             ],
-            'fs_start' => '<fieldset>',
-            'legend' => sprintf('<legend>%s</legend>', __d('expenses', 'Year-end closing')),
-            'hint' => sprintf(
-                '<p>%s</p>',
-                __d(
-                    'expenses',
-                    'Creates a draft booking order on 31 December that closes costs (class 4) and expenses and '
-                    . 'revenues (class 7) into 800, books the corporate income tax (810 / 263) and transfers the '
-                    . 'net result through 890 to 935 (profit) or 936 (loss). All booking orders of the year '
-                    . 'must be posted. A draft closing order is recreated on each run.',
-                ),
-            ),
             'closing_year' => [
                 'method' => 'control',
                 'parameters' => ['closing_year', [
@@ -132,7 +132,6 @@ $closingYearForm = [
                     'onchange' => 'this.form.submit()',
                 ]],
             ],
-            'fs_end' => '</fieldset>',
             'form_end' => [
                 'method' => 'end',
             ],
@@ -175,8 +174,6 @@ if ($closingOrder === null || $closingOrder->status === BookingOrder::STATUS_DRA
     $closingForm = [
         'form' => [
             'defaultHelper' => $this->Form,
-            'pre' => '<div class="form">',
-            'post' => '</div>',
             'lines' => [
                 'form_start' => [
                     'method' => 'create',
@@ -207,6 +204,7 @@ if ($closingOrder === null || $closingOrder->status === BookingOrder::STATUS_DRA
     ];
     echo $this->Lil->form($closingForm, 'Expenses.FiscalYear.closing');
 }
+echo '</fieldset></div>';
 
 $rows = [];
 foreach ($openings as $order) {

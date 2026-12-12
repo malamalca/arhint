@@ -118,7 +118,7 @@ class Payroll
                 throw new RuntimeException(__d('expenses', 'Amounts must not be negative.'));
             }
         }
-        if (($amounts['gross'] ?? 0) <= 0) {
+        if (($amounts['gross'] ?? 0) + ($amounts['compensations'] ?? 0) + ($amounts['benefits'] ?? 0) <= 0) {
             throw new RuntimeException(__d('expenses', 'Enter the gross pay.'));
         }
         if (self::net($amounts) <= 0) {

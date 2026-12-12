@@ -352,6 +352,40 @@ class InvoicesTable extends Table
                 $invoice->total += $item->total;
             }
         }
+        $this->linkIssuerContact($invoice);
+    }
+
+    /**
+     * Links the issuer (supplier) of a received invoice to the CRM contact with its tax number when it was
+     * written by hand instead of picked from the CRM. The issuer is saved after the invoice, so setting
+     * its contact_id here is stored with it.
+     *
+     * @param \Cake\ORM\Entity $invoice Invoice.
+     * @return void
+     */
+    protected function linkIssuerContact(Entity $invoice): void
+    {
+        $issuer = $invoice->get('issuer');
+        if (!$issuer instanceof Entity || !empty($issuer->get('contact_id')) || empty($issuer->get('tax_no'))) {
+            return;
+        }
+        $counter = $invoice->get('documents_counter');
+        if (!$counter instanceof Entity || $counter->get('id') !== $invoice->get('counter_id')) {
+            $counter = $this->DocumentsCounters->find()
+                ->select(['id', 'direction'])
+                ->where(['id' => $invoice->get('counter_id')])
+                ->first();
+        }
+        if ($counter?->get('direction') !== 'received') {
+            return;
+        }
+
+        /** @var \Documents\Model\Table\DocumentsClientsTable $Clients */
+        $Clients = $this->getAssociation('Issuers')->getTarget();
+        $contactId = $Clients->findContactIdByTaxNo((string)$invoice->get('owner_id'), $issuer->get('tax_no'));
+        if ($contactId !== null) {
+            $issuer->set('contact_id', $contactId);
+        }
     }
 
     /**
