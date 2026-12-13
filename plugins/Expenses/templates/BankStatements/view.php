@@ -46,8 +46,7 @@ foreach ($bankStatement->bank_statement_entries ?? [] as $entry) {
             ['html' => h((string)$entry->no)],
             [
                 'html' => h((string)$entry->client),
-                'params' => ['class' => 'bse-trunc tooltipped', 'data-position' => 'top',
-                    'data-tooltip' => h((string)$entry->client)],
+                'params' => ['class' => 'bse-trunc'],
             ],
             [
                 'html' => h((string)$entry->descript),
@@ -176,7 +175,6 @@ $bsView = [
 ];
 
 echo $this->Lil->panels($bsView, 'Expenses.BankStatements.view');
-$this->Lil->jsReady('M.Tooltip.init(document.querySelectorAll(".tooltipped"));');
 $this->Lil->jsReady(sprintf(
     '$("#AddEntryLink").modalPopup({title:%s,processSubmit:true,onJson:function(){window.location.reload();}});',
     json_encode(__d('expenses', 'Add Entry')),

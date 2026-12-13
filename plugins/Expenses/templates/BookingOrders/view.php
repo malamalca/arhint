@@ -39,18 +39,13 @@ foreach ($bookingOrder->booking_order_entries ?? [] as $entry) {
             [
                 'html' => $entry->account ? h((string)$entry->account->code) : '—',
                 'params' => [
-                    'class' => 'boe-trunc tooltipped',
-                    'data-position' => 'top',
-                    'data-tooltip' => $entry->account ? h((string)$entry->account) : '—',
+                    'class' => 'boe-trunc',
+                    'title' => $entry->account ? h((string)$entry->account) : '',
                 ],
             ],
             [
                 'html' => $partnerName,
-                'params' => [
-                    'class' => 'boe-trunc tooltipped',
-                    'data-position' => 'top',
-                    'data-tooltip' => $partnerName,
-                ],
+                'params' => ['class' => 'boe-trunc'],
             ],
             ['html' => h((string)$entry->descript), 'params' => ['class' => 'boe-trunc']],
             ['html' => $this->Number->currency((float)$entry->debit), 'params' => ['class' => 'right-align']],
@@ -187,7 +182,6 @@ $boView = [
 ];
 
 echo $this->Lil->panels($boView, 'Expenses.BookingOrders.view');
-$this->Lil->jsReady('M.Tooltip.init(document.querySelectorAll(".tooltipped"));');
 $this->Lil->jsReady(sprintf(
     '$("#AddEntryLink").modalPopup({title:%s,processSubmit:true,onJson:function(){window.location.reload();}});',
     json_encode(__d('expenses', 'Add Entry')),
