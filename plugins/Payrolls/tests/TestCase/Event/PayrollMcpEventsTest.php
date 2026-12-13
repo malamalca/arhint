@@ -99,7 +99,8 @@ class PayrollMcpEventsTest extends TestCase
 
         foreach (
             [
-                'list_payroll_runs', 'get_payroll_run', 'list_payroll_employees', 'create_payroll_run',
+                'list_payroll_runs', 'get_payroll_run', 'list_payroll_employees', 'get_payroll_employee',
+                'create_payroll_run',
                 'update_payroll_run', 'update_payslip', 'recalculate_payroll_run', 'book_payroll_run',
                 'reopen_payroll_run', 'delete_payroll_run', 'save_payroll_employee', 'delete_payroll_employee',
             ] as $name
@@ -170,6 +171,34 @@ class PayrollMcpEventsTest extends TestCase
 
         $all = $this->callTool('list_payroll_employees', ['active' => 'all'])['data']['employees'];
         $this->assertCount(3, $all);
+    }
+
+    public function testGetEmployeeReturnsEveryField(): void
+    {
+        $result = $this->callTool('get_payroll_employee', ['id' => PAYROLL_EMPLOYEE_1]);
+        $this->assertFalse($result['error'], $result['text']);
+        $employee = $result['data'];
+
+        $this->assertSame('Janez Novak', $employee['name']);
+        $this->assertSame('87654321', $employee['tax_no']);
+        $this->assertSame('0101980500123', $employee['emso']);
+        $this->assertSame('Testna ulica 1', $employee['street']);
+        $this->assertSame('SI56340001014541406', $employee['iban']);
+        $this->assertSame('KSPKSI22', $employee['bic']);
+        $this->assertSame('2006-05-06', $employee['service_start']);
+        $this->assertNull($employee['seniority_pct'], 'the seniority is automatic from the service start');
+        $this->assertTrue($employee['increased_allowance']);
+        $this->assertSame(1, $employee['children']);
+        $this->assertSame(194.0, (float)$employee['commute_km']);
+        $this->assertTrue($employee['active']);
+
+        $inactive = $this->callTool('get_payroll_employee', ['id' => PAYROLL_EMPLOYEE_3]);
+        $this->assertFalse($inactive['error'], 'an inactive employee is also returned');
+        $this->assertFalse($inactive['data']['active']);
+
+        $missing = $this->callTool('get_payroll_employee', ['id' => '00000000-0000-0000-0000-000000000000']);
+        $this->assertTrue($missing['error']);
+        $this->assertStringContainsString('not found', $missing['text']);
     }
 
     public function testUpdatePayslipRecalculates(): void

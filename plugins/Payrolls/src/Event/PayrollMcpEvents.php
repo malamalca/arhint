@@ -17,6 +17,7 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\Routing\Exception\MissingRouteException;
 use Cake\Routing\Router;
 use Payrolls\Lib\PayrollService;
+use Payrolls\Model\Entity\PayrollEmployee;
 use Payrolls\Model\Entity\PayrollRun;
 use Payrolls\Model\Entity\PayrollSlip;
 use RuntimeException;
@@ -123,13 +124,24 @@ class PayrollMcpEvents implements EventListenerInterface
                 'list_payroll_employees',
                 'List payroll employees',
                 'Lists the employees of the payroll: id, name, job title, contract gross pay, weekly hours, '
-                . 'employment dates and whether the employee is active.',
+                . 'employment dates and whether the employee is active; get_payroll_employee has every field.',
                 fn(array $args, User $user): array => $this->listEmployees($args, $user),
                 [
                     'active' => ['type' => 'string', 'enum' => ['true', 'false', 'all'], 'default' => 'true'],
                     'search' => ['type' => 'string', 'description' => 'Part of the name.'],
                     'limit' => $limit,
                 ],
+            ),
+            $this->tool(
+                'get_payroll_employee',
+                'Get a payroll employee',
+                'One employee of the payroll with all the data: name, tax number, EMSO, address, IBAN, BIC, '
+                . 'job title, employment and service dates, contract gross pay, weekly hours, seniority '
+                . 'allowance, increased allowance, dependants, meal rate and commuting; also an inactive '
+                . 'employee, null when there is no such employee.',
+                fn(array $args, User $user): array => $this->getEmployee((string)$args['id'], $user),
+                ['id' => ['type' => 'string', 'description' => 'Employee id (list_payroll_employees).']],
+                ['id'],
             ),
             $this->tool(
                 'create_payroll_run',
@@ -266,7 +278,10 @@ class PayrollMcpEvents implements EventListenerInterface
                 . 'Needs the admin role.',
                 fn(array $args, User $user): array => $this->saveEmployee($args, $user),
                 [
-                    'id' => ['type' => 'string', 'description' => 'Employee id to change; omit to add.'],
+                    'id' => [
+                        'type' => 'string',
+                        'description' => 'Employee id to change (get_payroll_employee); omit to add.',
+                    ],
                     'name' => ['type' => 'string', 'description' => 'Name.'],
                     'tax_no' => ['type' => 'string', 'description' => 'Tax number, 8 digits.'],
                     'emso' => ['type' => 'string', 'description' => 'EMSO, 13 digits.'],
@@ -491,6 +506,67 @@ class PayrollMcpEvents implements EventListenerInterface
         }
 
         return ['employees' => $employees, 'count' => count($employees)];
+    }
+
+    /**
+     * One employee with all the fields.
+     *
+     * @param string $id Employee id.
+     * @param \App\Model\Entity\User $user User.
+     * @return array<string, mixed>
+     */
+    protected function getEmployee(string $id, User $user): array
+    {
+        $error = $this->access($user);
+        if ($error !== null) {
+            return $error;
+        }
+        /** @var \Payrolls\Model\Table\PayrollEmployeesTable $Employees */
+        $Employees = $this->fetchTable('Payrolls.PayrollEmployees');
+        /** @var \Payrolls\Model\Entity\PayrollEmployee|null $employee */
+        $employee = $Employees->find()
+            ->where(['id' => $id, 'owner_id' => $user->company_id])->first();
+        if ($employee === null) {
+            return ['error' => 'Employee not found.'];
+        }
+
+        return $this->employeeRecord($employee);
+    }
+
+    /**
+     * The whole record of an employee for reading.
+     *
+     * @param \Payrolls\Model\Entity\PayrollEmployee $employee Employee.
+     * @return array<string, mixed>
+     */
+    protected function employeeRecord(PayrollEmployee $employee): array
+    {
+        return [
+            'id' => $employee->id,
+            'name' => $employee->name,
+            'tax_no' => $employee->tax_no,
+            'emso' => $employee->emso,
+            'street' => $employee->street,
+            'zip' => $employee->zip,
+            'city' => $employee->city,
+            'iban' => $employee->iban,
+            'bic' => $employee->bic,
+            'service_start' => $employee->service_start?->format('Y-m-d'),
+            'job_title' => $employee->job_title,
+            'date_start' => $employee->date_start?->format('Y-m-d'),
+            'date_end' => $employee->date_end?->format('Y-m-d'),
+            'base_gross' => $employee->base_gross,
+            'weekly_hours' => $employee->weekly_hours,
+            'seniority_pct' => $employee->seniority_pct,
+            'increased_allowance' => $employee->increased_allowance,
+            'children' => $employee->children,
+            'children_special' => $employee->children_special,
+            'other_dependents' => $employee->other_dependents,
+            'meal_rate' => $employee->meal_rate,
+            'commute_daily' => $employee->commute_daily,
+            'commute_km' => $employee->commute_km,
+            'active' => $employee->active,
+        ];
     }
 
     /**
