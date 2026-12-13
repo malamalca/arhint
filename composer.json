@@ -79,7 +79,8 @@
             "Documents\\": "plugins/Documents/src/",
             "Projects\\": "plugins/Projects/src/",
             "Tasks\\": "plugins/Tasks/src/",
-            "Calendar\\": "plugins/Calendar/src/"
+            "Calendar\\": "plugins/Calendar/src/",
+            "Payrolls\\": "plugins/Payrolls/src/"
         }
     },
     "autoload-dev": {
@@ -92,7 +93,8 @@
             "Documents\\Test\\": "plugins\\Documents\\tests\\",
             "Projects\\Test\\": "plugins\\Projects\\tests\\",
             "Tasks\\Test\\": "plugins\\Tasks\\tests\\",
-            "Calendar\\Test\\": "plugins\\Calendar\\tests\\"
+            "Calendar\\Test\\": "plugins\\Calendar\\tests\\",
+            "Payrolls\\Test\\": "plugins\\Payrolls\\tests\\"
         }
     },
     "scripts": {

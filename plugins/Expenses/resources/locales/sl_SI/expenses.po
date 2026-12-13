@@ -1757,3 +1757,62 @@ msgstr "Naloži XML datoteko REK-O, pripravljeno za eDavke. Spodnji zneski se iz
 
 msgid "Read file"
 msgstr "Preberi datoteko"
+msgid "Corporate income tax (DDPO) is estimated from the result before tax and the adjustments from the tax return. Past losses cover at most the given share of the tax base, reliefs at most the rest of it. Check the rate and the limits against the law in force for the year."
+msgstr "Davek od dohodkov pravnih oseb (DDPO) je ocenjen iz rezultata pred davki in popravkov iz davčnega obračuna. Prenesene izgube pokrijejo največ navedeni delež davčne osnove, olajšave največ preostanek. Stopnjo in omejitve preveri glede na zakon, ki velja za leto."
+
+msgid "Non-deductible expenses (e.g. 50 % of entertainment costs)"
+msgstr "Davčno nepriznani odhodki (npr. 50 % stroškov reprezentance)"
+
+msgid "Non-taxable revenues (e.g. dividends received)"
+msgstr "Davčno nepriznani prihodki (npr. prejete dividende)"
+
+msgid "Unused tax losses of previous years"
+msgstr "Nepokrite davčne izgube preteklih let"
+
+msgid "Tax reliefs (investments, R&D, donations)"
+msgstr "Davčne olajšave (vlaganja, raziskave in razvoj, donacije)"
+
+msgid "Tax advances paid in the year"
+msgstr "Akontacije, plačane v letu"
+
+msgid "Tax rate (%)"
+msgstr "Davčna stopnja (%)"
+
+msgid "Loss coverage limit (% of tax base)"
+msgstr "Omejitev pokrivanja izgub (% davčne osnove)"
+
+msgid "Calculate tax"
+msgstr "Izračunaj davek"
+
+msgid "Non-deductible expenses"
+msgstr "Davčno nepriznani odhodki"
+
+msgid "Non-taxable revenues"
+msgstr "Davčno nepriznani prihodki"
+
+msgid "Tax base"
+msgstr "Davčna osnova"
+
+msgid "Coverage of past losses (max. {0} %)"
+msgstr "Pokritje izgub preteklih let (največ {0} %)"
+
+msgid "Tax reliefs used"
+msgstr "Izkoriščene olajšave"
+
+msgid "Taxable amount"
+msgstr "Osnova za davek"
+
+msgid "Corporate income tax ({0} %)"
+msgstr "Davek od dohodkov pravnih oseb ({0} %)"
+
+msgid "Tax advances paid"
+msgstr "Plačane akontacije"
+
+msgid "Tax to pay"
+msgstr "Doplačilo davka"
+
+msgid "Tax overpaid"
+msgstr "Preplačilo davka"
+
+msgid "Unused tax losses carried forward"
+msgstr "Nepokrite izgube za prenos"

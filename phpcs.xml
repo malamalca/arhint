@@ -30,4 +30,7 @@
 
 	<file>plugins/Tasks/src/</file>
 	<file>plugins/Tasks/tests/</file>
+
+	<file>plugins/Payrolls/src/</file>
+	<file>plugins/Payrolls/tests/</file>
 </ruleset>

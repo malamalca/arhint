@@ -13,7 +13,8 @@ use RuntimeException;
  *
  * Analytical items of all recipients are summed; the "O" (calculated) amounts are used:
  *
- *   A052 income by type (A051): 1101 pay -> gross, 1112/1151/1190 bonuses -> benefits
+ *   A052 income by type (A051): 1101 pay -> gross, 1111/1112/1151/1190 bonuses and 1104 taxable
+ *     reimbursements -> benefits
  *   A071O-A075O employee contributions (A075O total); A072aO compulsory health contribution
  *     goes to other deductions
  *   A081O employer pension and disability contribution; A086O employer total
@@ -31,6 +32,8 @@ class RekImport
      */
     public const INCOME_TYPES = [
         '1101' => 'gross',
+        '1104' => 'benefits',
+        '1111' => 'benefits',
         '1112' => 'benefits',
         '1151' => 'benefits',
         '1190' => 'benefits',

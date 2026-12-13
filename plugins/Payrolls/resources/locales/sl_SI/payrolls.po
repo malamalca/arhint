@@ -1,0 +1,630 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Payrolls\n"
+"Language: sl_SI\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);\n"
+
+msgid "No Access"
+msgstr "Ni dostopa"
+
+msgid "The employee has been saved."
+msgstr "Zaposleni je shranjen."
+
+msgid "The employee could not be saved. Please, try again."
+msgstr "Zaposlenega ni bilo mogoče shraniti. Poskusite znova."
+
+msgid "The employee has been deleted."
+msgstr "Zaposleni je izbrisan."
+
+msgid "The employee could not be deleted."
+msgstr "Zaposlenega ni bilo mogoče izbrisati."
+
+msgid "Enter the month and the payment date."
+msgstr "Vnesite mesec in datum izplačila."
+
+msgid "The payroll has been created. Check the hours of every employee."
+msgstr "Obračun je ustvarjen. Preverite ure vsakega zaposlenega."
+
+msgid "The payslip has been recalculated."
+msgstr "Plačilna lista je preračunana."
+
+msgid "The payslip could not be saved. Please, try again."
+msgstr "Plačilne liste ni bilo mogoče shraniti. Poskusite znova."
+
+msgid "The payroll has been recalculated."
+msgstr "Obračun je preračunan."
+
+msgid "The payroll booking order has been created. Check and post it."
+msgstr "Temeljnica za plače je ustvarjena. Preverite jo in jo knjižite."
+
+msgid "The payroll can be changed again."
+msgstr "Obračun je spet mogoče spreminjati."
+
+msgid "The payroll has been deleted."
+msgstr "Obračun je izbrisan."
+
+msgid "The payroll could not be deleted."
+msgstr "Obračuna ni bilo mogoče izbrisati."
+
+msgid "Payroll"
+msgstr "Plače"
+
+msgid "New payroll"
+msgstr "Nov obračun"
+
+msgid "Payroll Runs"
+msgstr "Obračuni plač"
+
+msgid "Employees"
+msgstr "Zaposleni"
+
+msgid "The company has no bank account (IBAN) in its contact."
+msgstr "Podjetje v kontaktu nima bančnega računa (IBAN)."
+
+msgid "The employee {0} has no IBAN."
+msgstr "Zaposleni {0} nima vpisanega IBAN-a."
+
+msgid "Unknown payroll kind."
+msgstr "Neznana vrsta obračuna."
+
+msgid "The payroll of {0} already exists."
+msgstr "Obračun za {0} že obstaja."
+
+msgid "There are no active employees in {0}."
+msgstr "V {0} ni aktivnih zaposlenih."
+
+msgid "Winter allowance {0}"
+msgstr "Zimski regres {0}"
+
+msgid "Payroll {0}"
+msgstr "Plača {0}"
+
+msgid "The payslip does not belong to this payroll."
+msgstr "Plačilna lista ne pripada temu obračunu."
+
+msgid "The payroll has no payslips."
+msgstr "Obračun nima plačilnih list."
+
+msgid "The booking order {0} is posted; return it to draft or delete it first."
+msgstr "Temeljnica {0} je knjižena; najprej jo vrnite v osnutek ali izbrišite."
+
+msgid "The employee of the payslip is missing."
+msgstr "Zaposleni na plačilni listi ne obstaja."
+
+msgid "The payroll is booked; reopen it to change it."
+msgstr "Obračun je knjižen; za spremembe ga znova odprite."
+
+msgid "No payroll rates are known for {0}."
+msgstr "Za {0} niso znane stopnje za obračun plač."
+
+msgid "The tax number of the company is missing."
+msgstr "Davčna številka podjetja manjka."
+
+msgid "The payroll has no calculated payslips."
+msgstr "Obračun nima izračunanih plačilnih list."
+
+msgid "{0}: the tax number is missing."
+msgstr "{0}: davčna številka manjka."
+
+msgid "{0}: contributions are paid from the lowest contribution base; check the base in eDavki."
+msgstr "{0}: prispevki se plačajo od najnižje osnove; osnovo preveri v eDavkih."
+
+msgid "The meal allowance exceeds the tax-free amount of {0} EUR per day; the excess is taxable."
+msgstr "Povračilo za prehrano presega neobdavčeni znesek {0} EUR na dan; presežek je obdavčen."
+
+msgid "The distance to work is not entered; the commuting reimbursement is treated as tax-free."
+msgstr "Razdalja do dela ni vpisana; povračilo prevoza se obravnava kot neobdavčeno."
+
+msgid "The contract gross pay is below the minimum wage ({0} EUR for full time)."
+msgstr "Pogodbena bruto plača je nižja od minimalne plače ({0} EUR za polni delovni čas)."
+
+msgid "The deductions exceed the pay."
+msgstr "Odtegljaji presegajo plačo."
+
+msgid "The tax-free limit of performance bonuses is not set (Payroll.rates.bonus_tax_free_cap); the whole bonus is taxed."
+msgstr "Neobdavčena meja za poslovno uspešnost ni nastavljena (Payroll.rates.bonus_tax_free_cap); obdavčen je celoten znesek."
+
+msgid "Salary"
+msgstr "Plača"
+
+msgid "Winter allowance and performance bonus"
+msgstr "Zimski regres in poslovna uspešnost"
+
+msgid "Draft"
+msgstr "Osnutek"
+
+msgid "Booked"
+msgstr "Knjiženo"
+
+msgid "The tax number has 8 digits."
+msgstr "Davčna številka ima 8 števk."
+
+msgid "EMSO has 13 digits."
+msgstr "EMŠO ima 13 števk."
+
+msgid "Enter a valid IBAN."
+msgstr "Vnesite veljaven IBAN."
+
+msgid "Enter a valid BIC."
+msgstr "Vnesite veljaven BIC."
+
+msgid "The employee has payslips; deactivate them instead."
+msgstr "Zaposleni ima plačilne liste; namesto brisanja ga deaktivirajte."
+
+msgid "The payroll is booked; delete its booking order first."
+msgstr "Obračun je knjižen; najprej izbrišite njegovo temeljnico."
+
+msgid "Add Employee"
+msgstr "Dodaj zaposlenega"
+
+msgid "Edit Employee"
+msgstr "Uredi zaposlenega"
+
+msgid "Employee"
+msgstr "Zaposleni"
+
+msgid "Name"
+msgstr "Ime in priimek"
+
+msgid "Job title"
+msgstr "Delovno mesto"
+
+msgid "Tax number"
+msgstr "Davčna številka"
+
+msgid "EMSO"
+msgstr "EMŠO"
+
+msgid "Street"
+msgstr "Ulica"
+
+msgid "Post code"
+msgstr "Poštna številka"
+
+msgid "City"
+msgstr "Kraj"
+
+msgid "IBAN for the payout"
+msgstr "IBAN za izplačilo"
+
+msgid "BIC of the bank"
+msgstr "BIC banke"
+
+msgid "Start of total length of service"
+msgstr "Začetek skupne delovne dobe"
+
+msgid "Employed from"
+msgstr "Zaposlen od"
+
+msgid "Employed until"
+msgstr "Zaposlen do"
+
+msgid "Active"
+msgstr "Aktiven"
+
+msgid "Pay"
+msgstr "Plača"
+
+msgid "Contract gross pay for a full month (without seniority)"
+msgstr "Pogodbena bruto plača za poln mesec (brez minulega dela)"
+
+msgid "Working hours per week"
+msgstr "Delovne ure na teden"
+
+msgid "Seniority allowance (%; empty: calculated from the start of total service)"
+msgstr "Dodatek za delovno dobo (%; prazno: izračun iz začetka skupne delovne dobe)"
+
+msgid "Meal allowance per day (empty: statutory amount)"
+msgstr "Prehrana na dan (prazno: zakonski znesek)"
+
+msgid "Commuting reimbursement per working day"
+msgstr "Prevoz na delovni dan"
+
+msgid "Distance from residence to work in km (empty: reimbursement is tax-free)"
+msgstr "Razdalja od prebivališča do dela v km (prazno: povračilo je neobdavčeno)"
+
+msgid "Income tax withholding"
+msgstr "Akontacija dohodnine"
+
+msgid "Increased general allowance (uncheck if the employee declined it)"
+msgstr "Povečana splošna olajšava (odznačite, če se ji je zaposleni odpovedal)"
+
+msgid "Dependent children"
+msgstr "Vzdrževani otroci"
+
+msgid "Dependent children with special needs"
+msgstr "Vzdrževani otroci s posebnimi potrebami"
+
+msgid "Other dependent family members"
+msgstr "Drugi vzdrževani družinski člani"
+
+msgid "Save"
+msgstr "Shrani"
+
+msgid "inactive"
+msgstr "neaktiven"
+
+msgid "Add"
+msgstr "Dodaj"
+
+msgid "No employees yet."
+msgstr "Ni še zaposlenih."
+
+msgid "Gross pay"
+msgstr "Bruto plača"
+
+msgid "Hours/week"
+msgstr "Ur/teden"
+
+msgid "Seniority"
+msgstr "Minulo delo"
+
+msgid "Dependents"
+msgstr "Vzdrževani"
+
+msgid "Creates a payslip for every active employee with the hours of the month. The pay is calculated under Slovenian law with the rates valid on the payment date."
+msgstr "Ustvari plačilno listo za vsakega aktivnega zaposlenega z urami meseca. Plača se izračuna po slovenski zakonodaji s stopnjami, veljavnimi na dan izplačila."
+
+msgid "Kind"
+msgstr "Vrsta"
+
+msgid "Month"
+msgstr "Mesec"
+
+msgid "Payment date"
+msgstr "Datum izplačila"
+
+msgid "Title (optional)"
+msgstr "Naziv (neobvezno)"
+
+msgid "Create payroll"
+msgstr "Ustvari obračun"
+
+msgid "No payrolls yet."
+msgstr "Ni še obračunov."
+
+msgid "Title"
+msgstr "Naziv"
+
+msgid "Status"
+msgstr "Stanje"
+
+msgid "Payment orders"
+msgstr "Plačilni nalogi"
+
+msgid "Account number"
+msgstr "Številka računa"
+
+msgid "List of payment orders of {0}"
+msgstr "Seznam plačilnih nalogov z dne: {0}"
+
+msgid "Bank of the payer"
+msgstr "Banka nalogodajalca"
+
+msgid "Number of payment orders"
+msgstr "Št. plačilnih nalogov"
+
+msgid "No."
+msgstr "Zap. št."
+
+msgid "Recipient"
+msgstr "Prejemnik nakazila"
+
+msgid "Purpose"
+msgstr "Namen/opis"
+
+msgid "Account"
+msgstr "Št. tr. računa"
+
+msgid "Reference"
+msgstr "Referenca"
+
+msgid "Purpose code"
+msgstr "Koda namena"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Amount"
+msgstr "Znesek"
+
+msgid "Total EUR"
+msgstr "Skupaj EUR"
+
+msgid "Show"
+msgstr "Prikaži"
+
+msgid "Download SEPA XML"
+msgstr "Prenesi SEPA XML"
+
+msgid "SEPA XML"
+msgstr "SEPA XML"
+
+msgid "Print"
+msgstr "Tiskaj"
+
+msgid "Back"
+msgstr "Nazaj"
+
+msgid "Winter allowance"
+msgstr "Zimski regres"
+
+msgid "Performance bonus"
+msgstr "Poslovna uspešnost"
+
+msgid "Regular work"
+msgstr "Redno delo"
+
+msgid "Overtime"
+msgstr "Nadurno delo"
+
+msgid "Public holidays"
+msgstr "Prazniki"
+
+msgid "Annual leave"
+msgstr "Letni dopust"
+
+msgid "Sick leave"
+msgstr "Bolniška odsotnost"
+
+msgid "Bonus"
+msgstr "Delovna uspešnost"
+
+msgid "Meal allowance above the tax-free amount"
+msgstr "Prehrana nad neobdavčenim zneskom"
+
+msgid "Commuting reimbursement above the tax-free amount"
+msgstr "Prevoz nad neobdavčenim zneskom"
+
+msgid "of which seniority allowance"
+msgstr "od tega minulo delo"
+
+msgid "Total gross payment"
+msgstr "Skupaj bruto izplačilo"
+
+msgid "hours"
+msgstr "ur"
+
+msgid "Employee contribution {0}"
+msgstr "Prispevek delojemalca {0}"
+
+msgid "Compulsory health contribution (OZP)"
+msgstr "Obvezni zdravstveni prispevek (OZP)"
+
+msgid "Total contributions"
+msgstr "Skupaj prispevki"
+
+msgid "General allowance"
+msgstr "Znesek splošne olajšave"
+
+msgid "Allowances for dependents"
+msgstr "Olajšava za vzdrževane družinske člane"
+
+msgid "Tax base"
+msgstr "Davčna osnova"
+
+msgid "Income tax withheld"
+msgstr "Akontacija dohodnine"
+
+msgid "Net other income"
+msgstr "Neto drugi dohodki"
+
+msgid "Net pay"
+msgstr "Neto plača"
+
+msgid "Meal allowance"
+msgstr "Prehrana"
+
+msgid "days"
+msgstr "dni"
+
+msgid "Commuting reimbursement"
+msgstr "Prevoz"
+
+msgid "Deductions"
+msgstr "Odtegljaji"
+
+msgid "Payout to account {0}"
+msgstr "Za izplačilo na TR {0}"
+
+msgid "Employer contribution {0}"
+msgstr "Prispevek delodajalca {0}"
+
+msgid "Employee contributions on the difference to the lowest base"
+msgstr "Prispevki delojemalca od razlike do najnižje osnove"
+
+msgid "Total employer contributions"
+msgstr "Skupaj prispevki delodajalca"
+
+msgid "Total cost of the employer"
+msgstr "Skupni strošek delodajalca"
+
+msgid "Payslip"
+msgstr "Plačilna lista"
+
+msgid "Payslip for {0}"
+msgstr "Plačilna lista za {0}"
+
+msgid "Calculation of other income for {0}"
+msgstr "Obračun drugih dohodkov za mesec {0}"
+
+msgid "Calculation of pay for {0}"
+msgstr "Obračun plače za mesec {0}"
+
+msgid "Address"
+msgstr "Naslov"
+
+msgid "Employee code"
+msgstr "Šifra zap."
+
+msgid "Length of service"
+msgstr "Delovna doba"
+
+msgid "{0} y., {1} m., {2} d."
+msgstr "{0} l., {1} m., {2} d."
+
+msgid "Employer charges"
+msgstr "Dajatve delodajalca"
+
+msgid "Employer signature"
+msgstr "Podpis delodajalca"
+
+msgid "Employee signature"
+msgstr "Podpis delavca"
+
+msgid "Calculated with the rates valid on {0}."
+msgstr "Izračunano s stopnjami, veljavnimi na dan {0}."
+
+msgid "Signature list"
+msgstr "Podpisni list"
+
+msgid "Performance bonus and winter allowance"
+msgstr "Plačilo za poslovno uspešnost in zimski regres"
+
+msgid "Signature list for {0} ({1})"
+msgstr "Podpisna lista za {0} ({1})"
+
+msgid "Signature"
+msgstr "Podpis"
+
+msgid "Hours fund of the month: {0} h for full time, of which {1} h public holidays."
+msgstr "Fond ur meseca: {0} h za polni delovni čas, od tega {1} h praznikov."
+
+msgid "Hours"
+msgstr "Ure"
+
+msgid "Hours worked"
+msgstr "Opravljene ure"
+
+msgid "Sick leave paid by the employer"
+msgstr "Bolniška v breme delodajalca"
+
+msgid "Sick leave compensation (%)"
+msgstr "Nadomestilo za bolniško (%)"
+
+msgid "Overtime (paid at 130 %)"
+msgstr "Nadure (130 %)"
+
+msgid "Other"
+msgstr "Drugo"
+
+msgid "Bonus (job performance, taxable)"
+msgstr "Delovna uspešnost (obdavčeno)"
+
+msgid "Days with meal allowance"
+msgstr "Dnevi s prehrano"
+
+msgid "Days with commuting reimbursement"
+msgstr "Dnevi s prevozom"
+
+msgid "Deductions from net pay"
+msgstr "Odtegljaji od neto plače"
+
+msgid "Deductions description (loan, garnishment, union fee)"
+msgstr "Opis odtegljajev (posojilo, izvršba, sindikat)"
+
+msgid "Save and recalculate"
+msgstr "Shrani in preračunaj"
+
+msgid "The statutory amount for this employee is {0} EUR; it is exempt from contributions and tax. Any excess is treated as performance bonus."
+msgstr "Zakonski znesek za tega zaposlenega je {0} EUR in je oproščen prispevkov in dohodnine. Presežek se obravnava kot poslovna uspešnost."
+
+msgid "Withholding rate for the taxable part (%, empty: automatic)"
+msgstr "Stopnja akontacije za obdavčeni del (%, prazno: samodejno)"
+
+msgid "Edit"
+msgstr "Uredi"
+
+msgid "Hours fund"
+msgstr "Fond ur"
+
+msgid "holidays"
+msgstr "prazniki"
+
+msgid "Gross"
+msgstr "Bruto"
+
+msgid "Employee contributions"
+msgstr "Prispevki delojemalca"
+
+msgid "Income tax"
+msgstr "Akontacija"
+
+msgid "Net"
+msgstr "Neto"
+
+msgid "Payout"
+msgstr "Za izplačilo"
+
+msgid "Employer contributions"
+msgstr "Prispevki delodajalca"
+
+msgid "Total cost"
+msgstr "Skupni strošek"
+
+msgid "Total"
+msgstr "Skupaj"
+
+msgid "Wage compensations"
+msgstr "Nadomestila plač"
+
+msgid "Reimbursements for meals and commuting"
+msgstr "Povračila za prehrano in prevoz"
+
+msgid "Compulsory health contribution and other deductions"
+msgstr "OZP in drugi odtegljaji"
+
+msgid "Employer pension contributions"
+msgstr "Prispevki delodajalca za PIZ"
+
+msgid "Other employer contributions"
+msgstr "Drugi prispevki delodajalca"
+
+msgid "Booking order"
+msgstr "Temeljnica"
+
+msgid "Booking"
+msgstr "Knjiženje"
+
+msgid "REK-O XML"
+msgstr "REK-O XML"
+
+msgid "Recalculate"
+msgstr "Preračunaj"
+
+msgid "Create booking order"
+msgstr "Ustvari temeljnico"
+
+msgid "Reopen"
+msgstr "Znova odpri"
+
+msgid "The draft booking order of this payroll will be deleted. Continue?"
+msgstr "Osnutek temeljnice tega obračuna bo izbrisan. Nadaljujem?"
+
+msgid "Delete"
+msgstr "Izbriši"
+
+msgid "Are you sure you want to delete this payroll?"
+msgstr "Ali res želite izbrisati ta obračun?"
+
+
+msgid "Export"
+msgstr "Izvoz"
+
+msgid "Payslips"
+msgstr "Plačilne liste"
+
+msgid "Enter the payment date."
+msgstr "Vnesite datum izplačila."
+
+msgid "The payroll has been saved."
+msgstr "Obračun je shranjen."
+
+msgid "Payment reference"
+msgstr "Sklic"
+
+msgid "The payment reference is too long."
+msgstr "Sklic je predolg."
