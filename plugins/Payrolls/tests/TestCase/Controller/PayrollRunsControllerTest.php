@@ -431,7 +431,7 @@ class PayrollRunsControllerTest extends TestCase
     public function testRekTaxableCommute(): void
     {
         $Employees = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees');
-        $Employees->updateAll(['commute_km' => 20], ['id' => PAYROLL_EMPLOYEE_1]);
+        $Employees->updateAll(['commute_km' => 10], ['id' => PAYROLL_EMPLOYEE_1]);
         $run = $this->createNovember();
         $this->get('/payrolls/payroll-runs/rek/' . $run->id);
         $doc = $this->assertValidRek((string)$this->_response->getBody());

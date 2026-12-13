@@ -50,7 +50,7 @@ class PayrollEmployeesTable extends Table
     {
         $defaults = [
             'weekly_hours' => 40, 'seniority_pct' => null, 'children' => 0, 'children_special' => 0,
-            'other_dependents' => 0, 'commute_daily' => 0, 'commute_km' => null, 'meal_rate' => null,
+            'other_dependents' => 0, 'commute_daily' => null, 'commute_km' => null, 'meal_rate' => null,
         ];
         $decimals = ['base_gross', 'weekly_hours', 'seniority_pct', 'commute_daily', 'commute_km', 'meal_rate'];
         foreach ($decimals as $field) {
@@ -111,7 +111,7 @@ class PayrollEmployeesTable extends Table
         }
 
         $validator->allowEmptyString('meal_rate')->decimal('meal_rate')->greaterThanOrEqual('meal_rate', 0);
-        $validator->decimal('commute_daily')->greaterThanOrEqual('commute_daily', 0);
+        $validator->allowEmptyString('commute_daily')->decimal('commute_daily')->greaterThanOrEqual('commute_daily', 0);
         $validator->allowEmptyString('commute_km')->decimal('commute_km')->greaterThanOrEqual('commute_km', 0);
         $validator->allowEmptyDate('date_start')->date('date_start');
         $validator->allowEmptyDate('date_end')->date('date_end');

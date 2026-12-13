@@ -43,7 +43,8 @@ class SalaryCalculator
      * Calculates the pay.
      *
      * @param array<string, mixed> $employee base_gross, weekly_hours, seniority_pct, increased_allowance,
-     *   children, children_special, other_dependents, meal_rate, commute_daily, commute_km.
+     *   children, children_special, other_dependents, meal_rate, commute_daily (empty: from commute_km),
+     *   commute_km (one-way distance).
      * @param array<string, mixed> $input fund_hours, hours_worked, hours_holiday, hours_vacation, hours_sick,
      *   sick_pct, hours_overtime, overtime_pct, bonus, meal_days, commute_days, deductions.
      * @param array<string, mixed> $rates Rates valid on the payment date (Rates::on()).
@@ -97,16 +98,22 @@ class SalaryCalculator
             $meal = round($meal - $pay['meal_taxable'], 2);
         }
         $commuteDays = $num($input, 'commute_days');
-        $commute = round($commuteDays * $num($employee, 'commute_daily'), 2);
         $commuteKm = $employee['commute_km'] ?? null;
+        $commuteDaily = $employee['commute_daily'] ?? null;
+        if (($commuteDaily === null || $commuteDaily === '') && $commuteKm !== null && $commuteKm !== '') {
+            // No amount per day: the statutory rate for the way to work and back
+            $commuteDaily = floor((float)$commuteKm) * 2 * (float)($rates['commute_per_km'] ?? 0);
+        }
+        $commute = round($commuteDays * (float)$commuteDaily, 2);
         if ($commute > 0 && ($commuteKm === null || $commuteKm === '')) {
             $warnings[] = __d(
                 'payrolls',
                 'The distance to work is not entered; the commuting reimbursement is treated as tax-free.',
             );
         } elseif ($commute > 0) {
+            // commute_km is the one-way distance; the Uredba counts the way to work and back
             $exempt = max(
-                round(floor((float)$commuteKm) * (float)($rates['commute_per_km'] ?? 0) * $commuteDays, 2),
+                round(floor((float)$commuteKm) * 2 * (float)($rates['commute_per_km'] ?? 0) * $commuteDays, 2),
                 (float)($rates['commute_min_exempt'] ?? 0),
             );
             if ($commute > $exempt) {

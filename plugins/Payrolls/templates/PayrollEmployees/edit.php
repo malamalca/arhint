@@ -60,10 +60,16 @@ $employeeEdit = [
                 __d('payrolls', 'Seniority allowance (%; empty: calculated from the start of total service)'),
             ),
             'meal_rate' => $number('meal_rate', __d('payrolls', 'Meal allowance per day (empty: statutory amount)')),
-            'commute_daily' => $number('commute_daily', __d('payrolls', 'Commuting reimbursement per working day')),
+            'commute_daily' => $number(
+                'commute_daily',
+                __d(
+                    'payrolls',
+                    'Commuting reimbursement per working day (empty: 2 × distance × statutory rate per km)',
+                ),
+            ),
             'commute_km' => $number(
                 'commute_km',
-                __d('payrolls', 'Distance from residence to work in km (empty: reimbursement is tax-free)'),
+                __d('payrolls', 'One-way distance from residence to work in km (empty: reimbursement is tax-free)'),
             ),
             'fs_pay_end' => '</fieldset>',
 

@@ -220,11 +220,11 @@ msgstr "Dodatek za delovno dobo (%; prazno: izračun iz začetka skupne delovne 
 msgid "Meal allowance per day (empty: statutory amount)"
 msgstr "Prehrana na dan (prazno: zakonski znesek)"
 
-msgid "Commuting reimbursement per working day"
-msgstr "Prevoz na delovni dan"
+msgid "Commuting reimbursement per working day (empty: 2 × distance × statutory rate per km)"
+msgstr "Prevoz na delovni dan (prazno: 2 × razdalja × zakonska kilometrina)"
 
-msgid "Distance from residence to work in km (empty: reimbursement is tax-free)"
-msgstr "Razdalja od prebivališča do dela v km (prazno: povračilo je neobdavčeno)"
+msgid "One-way distance from residence to work in km (empty: reimbursement is tax-free)"
+msgstr "Razdalja od prebivališča do dela v km, v eno smer (prazno: povračilo je neobdavčeno)"
 
 msgid "Income tax withholding"
 msgstr "Akontacija dohodnine"

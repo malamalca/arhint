@@ -32,7 +32,7 @@ use Cake\ORM\Entity;
  * @property int $children_special
  * @property int $other_dependents
  * @property string|float|null $meal_rate
- * @property string|float $commute_daily
+ * @property string|float|null $commute_daily
  * @property string|float|null $commute_km
  * @property bool $active
  * @property \Cake\I18n\DateTime|null $created
@@ -108,7 +108,8 @@ class PayrollEmployee extends Entity
             'children_special' => (int)$this->children_special,
             'other_dependents' => (int)$this->other_dependents,
             'meal_rate' => $this->meal_rate === null || $this->meal_rate === '' ? null : (float)$this->meal_rate,
-            'commute_daily' => (float)$this->commute_daily,
+            'commute_daily' => $this->commute_daily === null || $this->commute_daily === ''
+                ? null : (float)$this->commute_daily,
             'commute_km' => $this->commute_km === null || $this->commute_km === '' ? null : (float)$this->commute_km,
         ];
     }

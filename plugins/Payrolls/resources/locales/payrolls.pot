@@ -219,10 +219,10 @@ msgstr ""
 msgid "Meal allowance per day (empty: statutory amount)"
 msgstr ""
 
-msgid "Commuting reimbursement per working day"
+msgid "Commuting reimbursement per working day (empty: 2 × distance × statutory rate per km)"
 msgstr ""
 
-msgid "Distance from residence to work in km (empty: reimbursement is tax-free)"
+msgid "One-way distance from residence to work in km (empty: reimbursement is tax-free)"
 msgstr ""
 
 msgid "Income tax withholding"

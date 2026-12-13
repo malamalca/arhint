@@ -76,7 +76,7 @@ class Rates
             // Seniority allowance per completed year of total service, when not set on the employee
             'seniority_per_year' => 0.5,
             'meal_per_day' => 7.96,
-            // Commuting: tax-free per full km of distance and day of attendance; a monthly amount
+            // Commuting: tax-free per full km of distance, both ways, and day of attendance; a monthly amount
             // up to commute_min_exempt is always tax-free
             'commute_per_km' => 0.21,
             'commute_min_exempt' => 140.0,

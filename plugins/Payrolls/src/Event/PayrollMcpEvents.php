@@ -316,9 +316,13 @@ class PayrollMcpEvents implements EventListenerInterface
                     ],
                     'commute_daily' => [
                         'type' => 'number',
-                        'description' => 'Commuting reimbursement per working day.',
+                        'description' => 'Commuting reimbursement per working day; '
+                            . 'empty: 2 x full km of distance x statutory rate per km.',
                     ],
-                    'commute_km' => ['type' => 'number', 'description' => 'Distance to work in km.'],
+                    'commute_km' => [
+                        'type' => 'number',
+                        'description' => 'One-way distance from residence to work in km.',
+                    ],
                     'active' => ['type' => 'boolean', 'description' => 'Whether the employee is active.'],
                 ],
                 [],
