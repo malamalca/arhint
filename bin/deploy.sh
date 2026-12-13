@@ -22,7 +22,7 @@
 # Settings (environment variables):
 #   APP_USER=www-data  PHP_BIN=/usr/bin/php  PHP_FPM=php8.4-fpm
 #   COMPOSER=composer  APP_NAME=arhint  WORKERS=
-#   PLUGINS="Crm Expenses Documents Projects Tasks Calendar"
+#   PLUGINS="Crm Expenses Documents Projects Tasks Calendar Payrolls"
 
 set -Eeuo pipefail
 
@@ -34,7 +34,7 @@ COMPOSER="${COMPOSER:-composer}"
 APP_NAME="${APP_NAME:-arhint}"
 WORKERS="${WORKERS:-}"
 # In the order of config/plugins.php.
-PLUGINS="${PLUGINS:-Crm Expenses Documents Projects Tasks Calendar}"
+PLUGINS="${PLUGINS:-Crm Expenses Documents Projects Tasks Calendar Payrolls}"
 
 DO_PULL=0
 DO_COMPOSER=1
