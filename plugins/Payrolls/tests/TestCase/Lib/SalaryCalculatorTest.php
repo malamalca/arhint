@@ -289,7 +289,7 @@ class SalaryCalculatorTest extends TestCase
     }
 
     /**
-     * Commuting above max(0.13 EUR x full km x days, 140 EUR) and meals above 7.96 EUR a day are
+     * Commuting above max(0.21 EUR x full km x days, 140 EUR) and meals above 7.96 EUR a day are
      * taxable pay; without a distance the reimbursement stays tax-free with a warning.
      *
      * @return void
@@ -300,7 +300,7 @@ class SalaryCalculatorTest extends TestCase
         $employee = ['base_gross' => 1880, 'seniority_pct' => 10, 'children' => 1, 'commute_daily' => 25.20];
         $input = ['fund_hours' => 168, 'hours_worked' => 168, 'meal_days' => 21, 'commute_days' => 21];
 
-        // 20 km: 0.13 x 20 x 21 = 54.60 is below 140, so 140 is tax-free and 389.20 taxable
+        // 20 km: 0.21 x 20 x 21 = 88.20 is below 140, so 140 is tax-free and 389.20 taxable
         $r = SalaryCalculator::calculate($employee + ['commute_km' => 20.7], $input, $rates);
         $this->assertSame(389.2, $r['pay']['commute_taxable']);
         $this->assertSame(140.0, $r['commute']);
@@ -309,10 +309,10 @@ class SalaryCalculatorTest extends TestCase
         $this->assertSame(round(2457.2 * 15.5 / 100, 2), $r['employee_contributions']['pension']);
         $this->assertSame(389.2, SalaryCalculator::bookingAmounts([$r])['benefits']);
 
-        // 100 km: 0.13 x 100 x 21 = 273.00 tax-free
+        // 100 km: 0.21 x 100 x 21 = 441.00 tax-free, 88.20 taxable
         $r = SalaryCalculator::calculate($employee + ['commute_km' => 100], $input, $rates);
-        $this->assertSame(256.2, $r['pay']['commute_taxable']);
-        $this->assertSame(273.0, $r['commute']);
+        $this->assertSame(88.2, $r['pay']['commute_taxable']);
+        $this->assertSame(441.0, $r['commute']);
 
         // 200 km: everything tax-free
         $r = SalaryCalculator::calculate($employee + ['commute_km' => 200], $input, $rates);

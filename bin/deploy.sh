@@ -22,7 +22,7 @@
 # Settings (environment variables):
 #   APP_USER=www-data  PHP_BIN=/usr/bin/php  PHP_FPM=php8.4-fpm
 #   COMPOSER=composer  APP_NAME=arhint  WORKERS=
-#   PLUGINS="Crm Expenses Documents Projects Tasks Calendar Payrolls"
+#   PLUGINS="Crm Expenses"  (default: every plain plugin of config/plugins.php)
 
 set -Eeuo pipefail
 
@@ -33,8 +33,9 @@ PHP_FPM="${PHP_FPM:-php8.4-fpm}"
 COMPOSER="${COMPOSER:-composer}"
 APP_NAME="${APP_NAME:-arhint}"
 WORKERS="${WORKERS:-}"
-# In the order of config/plugins.php.
-PLUGINS="${PLUGINS:-Crm Expenses Documents Projects Tasks Calendar Payrolls}"
+# Default is read from config/plugins.php at the Migrations step, after the
+# pull, so a new plugin needs no change here. PLUGINS overrides the order.
+PLUGINS="${PLUGINS:-}"
 
 DO_PULL=0
 DO_COMPOSER=1
@@ -157,7 +158,12 @@ step "Migrations"
 # --no-lock: the schema dump (config/Migrations/schema-dump-*.lock) only serves
 # `bake migration_diff` in development, and APP_USER may not write config/.
 cake migrations migrate --no-lock
-for plugin in $PLUGINS; do
+# Plain plugins of config/plugins.php ('Name', lines; vendor plugins have =>).
+plugins="$PLUGINS"
+if [ -z "$plugins" ]; then
+    plugins="$(sed -nE "s/^    '([A-Za-z]+)',$/\1/p" config/plugins.php)"
+fi
+for plugin in $plugins; do
     if [ -d "plugins/$plugin/config/Migrations" ]; then
         echo "-- $plugin"
         cake migrations migrate --no-lock --plugin "$plugin"

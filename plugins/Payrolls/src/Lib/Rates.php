@@ -21,7 +21,9 @@ use RuntimeException;
  *  - Pravilnik o dolocitvi usklajenih zneskov olajsav ... za leto 2026 (Ur. l. RS, 104/25):
  *    general allowance 5,551.93 EUR/year, monthly scale = 1/12 of the annual scale
  *  - Zakon o minimalni plači: 1,481.88 EUR from 1 January 2026
- *  - Uredba o višini povračil stroškov v zvezi z delom: meals 7.96 EUR per day
+ *  - Uredba o višini povračil stroškov v zvezi z delom: meals 7.96 EUR per day; commuting
+ *    0.21 EUR per full km of one-way distance and day of attendance, at least 140 EUR a month
+ *    (the 0.21 rate is in force since July 2022)
  *
  * The allowance for the fourth and each further child (child_step) is derived from the increase
  * between the second and the third child; verify it against the Pravilnik before relying on it.
@@ -76,7 +78,7 @@ class Rates
             'meal_per_day' => 7.96,
             // Commuting: tax-free per full km of distance and day of attendance; a monthly amount
             // up to commute_min_exempt is always tax-free
-            'commute_per_km' => 0.13,
+            'commute_per_km' => 0.21,
             'commute_min_exempt' => 140.0,
             'hours_per_day' => 8,
             // Winter allowance (ZPZR): half of the minimum wage, exempt from contributions and tax
