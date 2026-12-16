@@ -5,6 +5,7 @@ namespace Expenses\Model\Table;
 
 use ArrayObject;
 use Cake\Event\Event;
+use Cake\I18n\Date;
 use Cake\I18n\DateTime;
 use Cake\ORM\Entity;
 use Cake\ORM\Query\SelectQuery;
@@ -218,7 +219,7 @@ class ExpensesTable extends Table
      */
     public function monthlyTotals(SelectQuery $query, array $options): array
     {
-        $year = (int)($options['year'] ?? 2020);
+        $year = (int)($options['year'] ?? Date::today()->format('Y'));
 
         // group by the month of dat_happened (same as the expenses index), not by the
         // stored `month` column which may be empty or stale after a date change
