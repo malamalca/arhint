@@ -6,6 +6,9 @@ namespace Expenses\Test\TestCase\Controller;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Expenses\Test\TestCase\Lib\BankStatementImportTest;
+use Laminas\Diactoros\Stream;
+use Laminas\Diactoros\UploadedFile;
 
 /**
  * Expenses\Controller\BankStatementsController Test Case
@@ -120,6 +123,76 @@ class BankStatementsControllerTest extends TestCase
         $this->post('/expenses/bank-statements/import', []);
         // No redirect – form should re-render with error message
         $this->assertResponseOk();
+    }
+
+    /**
+     * Uploads a file to the import form.
+     *
+     * @param string $content File content.
+     * @param string $name File name.
+     * @return void
+     */
+    private function upload(string $content, string $name): void
+    {
+        $this->login(USER_ADMIN);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->enableRetainFlashMessages();
+        $this->setUnlockedFields(['xml_file']);
+
+        $stream = new Stream('php://memory', 'rw');
+        $stream->write($content);
+        $stream->rewind();
+        $this->configRequest(['files' => [
+            'xml_file' => new UploadedFile($stream, strlen($content), UPLOAD_ERR_OK, $name, 'application/octet-stream'),
+        ]]);
+        $this->post('/expenses/bank-statements/import', []);
+    }
+
+    /**
+     * Test import of one XML file redirects to the statement.
+     *
+     * @return void
+     */
+    public function testImportXml(): void
+    {
+        $this->upload(BankStatementImportTest::sample('UP-1'), 'izpisek.xml');
+
+        $statement = TableRegistry::getTableLocator()->get('Expenses.BankStatements')->find()
+            ->where(['no' => 'UP-1'])
+            ->firstOrFail();
+        $this->assertRedirectContains('/expenses/bank-statements/view/' . $statement->id);
+    }
+
+    /**
+     * Test import of a ZIP imports every statement and redirects to the list.
+     *
+     * @return void
+     */
+    public function testImportZip(): void
+    {
+        $this->upload(BankStatementImportTest::zip([
+            'a.xml' => BankStatementImportTest::sample('UP-2'),
+            'b.xml' => BankStatementImportTest::sample('UP-3'),
+        ]), 'izpiski.zip');
+
+        $this->assertRedirectContains('/expenses/bank-statements');
+        $this->assertSame(2, TableRegistry::getTableLocator()->get('Expenses.BankStatements')->find()
+            ->where(['no IN' => ['UP-2', 'UP-3']])
+            ->count());
+    }
+
+    /**
+     * Test import of another file type is refused.
+     *
+     * @return void
+     */
+    public function testImportOtherFileType(): void
+    {
+        $this->upload('x', 'izpisek.pdf');
+
+        $this->assertResponseOk();
+        $this->assertFlashMessage(__d('expenses', 'Only XML and ZIP files are accepted.'));
     }
 
     /**

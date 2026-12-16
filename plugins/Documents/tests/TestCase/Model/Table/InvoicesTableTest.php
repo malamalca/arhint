@@ -20,6 +20,8 @@ class InvoicesTableTest extends TestCase
     public array $fixtures = [
         'plugin.Documents.DocumentsCounters',
         'plugin.Documents.Invoices',
+        'plugin.Documents.DocumentsClients',
+        'plugin.Crm.Contacts',
     ];
 
     private InvoicesTable $Invoices;
@@ -300,5 +302,71 @@ class InvoicesTableTest extends TestCase
             'pmt_module' => '12',
             'pmt_ref' => '0000002026023',
         ];
+    }
+
+    /**
+     * The tax number finds the company's contact in any usual notation; a contact of another company is
+     * never found.
+     *
+     * @return void
+     */
+    public function testFindContactIdByTaxNo(): void
+    {
+        /** @var \Documents\Model\Table\DocumentsClientsTable $Clients */
+        $Clients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
+
+        foreach (['SI55736645', '55736645', 'SI 5573 6645', 'si55736645'] as $taxNo) {
+            $this->assertSame(COMPANY_FIRST, $Clients->findContactIdByTaxNo(COMPANY_FIRST, $taxNo), $taxNo);
+        }
+        $this->assertNull($Clients->findContactIdByTaxNo(COMPANY_FIRST, 'SI55006787'));
+        $this->assertNull($Clients->findContactIdByTaxNo(COMPANY_FIRST, ''));
+        $this->assertNull($Clients->findContactIdByTaxNo(COMPANY_FIRST, null));
+        $this->assertNull($Clients->findContactIdByTaxNo('', 'SI55736645'));
+
+        // Two contacts with the same number in different notations: ambiguous, not linked.
+        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
+        $Contacts->updateAll(['tax_no' => '55736645'], ['id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a42']);
+        $this->assertNull($Clients->findContactIdByTaxNo(COMPANY_FIRST, 'SI55736645'));
+    }
+
+    /**
+     * A received invoice links its hand-written issuer to the CRM contact with the same tax number;
+     * an issued invoice and an issuer picked from the CRM are left as they are.
+     *
+     * @return void
+     */
+    public function testReceivedInvoiceLinksIssuerByTaxNo(): void
+    {
+        $save = function (string $counterId, array $issuer): Invoice {
+            $invoice = $this->Invoices->newEntity([
+                'owner_id' => COMPANY_FIRST,
+                'counter_id' => $counterId,
+                'doc_type' => 'IV',
+                'no' => 'T-' . uniqid(),
+                'title' => 'Supplier invoice',
+                'dat_issue' => '2026-11-24',
+                'dat_service' => '2026-11-24',
+                'dat_expire' => '2026-12-09',
+                'issuer' => ['kind' => 'II', 'model' => 'Invoice', 'title' => 'Supplier d.o.o.'] + $issuer,
+            ], ['associated' => ['Issuers']]);
+            $this->assertNotFalse($this->Invoices->save($invoice), json_encode($invoice->getErrors()));
+
+            return $this->Invoices->get($invoice->id, contain: ['Issuers']);
+        };
+
+        $received = $save(self::COUNTER_RECEIVED, ['tax_no' => 'SI 55736645']);
+        $this->assertSame(COMPANY_FIRST, $received->issuer->contact_id);
+
+        $picked = $save(self::COUNTER_RECEIVED, [
+            'tax_no' => 'SI55736645',
+            'contact_id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a45',
+        ]);
+        $this->assertSame('49a90cfe-fda4-49ca-b7ec-ca50783b5a45', $picked->issuer->contact_id);
+
+        $unknown = $save(self::COUNTER_RECEIVED, ['tax_no' => 'SI55006787']);
+        $this->assertNull($unknown->issuer->contact_id);
+
+        $issued = $save(self::COUNTER_ISSUED, ['tax_no' => 'SI55736645']);
+        $this->assertNull($issued->issuer->contact_id);
     }
 }

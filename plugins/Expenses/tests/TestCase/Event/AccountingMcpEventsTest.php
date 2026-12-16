@@ -245,6 +245,56 @@ class AccountingMcpEventsTest extends TestCase
     }
 
     /**
+     * A booking order made by hand links its entries to bank transactions and the order to the statement;
+     * a transaction is booked once.
+     *
+     * @return void
+     */
+    public function testCreateOrderLinksBankTransactions(): void
+    {
+        $args = [
+            'title' => 'Izpisek 1', 'date' => '2026-03-13', 'dry_run' => false,
+            'bank_statement_id' => BANK_STATEMENT_1,
+            'entries' => [
+                ['account' => '252', 'debit' => 106.43, 'transaction_id' => BANK_STATEMENT_ENTRY_1],
+                ['account' => '110', 'credit' => 106.43, 'transaction_id' => BANK_STATEMENT_ENTRY_1],
+            ],
+        ];
+        $created = $this->callTool('create_booking_order', $args);
+        $this->assertFalse($created['error'], $created['text']);
+        $this->assertSame('BankStatement:' . BANK_STATEMENT_1, $created['data']['linked']);
+        $this->assertSame(
+            ['BankStatementEntry:' . BANK_STATEMENT_ENTRY_1, 'BankStatementEntry:' . BANK_STATEMENT_ENTRY_1],
+            array_column($created['data']['entries'], 'linked'),
+        );
+
+        // The same transaction in another order, or by book_bank_transaction, is refused.
+        $again = $this->callTool('create_booking_order', ['title' => 'Še enkrat'] + $args);
+        $this->assertTrue($again['error']);
+        $this->assertStringContainsString('already booked', $again['text']);
+        $book = $this->callTool('book_bank_transaction', ['transaction_id' => BANK_STATEMENT_ENTRY_1]);
+        $this->assertTrue($book['error']);
+
+        // Replacing the entries of the same order is allowed.
+        $updated = $this->callTool('update_booking_order', [
+            'id' => $created['data']['id'], 'dry_run' => false, 'entries' => $args['entries'],
+        ]);
+        $this->assertFalse($updated['error'], $updated['text']);
+
+        // An unknown transaction or statement, and both links on one entry, are refused.
+        $unknown = $this->callTool('create_booking_order', ['bank_statement_id' => 'nope'] + $args);
+        $this->assertStringContainsString('Bank statement not found', $unknown['text']);
+        $args['bank_statement_id'] = null;
+        $args['entries'][0]['transaction_id'] = '99999999-0000-0000-0000-000000000000';
+        $unknown = $this->callTool('create_booking_order', $args);
+        $this->assertStringContainsString('Bank transaction not found', $unknown['text']);
+        $args['entries'][0]['transaction_id'] = BANK_STATEMENT_ENTRY_2;
+        $args['entries'][0]['invoice_id'] = 'x';
+        $both = $this->callTool('create_booking_order', $args);
+        $this->assertStringContainsString('not both', $both['text']);
+    }
+
+    /**
      * @return void
      */
     public function testEditingAndPartners(): void

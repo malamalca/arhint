@@ -292,6 +292,40 @@ class BookingOrdersControllerTest extends TestCase
 
         $this->get('/expenses/booking-orders/links?model=BankStatementEntry&foreignid=' . BANK_STATEMENT_ENTRY_1);
         $this->assertResponseOk();
+        $this->assertResponseContains(h(__d('expenses', 'No booking rule matched; enter the entries.')));
+    }
+
+    /**
+     * Test links GET – names the booking rule the proposal comes from.
+     *
+     * @return void
+     */
+    public function testLinksGetNamesMatchingRule(): void
+    {
+        $this->login(USER_ADMIN);
+
+        /** @var \Expenses\Model\Table\BookingRulesTable $Rules */
+        $Rules = TableRegistry::getTableLocator()->get('Expenses.BookingRules');
+        $rule = $Rules->saveOrFail($Rules->newEntity([
+            'owner_id' => COMPANY_FIRST,
+            'model' => 'BankStatementEntry',
+            'title' => '17 Banka – akontacija dohodnine',
+            'booking_rule_filters' => [
+                ['field' => 'descript', 'operator' => 'contains', 'value' => 'akontacija dohodnine', 'sort' => 0],
+            ],
+            'booking_rule_account_entries' => [
+                ['account_id' => 1, 'value' => 'debit', 'sort' => 0],
+                ['account_id' => 2, 'value' => '-debit', 'sort' => 1],
+            ],
+        ], ['associated' => ['BookingRuleFilters', 'BookingRuleAccountEntries']]), [
+            'associated' => ['BookingRuleFilters', 'BookingRuleAccountEntries'],
+        ]);
+
+        $this->get('/expenses/booking-orders/links?model=BankStatementEntry&foreignid=' . BANK_STATEMENT_ENTRY_1);
+        $this->assertResponseOk();
+        $this->assertResponseContains('17 Banka – akontacija dohodnine');
+        $this->assertResponseContains('/expenses/booking-rules/view/' . $rule->id);
+        $this->assertResponseContains('value="106.43"');
     }
 
     /**
@@ -320,6 +354,7 @@ class BookingOrdersControllerTest extends TestCase
         $this->get('/expenses/booking-orders/links?model=BankStatementEntry&foreignid=' . BANK_STATEMENT_ENTRY_1);
         $this->assertResponseOk();
         $this->assertResponseContains('value="50.00"');
+        $this->assertResponseContains(h(__d('expenses', 'Saved entries are shown; booking rules were not applied.')));
     }
 
     /**

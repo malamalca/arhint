@@ -1,0 +1,605 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Payrolls\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);\n"
+
+msgid "No Access"
+msgstr ""
+
+msgid "The employee has been saved."
+msgstr ""
+
+msgid "The employee could not be saved. Please, try again."
+msgstr ""
+
+msgid "The employee has been deleted."
+msgstr ""
+
+msgid "The employee could not be deleted."
+msgstr ""
+
+msgid "Enter the month and the payment date."
+msgstr ""
+
+msgid "The payroll has been created. Check the hours of every employee."
+msgstr ""
+
+msgid "The payslip has been recalculated."
+msgstr ""
+
+msgid "The payslip could not be saved. Please, try again."
+msgstr ""
+
+msgid "The payroll has been recalculated."
+msgstr ""
+
+msgid "The payroll booking order has been created. Check and post it."
+msgstr ""
+
+msgid "The payroll can be changed again."
+msgstr ""
+
+msgid "The payroll has been deleted."
+msgstr ""
+
+msgid "The payroll could not be deleted."
+msgstr ""
+
+msgid "Payroll"
+msgstr ""
+
+msgid "New payroll"
+msgstr ""
+
+msgid "Payroll Runs"
+msgstr ""
+
+msgid "Employees"
+msgstr ""
+
+msgid "The company has no bank account (IBAN) in its contact."
+msgstr ""
+
+msgid "The employee {0} has no IBAN."
+msgstr ""
+
+msgid "Unknown payroll kind."
+msgstr ""
+
+msgid "The payroll of {0} already exists."
+msgstr ""
+
+msgid "There are no active employees in {0}."
+msgstr ""
+
+msgid "Winter allowance {0}"
+msgstr ""
+
+msgid "Payroll {0}"
+msgstr ""
+
+msgid "The payslip does not belong to this payroll."
+msgstr ""
+
+msgid "The payroll has no payslips."
+msgstr ""
+
+msgid "The booking order {0} is posted; return it to draft or delete it first."
+msgstr ""
+
+msgid "The employee of the payslip is missing."
+msgstr ""
+
+msgid "The payroll is booked; reopen it to change it."
+msgstr ""
+
+msgid "No payroll rates are known for {0}."
+msgstr ""
+
+msgid "The tax number of the company is missing."
+msgstr ""
+
+msgid "The payroll has no calculated payslips."
+msgstr ""
+
+msgid "{0}: the tax number is missing."
+msgstr ""
+
+msgid "{0}: contributions are paid from the lowest contribution base; check the base in eDavki."
+msgstr ""
+
+msgid "The meal allowance exceeds the tax-free amount of {0} EUR per day; the excess is taxable."
+msgstr ""
+
+msgid "The distance to work is not entered; the commuting reimbursement is treated as tax-free."
+msgstr ""
+
+msgid "The contract gross pay is below the minimum wage ({0} EUR for full time)."
+msgstr ""
+
+msgid "The deductions exceed the pay."
+msgstr ""
+
+msgid "The tax-free limit of performance bonuses is not set (Payroll.rates.bonus_tax_free_cap); the whole bonus is taxed."
+msgstr ""
+
+msgid "Salary"
+msgstr ""
+
+msgid "Winter allowance and performance bonus"
+msgstr ""
+
+msgid "Draft"
+msgstr ""
+
+msgid "Booked"
+msgstr ""
+
+msgid "The tax number has 8 digits."
+msgstr ""
+
+msgid "EMSO has 13 digits."
+msgstr ""
+
+msgid "Enter a valid IBAN."
+msgstr ""
+
+msgid "Enter a valid BIC."
+msgstr ""
+
+msgid "The employee has payslips; deactivate them instead."
+msgstr ""
+
+msgid "The payroll is booked; delete its booking order first."
+msgstr ""
+
+msgid "Add Employee"
+msgstr ""
+
+msgid "Edit Employee"
+msgstr ""
+
+msgid "Employee"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Job title"
+msgstr ""
+
+msgid "Tax number"
+msgstr ""
+
+msgid "EMSO"
+msgstr ""
+
+msgid "Street"
+msgstr ""
+
+msgid "Post code"
+msgstr ""
+
+msgid "City"
+msgstr ""
+
+msgid "IBAN for the payout"
+msgstr ""
+
+msgid "BIC of the bank"
+msgstr ""
+
+msgid "Start of total length of service"
+msgstr ""
+
+msgid "Employed from"
+msgstr ""
+
+msgid "Employed until"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Pay"
+msgstr ""
+
+msgid "Contract gross pay for a full month (without seniority)"
+msgstr ""
+
+msgid "Working hours per week"
+msgstr ""
+
+msgid "Seniority allowance (%; empty: calculated from the start of total service)"
+msgstr ""
+
+msgid "Meal allowance per day (empty: statutory amount)"
+msgstr ""
+
+msgid "Commuting reimbursement per working day (empty: 2 × distance × statutory rate per km)"
+msgstr ""
+
+msgid "One-way distance from residence to work in km (empty: reimbursement is tax-free)"
+msgstr ""
+
+msgid "Income tax withholding"
+msgstr ""
+
+msgid "Increased general allowance (uncheck if the employee declined it)"
+msgstr ""
+
+msgid "Dependent children"
+msgstr ""
+
+msgid "Dependent children with special needs"
+msgstr ""
+
+msgid "Other dependent family members"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "inactive"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "No employees yet."
+msgstr ""
+
+msgid "Gross pay"
+msgstr ""
+
+msgid "Hours/week"
+msgstr ""
+
+msgid "Seniority"
+msgstr ""
+
+msgid "Dependents"
+msgstr ""
+
+msgid "Creates a payslip for every active employee with the hours of the month. The pay is calculated under Slovenian law with the rates valid on the payment date."
+msgstr ""
+
+msgid "Kind"
+msgstr ""
+
+msgid "Month"
+msgstr ""
+
+msgid "Payment date"
+msgstr ""
+
+msgid "Title (optional)"
+msgstr ""
+
+msgid "Create payroll"
+msgstr ""
+
+msgid "No payrolls yet."
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Payment orders"
+msgstr ""
+
+msgid "Account number"
+msgstr ""
+
+msgid "List of payment orders of {0}"
+msgstr ""
+
+msgid "Bank of the payer"
+msgstr ""
+
+msgid "Number of payment orders"
+msgstr ""
+
+msgid "No."
+msgstr ""
+
+msgid "Recipient"
+msgstr ""
+
+msgid "Purpose"
+msgstr ""
+
+msgid "Account"
+msgstr ""
+
+msgid "Reference"
+msgstr ""
+
+msgid "Purpose code"
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "Amount"
+msgstr ""
+
+msgid "Total EUR"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Download SEPA XML"
+msgstr ""
+
+msgid "Print"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Winter allowance"
+msgstr ""
+
+msgid "Performance bonus"
+msgstr ""
+
+msgid "Regular work"
+msgstr ""
+
+msgid "Overtime"
+msgstr ""
+
+msgid "Public holidays"
+msgstr ""
+
+msgid "Annual leave"
+msgstr ""
+
+msgid "Sick leave"
+msgstr ""
+
+msgid "Bonus"
+msgstr ""
+
+msgid "Meal allowance above the tax-free amount"
+msgstr ""
+
+msgid "Commuting reimbursement above the tax-free amount"
+msgstr ""
+
+msgid "of which seniority allowance"
+msgstr ""
+
+msgid "Total gross payment"
+msgstr ""
+
+msgid "hours"
+msgstr ""
+
+msgid "Employee contribution {0}"
+msgstr ""
+
+msgid "Compulsory health contribution (OZP)"
+msgstr ""
+
+msgid "Total contributions"
+msgstr ""
+
+msgid "General allowance"
+msgstr ""
+
+msgid "Allowances for dependents"
+msgstr ""
+
+msgid "Tax base"
+msgstr ""
+
+msgid "Income tax withheld"
+msgstr ""
+
+msgid "Net other income"
+msgstr ""
+
+msgid "Net pay"
+msgstr ""
+
+msgid "Meal allowance"
+msgstr ""
+
+msgid "days"
+msgstr ""
+
+msgid "Commuting reimbursement"
+msgstr ""
+
+msgid "Deductions"
+msgstr ""
+
+msgid "Payout to account {0}"
+msgstr ""
+
+msgid "Employer contribution {0}"
+msgstr ""
+
+msgid "Employee contributions on the difference to the lowest base"
+msgstr ""
+
+msgid "Total employer contributions"
+msgstr ""
+
+msgid "Total cost of the employer"
+msgstr ""
+
+msgid "Payslip"
+msgstr ""
+
+msgid "Calculation of other income for {0}"
+msgstr ""
+
+msgid "Calculation of pay for {0}"
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Employee code"
+msgstr ""
+
+msgid "Length of service"
+msgstr ""
+
+msgid "{0} y., {1} m., {2} d."
+msgstr ""
+
+msgid "Employer charges"
+msgstr ""
+
+msgid "Employer signature"
+msgstr ""
+
+msgid "Employee signature"
+msgstr ""
+
+msgid "Calculated with the rates valid on {0}."
+msgstr ""
+
+msgid "Signature list"
+msgstr ""
+
+msgid "Performance bonus and winter allowance"
+msgstr ""
+
+msgid "Signature list for {0} ({1})"
+msgstr ""
+
+msgid "Signature"
+msgstr ""
+
+msgid "Hours fund of the month: {0} h for full time, of which {1} h public holidays."
+msgstr ""
+
+msgid "Hours"
+msgstr ""
+
+msgid "Hours worked"
+msgstr ""
+
+msgid "Sick leave paid by the employer"
+msgstr ""
+
+msgid "Sick leave compensation (%)"
+msgstr ""
+
+msgid "Overtime (paid at 130 %)"
+msgstr ""
+
+msgid "Other"
+msgstr ""
+
+msgid "Bonus (job performance, taxable)"
+msgstr ""
+
+msgid "Days with meal allowance"
+msgstr ""
+
+msgid "Days with commuting reimbursement"
+msgstr ""
+
+msgid "Deductions from net pay"
+msgstr ""
+
+msgid "Deductions description (loan, garnishment, union fee)"
+msgstr ""
+
+msgid "Save and recalculate"
+msgstr ""
+
+msgid "The statutory amount for this employee is {0} EUR; it is exempt from contributions and tax. Any excess is treated as performance bonus."
+msgstr ""
+
+msgid "Withholding rate for the taxable part (%, empty: automatic)"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Hours fund"
+msgstr ""
+
+msgid "holidays"
+msgstr ""
+
+msgid "Gross"
+msgstr ""
+
+msgid "Employee contributions"
+msgstr ""
+
+msgid "Income tax"
+msgstr ""
+
+msgid "Net"
+msgstr ""
+
+msgid "Payout"
+msgstr ""
+
+msgid "Employer contributions"
+msgstr ""
+
+msgid "Total cost"
+msgstr ""
+
+msgid "Total"
+msgstr ""
+
+msgid "Wage compensations"
+msgstr ""
+
+msgid "Reimbursements for meals and commuting"
+msgstr ""
+
+msgid "Compulsory health contribution and other deductions"
+msgstr ""
+
+msgid "Employer pension contributions"
+msgstr ""
+
+msgid "Other employer contributions"
+msgstr ""
+
+msgid "Booking order"
+msgstr ""
+
+msgid "Booking"
+msgstr ""
+
+msgid "REK-O XML"
+msgstr ""
+
+msgid "Recalculate"
+msgstr ""
+
+msgid "Create booking order"
+msgstr ""
+
+msgid "Reopen"
+msgstr ""
+
+msgid "The draft booking order of this payroll will be deleted. Continue?"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Are you sure you want to delete this payroll?"
+msgstr ""
+

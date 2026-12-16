@@ -128,7 +128,7 @@ msgstr "Plačilo je shranjeno."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:98
 msgid "The partner has been saved."
-msgstr "Kupec/dobavitelj je shranjen."
+msgstr "Partner je shranjen."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:102
 msgid "The partner could not be saved. Please, try again."
@@ -136,7 +136,7 @@ msgstr "Kupca/dobavitelja ni mogoče shraniti. Preverite vpisana polja."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:151
 msgid "The partner has been deleted."
-msgstr "Kupec/dobavitelj je izbrisan."
+msgstr "Partner je izbrisan."
 
 #: plugins/Expenses/src/Controller/PartnersController.php:153
 msgid "The partner could not be deleted. Please, try again."
@@ -205,7 +205,7 @@ msgstr "Ni ne prihodek, ne odhodek"
 
 #: plugins/Expenses/src/Event/ExpensesEvents.php:128
 msgid "Partners"
-msgstr "Kupec/dobavitelj"
+msgstr "Partnerji"
 
 #: plugins/Expenses/src/Event/ExpensesEvents.php:183
 #: plugins/Expenses/src/Lib/ExpensesSidebar.php:48
@@ -415,7 +415,7 @@ msgstr "Vpišite iskalni niz ali [$1prebrskajte kontni načrt]."
 #: plugins/Expenses/templates/BookingOrders/view.php:141
 #: plugins/Expenses/templates/Partners/edit.php:31
 msgid "Partner"
-msgstr "Kupec/dobavitelj"
+msgstr "Partner"
 
 #: plugins/Expenses/templates/BookingOrderEntries/edit.php:120
 msgid "— None —"
@@ -1670,3 +1670,149 @@ msgstr "Dodeljena ob zaključitvi"
 
 msgid "You cannot change this booking order."
 msgstr "Te temeljnice ne moreš spreminjati."
+
+msgid "Import Bank Statement"
+msgstr "Uvoz bančnega izpiska"
+
+msgid "Import ISO 20022 camt.053 XML or a ZIP of them"
+msgstr "Uvoz ISO 20022 camt.053 XML ali ZIP z več izpiski"
+
+msgid "XML or ZIP File"
+msgstr "Datoteka XML ali ZIP"
+
+msgid "Please select a valid XML or ZIP file to upload."
+msgstr "Izberi veljavno datoteko XML ali ZIP."
+
+msgid "Only XML and ZIP files are accepted."
+msgstr "Sprejete so samo datoteke XML in ZIP."
+
+msgid "The ZIP file could not be read."
+msgstr "Datoteke ZIP ni mogoče prebrati."
+
+msgid "The ZIP file has too many or too large files."
+msgstr "Datoteka ZIP ima preveč ali prevelike datoteke."
+
+msgid "The ZIP file has no XML statement."
+msgstr "Datoteka ZIP ne vsebuje izpiska XML."
+
+msgid "Already imported, skipped: {0}."
+msgstr "Že uvoženi, preskočeni: {0}."
+
+msgid "This bank statement has already been imported."
+msgstr "Ta bančni izpisek je že uvožen."
+
+msgid "Bank statement has been imported successfully."
+msgstr "Bančni izpisek je uvožen."
+
+msgid "{0} bank statements have been imported."
+msgstr "Uvoženih bančnih izpiskov: {0}."
+
+msgid "Invalid XML file: {0}"
+msgstr "Neveljavna datoteka XML: {0}"
+
+msgid "The statement could not be saved. Errors: {0}"
+msgstr "Izpiska ni bilo mogoče shraniti. Napake: {0}"
+
+msgid "Saved entries are shown; booking rules were not applied."
+msgstr "Prikazani so shranjeni vnosi; pravila knjiženja niso bila uporabljena."
+
+msgid "Proposed by booking rule {0}."
+msgstr "Predlog po pravilu knjiženja {0}."
+
+msgid "No booking rule matched; proposed from the invoice VAT and counterparty."
+msgstr "Nobeno pravilo knjiženja se ni ujelo; predlog je narejen iz DDV in partnerja računa."
+
+msgid "No booking rule matched; enter the entries."
+msgstr "Nobeno pravilo knjiženja se ni ujelo; vnose vpiši ročno."
+
+msgid "The file is not a valid XML document."
+msgstr "Datoteka ni veljaven XML dokument."
+
+msgid "The file is not a REK-O form."
+msgstr "Datoteka ni obrazec REK-O."
+
+msgid "The REK-O form has no analytical data."
+msgstr "Obrazec REK-O nima analitičnih podatkov."
+
+msgid "Income type {0} is not known; its amount was added to the gross pay. Check it."
+msgstr "Vrsta dohodka {0} ni znana; njen znesek je prištet bruto plači. Preveri ga."
+
+msgid "The net pay {0} differs from the net pay {1} on the form. Check the amounts."
+msgstr "Neto plača {0} se razlikuje od neto plače {1} na obrazcu. Preveri zneske."
+
+msgid "Bonus {0}"
+msgstr "Regres {0}"
+
+msgid "Choose a REK-O XML file."
+msgstr "Izberi XML datoteko REK-O."
+
+msgid "The REK-O form has been read ({0} recipients, income types {1}). Check the amounts and create the booking order."
+msgstr "Obrazec REK-O je prebran (prejemnikov: {0}, vrste dohodka: {1}). Preveri zneske in ustvari temeljnico."
+
+msgid "Import REK-O"
+msgstr "Uvoz REK-O"
+
+msgid "Upload the REK-O XML file exported for eDavki. The amounts below are filled in from it; nothing is booked until you create the booking order."
+msgstr "Naloži XML datoteko REK-O, pripravljeno za eDavke. Spodnji zneski se izpolnijo iz nje; nič ni knjiženo, dokler ne ustvariš temeljnice."
+
+msgid "Read file"
+msgstr "Preberi datoteko"
+msgid "Corporate income tax (DDPO) is estimated from the result before tax and the adjustments from the tax return. Past losses cover at most the given share of the tax base, reliefs at most the rest of it. Check the rate and the limits against the law in force for the year."
+msgstr "Davek od dohodkov pravnih oseb (DDPO) je ocenjen iz rezultata pred davki in popravkov iz davčnega obračuna. Prenesene izgube pokrijejo največ navedeni delež davčne osnove, olajšave največ preostanek. Stopnjo in omejitve preveri glede na zakon, ki velja za leto."
+
+msgid "Non-deductible expenses (e.g. 50 % of entertainment costs)"
+msgstr "Davčno nepriznani odhodki (npr. 50 % stroškov reprezentance)"
+
+msgid "Non-taxable revenues (e.g. dividends received)"
+msgstr "Davčno nepriznani prihodki (npr. prejete dividende)"
+
+msgid "Unused tax losses of previous years"
+msgstr "Nepokrite davčne izgube preteklih let"
+
+msgid "Tax reliefs (investments, R&D, donations)"
+msgstr "Davčne olajšave (vlaganja, raziskave in razvoj, donacije)"
+
+msgid "Tax advances paid in the year"
+msgstr "Akontacije, plačane v letu"
+
+msgid "Tax rate (%)"
+msgstr "Davčna stopnja (%)"
+
+msgid "Loss coverage limit (% of tax base)"
+msgstr "Omejitev pokrivanja izgub (% davčne osnove)"
+
+msgid "Calculate tax"
+msgstr "Izračunaj davek"
+
+msgid "Non-deductible expenses"
+msgstr "Davčno nepriznani odhodki"
+
+msgid "Non-taxable revenues"
+msgstr "Davčno nepriznani prihodki"
+
+msgid "Tax base"
+msgstr "Davčna osnova"
+
+msgid "Coverage of past losses (max. {0} %)"
+msgstr "Pokritje izgub preteklih let (največ {0} %)"
+
+msgid "Tax reliefs used"
+msgstr "Izkoriščene olajšave"
+
+msgid "Taxable amount"
+msgstr "Osnova za davek"
+
+msgid "Corporate income tax ({0} %)"
+msgstr "Davek od dohodkov pravnih oseb ({0} %)"
+
+msgid "Tax advances paid"
+msgstr "Plačane akontacije"
+
+msgid "Tax to pay"
+msgstr "Doplačilo davka"
+
+msgid "Tax overpaid"
+msgstr "Preplačilo davka"
+
+msgid "Unused tax losses carried forward"
+msgstr "Nepokrite izgube za prenos"

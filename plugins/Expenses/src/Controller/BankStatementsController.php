@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Expenses\Controller;
 
 use Cake\Http\Response;
-use Cake\I18n\DateTime;
 use Cake\ORM\TableRegistry;
 use Expenses\Filter\BankStatementsFilter;
 use Expenses\Lib\BankStatementImport;
@@ -105,10 +104,10 @@ class BankStatementsController extends AppController
     }
 
     /**
-     * Import method – upload and parse an ISO 20022 camt.053 XML file.
+     * Import method – upload and parse an ISO 20022 camt.053 XML file or a ZIP archive of them.
      *
      * GET  → renders the upload form.
-     * POST → processes the uploaded XML file and saves the statement.
+     * POST → imports the statements; ones already imported are skipped.
      *
      * @return \Cake\Http\Response|null
      */
@@ -116,71 +115,61 @@ class BankStatementsController extends AppController
     {
         $this->Authorization->skipAuthorization();
 
-        if ($this->getRequest()->is(['post', 'put'])) {
-            /** @var \Laminas\Diactoros\UploadedFile|null $uploadedFile */
-            $uploadedFile = $this->getRequest()->getUploadedFile('xml_file');
-
-            if ($uploadedFile === null || $uploadedFile->getError() !== UPLOAD_ERR_OK) {
-                $this->Flash->error(__d('expenses', 'Please select a valid XML file to upload.'));
-
-                return null;
-            }
-
-            $ext = strtolower(pathinfo((string)$uploadedFile->getClientFilename(), PATHINFO_EXTENSION));
-            if ($ext !== 'xml') {
-                $this->Flash->error(__d('expenses', 'Only XML files are accepted.'));
-
-                return null;
-            }
-
-            $xmlContent = (string)$uploadedFile->getStream()->getContents();
-
-            try {
-                $importer = new BankStatementImport();
-                $parsed = $importer->parse($xmlContent);
-            } catch (RuntimeException $e) {
-                $this->Flash->error($e->getMessage());
-
-                return null;
-            }
-
-            $user = $this->getCurrentUser();
-            $statementData = array_merge($parsed['statement'], [
-                'owner_id' => $user->get('company_id'),
-                'user_id' => $user->get('id'),
-                'dat_import' => DateTime::now(),
-                'bank_statement_entries' => $parsed['entries'],
-            ]);
-
-            $bankStatement = $this->BankStatements->newEmptyEntity();
-            $bankStatement = $this->BankStatements->patchEntity($bankStatement, $statementData, [
-                'associated' => ['BankStatementEntries'],
-            ]);
-
-            if ($this->BankStatements->save($bankStatement, ['associated' => ['BankStatementEntries']])) {
-                $this->Flash->success(__d('expenses', 'Bank statement has been imported successfully.'));
-
-                return $this->redirect(['action' => 'view', $bankStatement->id]);
-            } else {
-                $errors = $bankStatement->getErrors();
-                if (!empty($errors['no']['_isUnique']) || !empty($errors['owner_id']['_isUnique'])) {
-                    $this->Flash->error(__d('expenses', 'This bank statement has already been imported.'));
-                } else {
-                    foreach ($bankStatement->bank_statement_entries ?? [] as $entry) {
-                        $entryErrors = $entry->getErrors();
-                        if (!empty($entryErrors)) {
-                            $errors['entries'][] = $entryErrors;
-                        }
-                    }
-                    $this->log('BankStatement save errors: ' . json_encode($errors), 'error');
-                    $this->Flash->error(
-                        __d('expenses', 'The statement could not be saved. Errors: {0}', json_encode($errors) ?: '[]'),
-                    );
-                }
-            }
+        if (!$this->getRequest()->is(['post', 'put'])) {
+            return null;
         }
 
-        return null;
+        /** @var \Laminas\Diactoros\UploadedFile|null $uploadedFile */
+        $uploadedFile = $this->getRequest()->getUploadedFile('xml_file');
+        if ($uploadedFile === null || $uploadedFile->getError() !== UPLOAD_ERR_OK) {
+            $this->Flash->error(__d('expenses', 'Please select a valid XML or ZIP file to upload.'));
+
+            return null;
+        }
+
+        $fileName = (string)$uploadedFile->getClientFilename();
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['xml', 'zip'], true)) {
+            $this->Flash->error(__d('expenses', 'Only XML and ZIP files are accepted.'));
+
+            return null;
+        }
+
+        $importer = new BankStatementImport();
+        try {
+            $files = $importer->xmlFiles((string)$uploadedFile->getStream()->getContents(), $fileName);
+        } catch (RuntimeException $e) {
+            $this->Flash->error($e->getMessage());
+
+            return null;
+        }
+
+        $user = $this->getCurrentUser();
+        $result = $importer->importFiles($files, (string)$user->get('company_id'), (string)$user->get('id'));
+
+        foreach ($result['errors'] as $error) {
+            $this->log(sprintf('BankStatement import %s: %s', $error['file'], $error['message']), 'error');
+            $this->Flash->error(count($files) > 1 ? $error['file'] . ': ' . $error['message'] : $error['message']);
+        }
+        if ($result['skipped'] !== []) {
+            $this->Flash->set(count($files) > 1
+                ? __d('expenses', 'Already imported, skipped: {0}.', implode(', ', array_column($result['skipped'], 'no')))
+                : __d('expenses', 'This bank statement has already been imported.'));
+        }
+
+        $imported = $result['imported'];
+        if ($imported === []) {
+            return null;
+        }
+        if (count($imported) === 1) {
+            $this->Flash->success(__d('expenses', 'Bank statement has been imported successfully.'));
+
+            return $this->redirect(['action' => 'view', $imported[0]->id]);
+        }
+
+        $this->Flash->success(__d('expenses', '{0} bank statements have been imported.', count($imported)));
+
+        return $this->redirect(['action' => 'index']);
     }
 
     /**

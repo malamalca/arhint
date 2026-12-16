@@ -6,6 +6,7 @@ namespace Expenses\Controller;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Response;
 use Cake\I18n\Date;
+use Expenses\Lib\CorporateIncomeTax;
 use Expenses\Lib\FiscalYear;
 use Expenses\Lib\YearEndClosing;
 use RuntimeException;
@@ -48,8 +49,17 @@ class FiscalYearController extends AppController
         $closingPreview = $closing->preview($closingYear);
         $closingOrder = $closing->findClosing($closingYear);
 
+        $ddpoInputs = [];
+        foreach (CorporateIncomeTax::INPUTS as $field) {
+            $value = trim(str_replace(',', '.', (string)$this->getRequest()->getQuery($field, '')));
+            if ($value !== '' && is_numeric($value)) {
+                $ddpoInputs[$field] = (float)$value;
+            }
+        }
+        $ddpo = CorporateIncomeTax::calculate($closingPreview['result'], $ddpoInputs, $closingYear);
+
         $this->set(compact('lock', 'openings', 'years', 'currentYear'));
-        $this->set(compact('closingYear', 'closingPreview', 'closingOrder'));
+        $this->set(compact('closingYear', 'closingPreview', 'closingOrder', 'ddpo'));
     }
 
     /**

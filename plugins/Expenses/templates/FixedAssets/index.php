@@ -36,7 +36,10 @@ foreach ($assets as $asset) {
         h($asset->title) . ($asset->date_disposed
             ? sprintf(' <i>(%s %s)</i>', __d('expenses', 'disposed'), $asset->date_disposed->format('d.m.Y'))
             : ''),
-        h((string)$asset->account?->code),
+        [
+            'html' => $asset->account ? h((string)$asset->account->code) : '',
+            'params' => ['title' => $asset->account ? h((string)$asset->account->name) : ''],
+        ],
         $asset->date_in_use->format('d.m.Y'),
         ['html' => $fmt($asset->cost), 'params' => $right],
         [

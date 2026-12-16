@@ -48,6 +48,9 @@ ConnectionHelper::addTestAliases();
 define('USER_ADMIN', '048acacf-d87c-4088-a3a7-4bab30f6a040');
 define('USER_COMMON', '048acacf-d87c-4088-a3a7-4bab30f6a041');
 define('COMPANY_FIRST', '8155426d-2302-4fa5-97de-e33cefb9d704');
+define('PAYROLL_EMPLOYEE_1', '00000001-0000-0010-0000-000000000001');
+define('PAYROLL_EMPLOYEE_2', '00000002-0000-0010-0000-000000000002');
+define('PAYROLL_EMPLOYEE_3', '00000003-0000-0010-0000-000000000003');
 define('BOOKING_ORDER_1', '00000001-0000-0000-0000-000000000001');
 define('BOOKING_ORDER_2', '00000002-0000-0000-0000-000000000002');
 define('BOOKING_ORDER_ENTRY_1', '00000001-0000-0001-0000-000000000001');
@@ -81,4 +84,5 @@ $migrator->runMany([
     ['plugin' => 'Projects'],
     ['plugin' => 'Tasks'],
     ['plugin' => 'Calendar'],
+    ['plugin' => 'Payrolls'],
 ]);

@@ -152,6 +152,18 @@ class OAuthService
     public function authorizationRequest(ServerRequestInterface $request): AuthorizationRequestInterface
     {
         $query = $request->getQueryParams();
+        // The library reports both of these as an unsupported grant type; say what is actually missing.
+        if (isset($query['response_type']) && $query['response_type'] !== 'code') {
+            throw OAuthServerException::invalidRequest('response_type', 'Only response_type=code is supported.');
+        }
+        if (isset($query['response_type']) && trim((string)($query['client_id'] ?? '')) === '') {
+            throw OAuthServerException::invalidRequest(
+                'client_id',
+                'The client_id parameter is missing: the AI application did not register with this server '
+                . '(/oauth/register). An assistant that runs in the cloud cannot reach a local address such as '
+                . 'localhost; connect it to a public address of this server.',
+            );
+        }
         $scopes = array_intersect(explode(' ', (string)($query['scope'] ?? '')), McpGrant::SCOPES);
         unset($query['scope']);
         if ($scopes !== []) {

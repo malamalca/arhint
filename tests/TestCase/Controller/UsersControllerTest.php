@@ -75,6 +75,38 @@ class UsersControllerTest extends TestCase
     }
 
     /**
+     * Test login returns to the page that asked for it before the user's own start page.
+     *
+     * @return void
+     * @uses \App\Controller\UsersController::login()
+     */
+    public function testLoginRedirectQueryBeatsUserStartPage(): void
+    {
+        $Users = $this->getTableLocator()->get('Users');
+        $Users->updateAll(['login_redirect' => '/projects'], ['id' => USER_ADMIN]);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+
+        $target = '/oauth/authorize?response_type=code&client_id=abc&state=s';
+        $this->post('/users/login?redirect=' . urlencode($target), ['username' => 'admin', 'passwd' => 'pass']);
+        $this->assertRedirect($target);
+
+        // Without a page that asked for the login, the user's start page is used.
+        $this->_session = [];
+        $this->post('/users/login', ['username' => 'admin', 'passwd' => 'pass']);
+        $this->assertRedirect('/projects');
+
+        // An address on another host is not followed.
+        $this->_session = [];
+        $Users->updateAll(['login_redirect' => null], ['id' => USER_ADMIN]);
+        $this->post('/users/login?redirect=' . urlencode('https://evil.example/x'), [
+            'username' => 'admin',
+            'passwd' => 'pass',
+        ]);
+        $this->assertRedirect('/');
+    }
+
+    /**
      * Test logout method
      *
      * @return void

@@ -32,6 +32,7 @@ class VatTest extends TestCase
         'plugin.Crm.Contacts',
         'plugin.Documents.Invoices',
         'plugin.Documents.InvoicesTaxes',
+        'plugin.Documents.InvoicesItems',
         'plugin.Documents.DocumentsCounters',
         'plugin.Documents.DocumentsClients',
     ];
@@ -102,9 +103,16 @@ class VatTest extends TestCase
      */
     public function testInvoiceSummary(): void
     {
+        // The issued invoice ISU-01 (total 353.80) has its 22 % VAT on the line item only.
+        TableRegistry::getTableLocator()->get('Documents.InvoicesItems')
+            ->updateAll(['vat_percent' => 22], ['invoice_id' => 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6']);
+
         $summary = (new Vat(COMPANY_FIRST))->invoiceSummary(Date::create(2015, 1, 1), Date::create(2015, 3, 31));
         $this->assertEquals(100, $summary['received']['SI']['22']['base']);
         $this->assertEquals(22, $summary['received']['SI']['22']['vat']);
+        $this->assertEquals(290, $summary['issued']['SI']['22']['base']);
+        $this->assertEquals(63.8, $summary['issued']['SI']['22']['vat']);
+        $this->assertArrayNotHasKey('0', $summary['issued']['SI']);
     }
 
     /**

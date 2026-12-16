@@ -18,4 +18,5 @@ return [
     'Projects',
     'Tasks',
     'Calendar',
+    'Payrolls',
 ];

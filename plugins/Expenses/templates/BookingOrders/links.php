@@ -8,6 +8,7 @@
  * @var bool $isLocked
  * @var bool $showEditForm
  * @var array<int, array<string, mixed>> $displayEntries
+ * @var array{type: string, rule: \Expenses\Model\Entity\BookingRule|null} $proposalSource
  * @var string $initialBoId
  * @var string $initialBoLabel
  * @var array{doc_no: string|null, date_due: \Cake\I18n\Date|null} $initialDocument
@@ -33,6 +34,22 @@ $entr = 0;
 $entriesLines = [];
 $entriesLines['entr_' . $entr++] = '<fieldset>';
 $entriesLines['entr_' . $entr++] = '<legend>' . h(__d('expenses', 'Booking Entries')) . '</legend>';
+$sourceRule = $proposalSource['rule'] ?? null;
+$sourceText = match ($proposalSource['type'] ?? 'empty') {
+    'existing' => h(__d('expenses', 'Saved entries are shown; booking rules were not applied.')),
+    'rule' => __d('expenses', 'Proposed by booking rule {0}.', $this->Html->link(
+        (string)$sourceRule->title,
+        ['controller' => 'BookingRules', 'action' => 'view', $sourceRule->id],
+        ['target' => '_blank'],
+    )),
+    'invoice' => h(__d('expenses', 'No booking rule matched; proposed from the invoice VAT and counterparty.')),
+    default => h(__d('expenses', 'No booking rule matched; enter the entries.')),
+};
+$entriesLines['entr_' . $entr++] = sprintf(
+    '<p class="booking-source"><i class="material-icons tiny">%s</i> %s</p>',
+    ($proposalSource['type'] ?? '') === 'rule' ? 'rule' : 'info_outline',
+    $sourceText,
+);
 $entriesLines['entr_' . $entr++] =
     '<table id="bookings-table" class="responsive-table">'
     . '<thead><tr>'
@@ -424,8 +441,8 @@ echo $this->Lil->form($pageView, 'Expenses.BookingOrders.links');
             $newRow.find(".id").val("");
             $newRow.find("input[type=number]").val("0.00");
             var nextNo = maxVisibleNo() + 1;
-            $newRow.find(".no-value").text(nextNo > 1 ? nextNo : "–");
-            $newRow.find(".no-hidden").val(nextNo > 1 ? nextNo : 0);
+            $newRow.find(".no-value").text(nextNo);
+            $newRow.find(".no-hidden").val(nextNo);
             $("#bookings-table tbody").append($newRow);
             reindexRows();
             initAccountAutocomplete($newRow.find(".account-search"));

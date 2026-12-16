@@ -104,6 +104,26 @@ $payrollForm = [
         ],
     ],
 ];
+echo '<div class="card"><div class="card-content">'
+    . sprintf('<span class="card-title">%s</span>', __d('expenses', 'Import REK-O'))
+    . $this->Form->create(null, ['type' => 'file', 'class' => 'payroll-rek-import'])
+    . sprintf('<p>%s</p>', __d(
+        'expenses',
+        'Upload the REK-O XML file exported for eDavki. The amounts below are filled in from it; '
+        . 'nothing is booked until you create the booking order.',
+    ))
+    . $this->Form->control('rek', [
+        'type' => 'file',
+        'accept' => '.xml,application/xml,text/xml',
+        'label' => false,
+        'required' => true,
+    ])
+    . $this->Form->button(__d('expenses', 'Read file'), ['type' => 'submit'])
+    . $this->Form->end()
+    . '</div></div>'
+    . '<style>.payroll-rek-import{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}'
+    . '.payroll-rek-import>p{flex:0 0 100%;margin:0}.payroll-rek-import .input-field{margin:0}</style>';
+
 echo $this->Lil->form($payrollForm, 'Expenses.Payroll.index');
 
 $rows = [];

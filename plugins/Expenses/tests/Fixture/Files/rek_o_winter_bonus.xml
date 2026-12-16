@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?><Envelope xmlns="http://edavki.durs.si/Documents/Schemas/REK_O_1.xsd" xmlns:edp="http://edavki.durs.si/Documents/Schemas/EDP-Common-1.xsd" xmlns:podo="http://edavki.durs.si/Documents/Schemas/REK_O_Analytical_1.xsd"><edp:Header><edp:taxpayer><edp:taxNumber>12345678</edp:taxNumber><edp:taxpayerType>PO</edp:taxpayerType><edp:name>TEST D.O.O.</edp:name><edp:address1>TESTNA ULICA 1</edp:address1><edp:city>LJUBLJANA</edp:city><edp:postNumber>1000</edp:postNumber><edp:postName>LJUBLJANA</edp:postName></edp:taxpayer></edp:Header><edp:Signatures /><body><edp:bodyContent /><REK><REK_O>
+    <DocumentType>O</DocumentType>
+    <F004>false</F004>
+    <F008>Test Oseba</F008>
+    <F009>+38610000000</F009>
+    <F010>1151</F010>
+    
+    <F010a>false</F010a>
+    <F011Start>01.2026</F011Start>
+    <F011End>12.2026</F011End>
+    <F012>2026-12-15</F012>
+    <F101R>SI5601100-8881000030 SI19 12345678-40002</F101R>
+    <F101P>0</F101P>
+    <F201R>SI5601100-8882000003 SI19 12345678-44008</F201R>
+    <F201O>0</F201O>
+    <F201P>0</F201P>
+    <F202R>SI5601100-8883000073 SI19 12345678-45004</F202R>
+    <F202O>0</F202O>
+    <F202P>0</F202P>
+    <F202bR>SI5601100-8883000073 SI19 12345678-45004</F202bR>
+    <F202bO>0</F202bO>
+    <F202bP>0</F202bP>
+    <F203R>SI5601100-8881000030 SI19 12345678-43001</F203R>
+    <F203O>0</F203O>
+    <F203P>0</F203P>
+    <F204R>SI5601100-8881000030 SI19 12345678-42005</F204R>
+    <F204O>0</F204O>
+    <F204P>0</F204P>
+    <F301R>SI5601100-8882000003 SI19 12345678-44008</F301R>
+    <F301O>0</F301O>
+    <F301P>0</F301P>
+    <F302R>SI5601100-8883000073 SI19 12345678-45004</F302R>
+    <F302O>0</F302O>
+    <F302P>0</F302P>
+    <F302aR>SI5601100-8883000073 SI19 12345678-45004</F302aR>
+    <F302aO>0</F302aO>
+    <F302aP>0</F302aP>
+    <F303R>SI5601100-8881000030 SI19 12345678-43001</F303R>
+    <F303O>0</F303O>
+    <F303P>0</F303P>
+    <F304R>SI5601100-8881000030 SI19 12345678-42005</F304R>
+    <F304O>0</F304O>
+    <F304P>0</F304P>
+    <F305R>SI5601100-8883000073 SI19 12345678-45004</F305R>
+    <F305O>0</F305O>
+    <F305P>0</F305P>
+    <F306R>SI5601100-8882000003 SI19 12345678-44008</F306R>
+  </REK_O><AnalyticalData xmlns="http://edavki.durs.si/Documents/Schemas/REK_O_Analytical_1.xsd" xmlns:edp="http://edavki.durs.si/Documents/Schemas/EDP-Common-1.xsd" xmlns:podo="http://edavki.durs.si/Documents/Schemas/REK_O_Analytical_1.xsd"><AnalyticalDataItem><A001>87654321</A001><A003>Janez</A003><A003a>Novak</A003a><A004>R</A004><A014>false</A014><A017>false</A017><A020>false</A020><A021>false</A021><IncomeTax><A051>1112</A051><A052>740.94</A052></IncomeTax><A071O>0.00</A071O><A071P>0.00</A071P><A072O>0.00</A072O><A072P>0.00</A072P><A072bO>0.00</A072bO><A072bP>0.00</A072bP><A073O>0.00</A073O><A073P>0.00</A073P><A074O>0.00</A074O><A074P>0.00</A074P><A075O>0.00</A075O><A075P>0.00</A075P><A081O>0.00</A081O><A081P>0.00</A081P><A082O>0.00</A082O><A082P>0.00</A082P><A082aO>0.00</A082aO><A082aP>0.00</A082aP><A083O>0.00</A083O><A083P>0.00</A083P><A084O>0.00</A084O><A084P>0.00</A084P><A085O>0.00</A085O><A085P>0.00</A085P><A086O>0.00</A086O><A086P>0.00</A086P><D11>false</D11><A090>false</A090><A091>0.00</A091><A092>0.00</A092><A093>0.00</A093></AnalyticalDataItem></AnalyticalData></REK></body></Envelope>

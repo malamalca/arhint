@@ -7,6 +7,8 @@ use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Response;
 use Cake\I18n\Date;
 use Expenses\Lib\Payroll;
+use Expenses\Lib\RekImport;
+use Psr\Http\Message\UploadedFileInterface;
 use RuntimeException;
 
 /**
@@ -31,7 +33,29 @@ class PayrollController extends AppController
             (string)$this->getCurrentUser()->get('id'),
         );
 
-        if ($this->getRequest()->is(['post', 'put'])) {
+        $imported = null;
+        $upload = $this->getRequest()->getData('rek');
+        if ($this->getRequest()->is(['post', 'put']) && $upload instanceof UploadedFileInterface) {
+            try {
+                if ($upload->getError() !== UPLOAD_ERR_OK) {
+                    throw new RuntimeException(__d('expenses', 'Choose a REK-O XML file.'));
+                }
+                $rek = RekImport::parse((string)$upload->getStream());
+                $imported = $rek['amounts'] + ['date' => $rek['date'], 'title' => $rek['title']];
+                $this->Flash->success(__d(
+                    'expenses',
+                    'The REK-O form has been read ({0} recipients, income types {1}). Check the amounts '
+                    . 'and create the booking order.',
+                    $rek['recipients'],
+                    implode(', ', $rek['income_types']),
+                ));
+                foreach ($rek['warnings'] as $warning) {
+                    $this->Flash->error($warning);
+                }
+            } catch (RuntimeException $e) {
+                $this->Flash->error($e->getMessage());
+            }
+        } elseif ($this->getRequest()->is(['post', 'put'])) {
             $date = Date::parseDate((string)$this->getRequest()->getData('date'), 'yyyy-MM-dd');
             $title = trim((string)$this->getRequest()->getData('title'));
             $amounts = [];
@@ -56,7 +80,7 @@ class PayrollController extends AppController
         }
 
         $previousMonth = Date::today()->subMonths(1);
-        $defaults = $payroll->lastAmounts() + [
+        $defaults = $imported ?? $payroll->lastAmounts() + [
             'date' => $previousMonth->endOfMonth()->format('Y-m-d'),
             'title' => __d('expenses', 'Payroll {0}', $previousMonth->format('m/Y')),
         ];

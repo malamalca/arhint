@@ -27,6 +27,7 @@ parameters:
     paths:
         - src/
         - plugins/Calendar/src/
+        - plugins/Payrolls/src/
         - plugins/Crm/src/
         - plugins/Documents/src/
         - plugins/Expenses/src/

@@ -154,6 +154,25 @@ class OAuthControllerTest extends TestCase
         $this->assertResponseContains('cannot be accepted');
     }
 
+    public function testMissingClientIdIsNamed(): void
+    {
+        $this->login(USER_ADMIN);
+
+        $this->get('/oauth/authorize?' . http_build_query([
+            'response_type' => 'code',
+            'redirect_uri' => self::REDIRECT,
+            'code_challenge' => 'x',
+            'code_challenge_method' => 'S256',
+        ]));
+        $this->assertResponseOk();
+        $this->assertResponseContains('cannot be accepted');
+        $this->assertResponseContains('client_id parameter is missing');
+
+        $this->get($this->authorizeUrl($this->registerClient(), ['response_type' => 'token']));
+        $this->assertResponseOk();
+        $this->assertResponseContains('Only response_type=code is supported.');
+    }
+
     public function testWrongVerifierGetsNoTokens(): void
     {
         $clientId = $this->registerClient();
