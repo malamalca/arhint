@@ -214,15 +214,21 @@ class ExpensesTable extends Table
      *
      * @param \Cake\ORM\Query\SelectQuery $query Query object
      * @param array<string, mixed> $options Options array
-     * @return array<\Expenses\Model\Entity\Expense>
+     * @return array<string, float> Totals keyed by YYYY-MM
      */
     public function monthlyTotals(SelectQuery $query, array $options): array
     {
-        $year = $options['year'] ?? '2020';
+        $year = (int)($options['year'] ?? 2020);
 
+        // group by the month of dat_happened (same as the expenses index), not by the
+        // stored `month` column which may be empty or stale after a date change
+        $monthExpr = $query->func()->extract('MONTH', 'Expenses.dat_happened');
         $query = $query
-            ->select(['Expenses.month', 'monthly_amount' => $query->func()->sum('Expenses.total')])
-            ->where(['Expenses.month LIKE' => $year . '-%'])->groupBy('Expenses.month');
+            ->select(['month_no' => $monthExpr, 'monthly_amount' => $query->func()->sum('Expenses.total')])
+            ->where(function ($exp) use ($year) {
+                return $exp->between('Expenses.dat_happened', $year . '-01-01', $year . '-12-31', 'date');
+            })
+            ->groupBy([$monthExpr]);
 
         if (isset($options['kind']) && $options['kind'] == 'expenses') {
             $query = $query->andWhere(['Expenses.total <' => 0]);
@@ -230,16 +236,27 @@ class ExpensesTable extends Table
             $query = $query->andWhere(['Expenses.total >' => 0]);
         }
 
-        $data = $query
-            ->all()
-            ->combine('month', 'monthly_amount')
-            ->toArray();
+        $totals = [];
+        foreach ($query->disableHydration()->all() as $row) {
+            $totals[(int)$row['month_no']] = abs((float)$row['monthly_amount']);
+        }
 
-        if (!empty($options['cummulative'])) {
-            $prev = 0;
-            foreach ($data as $month => $total) {
-                $data[$month] = abs($total) + $prev;
-                $prev = $data[$month];
+        $data = [];
+        if (empty($totals)) {
+            return $data;
+        }
+
+        // fill every month up to the last one with data, so chart points stay aligned with month labels
+        $prev = 0.0;
+        $lastMonth = max(array_keys($totals));
+        for ($m = 1; $m <= $lastMonth; $m++) {
+            $key = sprintf('%04d-%02d', $year, $m);
+            $amount = $totals[$m] ?? 0.0;
+            if (!empty($options['cummulative'])) {
+                $prev += $amount;
+                $data[$key] = $prev;
+            } else {
+                $data[$key] = $amount;
             }
         }
 
