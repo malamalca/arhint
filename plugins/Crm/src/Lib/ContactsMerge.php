@@ -256,7 +256,24 @@ class ContactsMerge
             return true;
         });
 
-        return $this->Contacts->get($keep->id);
+        return $this->getContact($keep->id);
+    }
+
+    /**
+     * Returns contact by id.
+     *
+     * @param string $id Contact id.
+     * @return \Crm\Model\Entity\Contact
+     * @throws \RuntimeException When contact is not a contact entity.
+     */
+    public function getContact(string $id): Contact
+    {
+        $contact = $this->Contacts->get($id);
+        if (!$contact instanceof Contact) {
+            throw new RuntimeException(__d('crm', 'Contact does not exist.'));
+        }
+
+        return $contact;
     }
 
     /**

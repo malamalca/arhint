@@ -233,7 +233,9 @@ class ContactsController extends AppController
         foreach ([$contactA, $contactB] as $contact) {
             if ($contact) {
                 $this->Authorization->authorize($contact, 'merge');
-                $kind = $contact->kind;
+                if (in_array($contact->kind, ['T', 'C'], true)) {
+                    $kind = $contact->kind;
+                }
             }
         }
         if (!$contactA && !$contactB) {
@@ -248,8 +250,8 @@ class ContactsController extends AppController
         if (!$contactA && !$contactB) {
             $pair = $merger->findDuplicates((string)$this->getCurrentUser()->get('company_id'), $kind);
             if ($pair) {
-                $contactA = $this->Contacts->get($pair[0]);
-                $contactB = $this->Contacts->get($pair[1]);
+                $contactA = $merger->getContact($pair[0]);
+                $contactB = $merger->getContact($pair[1]);
                 $suggested = true;
             }
         }
@@ -276,6 +278,9 @@ class ContactsController extends AppController
             );
 
             try {
+                if (!$request->getData('confirm')) {
+                    throw new RuntimeException(__d('crm', 'Please confirm the merge.'));
+                }
                 $merger->merge($keep, $remove, $sources, $this->getCurrentUser()->get('id'));
                 $this->Flash->success(__d('crm', 'Contacts have been merged.'));
 

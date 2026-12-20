@@ -14,6 +14,16 @@ $this->set('main_menu', [
             'kind' => $filter['kind'],
         ],
     ],
+    'merge' => [
+        'title' => __d('crm', 'Merge'),
+        'visible' => true,
+        'url' => [
+            'plugin' => 'Crm',
+            'controller' => 'Contacts',
+            'action' => 'merge',
+            '?' => ['kind' => $filter['kind']],
+        ],
+    ],
 ]);
 
 $contactsIndex = [

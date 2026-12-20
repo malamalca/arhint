@@ -593,8 +593,12 @@ msgid "Print"
 msgstr "Tiskaj"
 
 #: plugins/Crm/templates/Contacts/merge.php
-msgid "Are you sure you want to merge these contacts? The other contact will be deleted."
-msgstr "Ste prepričani, da želite združiti kontakta? Drugi kontakt bo izbrisan."
+msgid "I confirm the merge. The other contact will be deleted."
+msgstr "Potrjujem združitev. Drugi kontakt bo izbrisan."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Please confirm the merge."
+msgstr "Potrdite združitev."
 
 #: plugins/Crm/templates/Contacts/merge.php
 msgid "Back"

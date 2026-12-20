@@ -272,6 +272,7 @@ class ContactsControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('contacts-merge-table');
         $this->assertResponseContains('name="fields[surname]"');
+        $this->assertResponseContains('id="merge-confirm"');
         $this->assertResponseContains('Person Second');
 
         // contacts of different kind cannot be merged: back to step 1
@@ -295,13 +296,25 @@ class ContactsControllerTest extends TestCase
         $this->login(USER_ADMIN);
         $this->enableCsrfToken();
         $this->enableSecurityToken();
-        $this->setUnlockedFields(['keep', 'fields.name', 'fields.surname', 'fields.job', 'fields.company_id',
+        $this->setUnlockedFields(['keep', 'confirm', 'fields.name', 'fields.surname', 'fields.job', 'fields.company_id',
             'fields.tax_no', 'fields.descript', 'fields.syncable']);
+
+        // without confirmation nothing is merged
+        $this->enableRetainFlashMessages();
+        $this->post('/crm/contacts/merge', [
+            'contact_a' => $remove,
+            'contact_b' => $keep,
+            'keep' => $keep,
+        ]);
+        $this->assertResponseOk();
+        $this->assertFlashMessage(__d('crm', 'Please confirm the merge.'));
+        $this->assertTrue(TableRegistry::getTableLocator()->get('Crm.Contacts')->exists(['id' => $remove]));
 
         $this->post('/crm/contacts/merge', [
             'contact_a' => $remove,
             'contact_b' => $keep,
             'keep' => $keep,
+            'confirm' => '1',
             'fields' => [
                 'name' => $remove,
                 'surname' => $keep,
@@ -353,12 +366,13 @@ class ContactsControllerTest extends TestCase
         $this->enableRetainFlashMessages();
         $this->enableCsrfToken();
         $this->enableSecurityToken();
-        $this->setUnlockedFields(['keep']);
+        $this->setUnlockedFields(['keep', 'confirm']);
 
         $this->post('/crm/contacts/merge', [
             'contact_a' => $duplicate->id,
             'contact_b' => COMPANY_FIRST,
             'keep' => $duplicate->id,
+            'confirm' => '1',
         ]);
         $this->assertResponseOk();
         $this->assertFlashMessage(__d('crm', 'The company of application users cannot be merged.'));

@@ -91,6 +91,7 @@ if ($step == 1) {
                             'label' => false,
                             'options' => ['T' => __d('crm', 'Persons'), 'C' => __d('crm', 'Companies')],
                             'value' => $kind,
+                            'hiddenField' => false,
                         ],
                     ],
                 ],
@@ -234,7 +235,7 @@ foreach ($subitemsInfo as $property => [$label, $format]) {
     );
 }
 
-$unlocked = ['keep'];
+$unlocked = ['keep', 'confirm'];
 foreach ($fields as $field) {
     $unlocked[] = 'fields.' . $field;
 }
@@ -280,6 +281,12 @@ $mergeForm = [
                 __d('crm', 'Second Contact'),
                 implode(PHP_EOL, $rows),
             ),
+            'confirm' => sprintf(
+                '<p><label><input type="checkbox" name="confirm" value="1" id="merge-confirm" />' .
+                '<span>%1$s</span></label></p><p class="red-text" id="merge-confirm-error" style="display: none;">%2$s</p>',
+                __d('crm', 'I confirm the merge. The other contact will be deleted.'),
+                __d('crm', 'Please confirm the merge.'),
+            ),
             'submit' => [
                 'method' => 'button',
                 'parameters' => [__d('crm', 'Merge'), [
@@ -304,7 +311,14 @@ echo $this->Lil->form($mergeForm, 'Crm.Contacts.merge');
 <script type="text/javascript">
     $(document).ready(function() {
         $("#contacts-merge-form").submit(function() {
-            return confirm("<?= h(__d('crm', 'Are you sure you want to merge these contacts? The other contact will be deleted.')) ?>");
+            if (!$("#merge-confirm").is(":checked")) {
+                $("#merge-confirm-error").show();
+
+                return false;
+            }
+        });
+        $("#merge-confirm").change(function() {
+            $("#merge-confirm-error").hide();
         });
     });
 </script>
