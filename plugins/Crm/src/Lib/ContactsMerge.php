@@ -318,7 +318,7 @@ class ContactsMerge
             $primary = (bool)$row['primary'] && !$hasPrimary;
             $hasPrimary = $hasPrimary || $primary;
             $this->connection->updateQuery($table)
-                ->set(['contact_id' => $keepId, 'primary' => $primary])
+                ->set(['contact_id' => $keepId, 'primary' => $primary ? 1 : 0])
                 ->where(['id' => $row['id']])
                 ->execute();
             $existing[$key] = $row['id'];

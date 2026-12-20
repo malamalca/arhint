@@ -42,6 +42,9 @@ class ContactsControllerTest extends TestCase
                 'SERVER_NAME' => 'localhost',
             ],
         ]);
+
+        // production runs MySQL in strict mode
+        ConnectionManager::get('test')->execute("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'");
     }
 
     private function login($userId)

@@ -62,6 +62,9 @@ class ContactsMergeTest extends TestCase
         /** @var \Cake\Database\Connection $connection */
         $connection = ConnectionManager::get('test');
         $this->connection = $connection;
+
+        // production runs MySQL in strict mode
+        $this->connection->execute("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'");
     }
 
     /**
