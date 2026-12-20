@@ -8,6 +8,7 @@ use Cake\Core\Configure;
 use Cake\Core\Plugin;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Cake\I18n\Date;
 use Cake\ORM\TableRegistry;
 use Expenses\Lib\ExpensesImport;
 
@@ -291,7 +292,7 @@ class ExpensesController extends AppController
         $this->Authorization->skipAuthorization();
 
         if (!$this->getRequest()->is('ajax')) {
-            $year = (int)$this->getRequest()->getQuery('year', '2020');
+            $year = (int)$this->getRequest()->getQuery('year', Date::today()->format('Y'));
             $kind = $this->getRequest()->getQuery('kind', 'income');
             if (!in_array($kind, ['income', 'expenses'])) {
                 $kind = 'income';
@@ -322,7 +323,7 @@ class ExpensesController extends AppController
         $this->Authorization->skipAuthorization();
 
         if (!$this->getRequest()->is('ajax')) {
-            $year = (int)$this->getRequest()->getQuery('year', '2020');
+            $year = (int)$this->getRequest()->getQuery('year', Date::today()->format('Y'));
             $options = ['cummulative' => true];
 
             $query = $this->Authorization->applyScope($this->Expenses->find(), 'index');

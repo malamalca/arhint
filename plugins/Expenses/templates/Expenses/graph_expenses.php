@@ -10,7 +10,7 @@ for ($i = $destYear; $i >= $minYear; $i--) {
     $popupYears['items'][] = [
         'title' => (string)$i,
         'url' => ['?' => array_merge($this->getRequest()->getQuery(), ['year' => (int)$i])],
-        'active' => (int)$this->getRequest()->getQuery('year') == $i,
+        'active' => (int)$year == $i,
     ];
 }
 $yearLink = $this->Html->link(
