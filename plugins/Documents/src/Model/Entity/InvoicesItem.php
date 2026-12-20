@@ -107,14 +107,17 @@ class InvoicesItem extends Entity implements AISerializableInterface
     public function toAIArray(): array
     {
         return [
+            'id' => $this->id,
             'descript' => $this->descript,
             'qty' => $this->qty,
             'unit' => $this->unit,
             'price' => $this->price,
             'discount' => $this->discount,
+            'vat_id' => $this->vat_id,
             'vat_title' => $this->vat_title,
             'vat_percent' => $this->vat_percent,
             'net_total' => $this->net_total,
+            'total' => $this->total,
         ];
     }
 }

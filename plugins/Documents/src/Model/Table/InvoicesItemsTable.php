@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Documents\Model\Table;
 
+use ArrayObject;
+use Cake\Event\EventInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -10,6 +12,7 @@ use Cake\Validation\Validator;
 /**
  * InvoicesItems Model
  *
+ * @property \Documents\Model\Table\VatsTable&\Cake\ORM\Association\BelongsTo $Vats
  * @method \Documents\Model\Entity\InvoicesItem get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
  * @method \Documents\Model\Entity\InvoicesItem newEmptyEntity()
  * @method \Documents\Model\Entity\InvoicesItem patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
@@ -36,6 +39,38 @@ class InvoicesItemsTable extends Table
             'foreignKey' => 'vat_id',
             'className' => 'Documents\Model\Table\VatsTable',
         ]);
+    }
+
+    /**
+     * Fills the rate and the label of the VAT from `vat_id` when only the id is given.
+     *
+     * The edit form sends `vat_percent` and `vat_title` with the id; the API and the AI and MCP
+     * tools give the id only, and without the rate the item would be taxed at 0 %.
+     *
+     * @param \Cake\Event\EventInterface $event Event object.
+     * @param \ArrayObject $data Data to be marshalled.
+     * @param \ArrayObject $options Options.
+     * @return void
+     */
+    public function beforeMarshal(EventInterface $event, ArrayObject $data, ArrayObject $options): void
+    {
+        if (empty($data['vat_id']) || !is_string($data['vat_id']) || isset($data['vat_percent'])) {
+            return;
+        }
+
+        /** @var \Documents\Model\Entity\Vat|null $vat */
+        $vat = $this->Vats->find()
+            ->select(['id', 'descript', 'percent'])
+            ->where(['id' => $data['vat_id']])
+            ->first();
+        if ($vat === null) {
+            return;
+        }
+
+        $data['vat_percent'] = $vat->percent;
+        if (!isset($data['vat_title'])) {
+            $data['vat_title'] = $vat->descript;
+        }
     }
 
     /**

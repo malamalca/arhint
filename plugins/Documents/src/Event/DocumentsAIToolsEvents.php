@@ -22,6 +22,7 @@ use Documents\Lib\DocumentsExport;
 use Documents\Lib\InvoicesExport;
 use Documents\Lib\TravelOrdersExport;
 use Documents\Model\Entity\DocumentsClient;
+use Documents\Model\Entity\InvoicesItem;
 use Documents\Model\Entity\TravelOrder;
 
 class DocumentsAIToolsEvents implements EventListenerInterface
@@ -155,23 +156,32 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 'title' => ['type' => 'string', 'description' => 'Invoice title or subject. Required.'],
                 'dat_issue' => [
                     'type' => 'string',
-                    'description' => 'Issue date in YYYY-MM-DD format. Defaults to today.',
+                    'description' => 'Issue date in YYYY-MM-DD format. Required.',
                 ],
                 'dat_service' => [
                     'type' => 'string',
-                    'description' => 'Service/delivery date in YYYY-MM-DD format.',
+                    'description' => 'Service/delivery date in YYYY-MM-DD format. Defaults to the issue date.',
                 ],
                 'dat_expire' => [
                     'type' => 'string',
-                    'description' => 'Payment due date in YYYY-MM-DD format.',
+                    'description' => 'Payment due date in YYYY-MM-DD format. Defaults to the issue date plus '
+                        . 'the payment days of the counter.',
+                ],
+                'pmt_kind' => [
+                    'type' => 'integer',
+                    'description' => self::PMT_KIND_DESCRIPTION,
                 ],
                 'pmt_type' => [
                     'type' => 'string',
-                    'description' => 'Payment type code (e.g. "TRN" for bank transfer).',
+                    'description' => self::PMT_TYPE_DESCRIPTION,
+                ],
+                'pmt_module' => [
+                    'type' => 'string',
+                    'description' => self::PMT_MODULE_DESCRIPTION,
                 ],
                 'pmt_ref' => [
                     'type' => 'string',
-                    'description' => 'Payment reference number.',
+                    'description' => self::PMT_REF_DESCRIPTION,
                 ],
                 'descript' => ['type' => 'string', 'description' => 'Internal notes or description.'],
                 'items' => [
@@ -252,9 +262,9 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                     'description' => 'UUID of the VAT rate (use Documents.get_vat_rates to find valid IDs). Required.',
                 ],
             ],
-            description: 'Appends a line item to an invoice. Invoice totals are recalculated automatically '
-                . 'after save. Call Documents.get_vat_rates first to find the correct vat_id. '
-                . 'Returns the new item id and computed net_total.',
+            description: 'Appends a line item to an invoice. The VAT rate and label of the item follow vat_id. '
+                . 'Invoice totals are recalculated automatically after save. Call Documents.get_vat_rates first '
+                . 'to find the correct vat_id. Returns the new item id, its VAT and totals, and the invoice totals.',
         ));
 
         $toolsList->append(new AITool(
@@ -268,7 +278,8 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 'discount' => ['type' => 'number', 'description' => 'Discount percentage (0–100).'],
                 'vat_id' => ['type' => 'string', 'description' => 'UUID of the VAT rate.'],
             ],
-            description: 'Updates an existing invoice line item. Invoice totals are recalculated automatically.',
+            description: 'Updates an existing invoice line item. A new vat_id also sets the VAT rate and label. '
+                . 'Invoice totals are recalculated automatically.',
         ));
 
         $toolsList->append(new AITool(
@@ -860,7 +871,9 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 'dat_issue',
                 'dat_service',
                 'dat_expire',
+                'pmt_kind',
                 'pmt_type',
+                'pmt_module',
                 'pmt_ref',
                 'descript',
                 'items',
@@ -869,13 +882,42 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         );
         $data['owner_id'] = $currentUser->get('company_id');
         $data['user_id'] = $currentUser->get('id');
-        if (empty($data['dat_issue'])) {
-            $data['dat_issue'] = Date::today();
+        $dateError = $this->fillInvoiceDates($currentUser, $data);
+        if ($dateError !== null) {
+            $event->setResult(['error' => $dateError]);
+
+            return;
+        }
+
+        if (isset($data['pmt_kind'])) {
+            if (!is_numeric($data['pmt_kind']) || !isset(self::PMT_KINDS[(int)$data['pmt_kind']])) {
+                $event->setResult(['error' => 'Invalid pmt_kind. ' . self::PMT_KIND_DESCRIPTION]);
+
+                return;
+            }
+            $data['pmt_kind'] = (int)$data['pmt_kind'];
+        }
+        if (isset($data['pmt_type'])) {
+            $data['pmt_type'] = strtoupper(trim((string)$data['pmt_type']));
+        }
+        $vatIds = array_merge(
+            array_column(is_array($data['items'] ?? null) ? $data['items'] : [], 'vat_id'),
+            array_column(is_array($data['taxes'] ?? null) ? $data['taxes'] : [], 'vat_id'),
+        );
+        $vatError = $this->checkVatIds($currentUser, $vatIds);
+        if ($vatError !== null) {
+            $event->setResult(['error' => $vatError]);
+
+            return;
         }
 
         $associated = [];
         if (!empty($data['items'])) {
-            $data['invoices_items'] = $data['items'];
+            // the discount is optional for the tool, but required by the items table
+            $data['invoices_items'] = array_map(
+                fn($item) => is_array($item) ? $item + ['discount' => 0] : $item,
+                (array)$data['items'],
+            );
             $associated[] = 'InvoicesItems';
         }
         if (!empty($data['taxes'])) {
@@ -962,6 +1004,53 @@ class DocumentsAIToolsEvents implements EventListenerInterface
     }
 
     /**
+     * Checks the issue date of a new invoice and fills the missing service and due date.
+     *
+     * The service date is the issue date; the due date is the issue date plus the payment
+     * days of the counter (`pmt_days`), or the issue date when the counter has none.
+     *
+     * @param mixed $currentUser Current user.
+     * @param array<string, mixed> $data Invoice data, changed in place.
+     * @return string|null Error message, null when the dates are in order.
+     */
+    private function fillInvoiceDates(mixed $currentUser, array &$data): ?string
+    {
+        $issue = $this->parseIsoDate($data['dat_issue'] ?? null);
+        if ($issue === null) {
+            return 'dat_issue is required, in YYYY-MM-DD format. Nothing was saved.';
+        }
+        $data['dat_issue'] = $issue->format('Y-m-d');
+
+        if (empty($data['dat_service'])) {
+            $data['dat_service'] = $data['dat_issue'];
+        }
+        if (empty($data['dat_expire'])) {
+            $counter = empty($data['counter_id'])
+                ? null
+                : $this->findOwnCounter($currentUser, (string)$data['counter_id']);
+            $data['dat_expire'] = $issue->addDays((int)($counter->pmt_days ?? 0))->format('Y-m-d');
+        }
+
+        return null;
+    }
+
+    /**
+     * Parses a date in YYYY-MM-DD format.
+     *
+     * @param mixed $value Value.
+     * @return \Cake\I18n\Date|null
+     */
+    private function parseIsoDate(mixed $value): ?Date
+    {
+        if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return null;
+        }
+        $date = Date::createFromFormat('Y-m-d', $value);
+
+        return $date->format('Y-m-d') === $value ? $date : null;
+    }
+
+    /**
      * Execute Documents.add_invoice_item tool.
      *
      * @param \Cake\Event\Event $event Event object.
@@ -984,6 +1073,13 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             return;
         }
 
+        $vatError = $this->checkVatIds($currentUser, [$arguments['vat_id'] ?? null]);
+        if ($vatError !== null) {
+            $event->setResult(['error' => $vatError]);
+
+            return;
+        }
+
         $itemsTable = TableRegistry::getTableLocator()->get('Documents.InvoicesItems');
         $item = $itemsTable->newEntity([
             'invoice_id' => $invoice->id,
@@ -996,11 +1092,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         ]);
 
         if (!$item->getErrors() && $itemsTable->save($item)) {
-            $event->setResult([
-                'id' => $item->id,
-                'net_total' => $item->get('net_total'),
-                'total' => $item->get('total'),
-            ]);
+            $event->setResult($this->itemResult($item));
         } else {
             $event->setResult(['error' => 'Failed to add invoice item.', 'errors' => $item->getErrors()]);
         }
@@ -1041,13 +1133,18 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             array_flip(['descript', 'qty', 'unit', 'price', 'discount', 'vat_id']),
         );
 
+        if (array_key_exists('vat_id', $updateData)) {
+            $vatError = $this->checkVatIds($currentUser, [$updateData['vat_id']]);
+            if ($vatError !== null) {
+                $event->setResult(['error' => $vatError]);
+
+                return;
+            }
+        }
+
         $itemsTable->patchEntity($item, $updateData);
         if (!$item->getErrors() && $itemsTable->save($item)) {
-            $event->setResult([
-                'id' => $item->id,
-                'net_total' => $item->get('net_total'),
-                'total' => $item->get('total'),
-            ]);
+            $event->setResult($this->itemResult($item));
         } else {
             $event->setResult(['error' => 'Failed to update invoice item.', 'errors' => $item->getErrors()]);
         }
@@ -1084,7 +1181,12 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         if ($itemsTable->delete($item)) {
-            $event->setResult(['success' => true]);
+            $totals = $this->recalculateInvoiceTotals((string)$item->invoice_id);
+            $event->setResult([
+                'success' => true,
+                'invoice_net_total' => $totals['net_total'],
+                'invoice_total' => $totals['total'],
+            ]);
         } else {
             $event->setResult(['error' => 'Failed to delete invoice item.']);
         }
@@ -1734,6 +1836,30 @@ class DocumentsAIToolsEvents implements EventListenerInterface
     /**
      * Kinds of the parties (DocumentsClients) by the name of their association property.
      */
+    /**
+     * Codes of `pmt_kind`, as in the payment fields of the invoice form.
+     */
+    public const PMT_KINDS = [
+        0 => 'document must be paid',
+        1 => 'automatic transaction, no payment needed',
+        2 => 'document paid in full (e.g. paid before it was issued)',
+        3 => 'other, no payment needed',
+    ];
+
+    public const PMT_KIND_DESCRIPTION = 'Payment kind: 0 = document must be paid (default), '
+        . '1 = automatic transaction, no payment needed, 2 = document paid in full (e.g. paid before it '
+        . 'was issued), 3 = other, no payment needed.';
+
+    public const PMT_TYPE_DESCRIPTION = 'Payment reference type: "SI" (Slovenian reference) or "RF" '
+        . '(creditor reference, ISO 11649); empty for none. Not a payment method. On an issued invoice leave '
+        . 'pmt_type, pmt_module and pmt_ref out: the reference is generated from the counter.';
+
+    public const PMT_MODULE_DESCRIPTION = 'Reference model: two digits, the model with "SI" (e.g. "12", "00", '
+        . '"99"), the check digits with "RF".';
+
+    public const PMT_REF_DESCRIPTION = 'Reference content without the type and model, e.g. "0000002026023" '
+        . '(SI12) or "2348231" (RF71); needs pmt_type and pmt_module.';
+
     private const CLIENT_KINDS = ['issuer' => 'II', 'receiver' => 'IV', 'buyer' => 'BY'];
 
     /**
@@ -2291,6 +2417,92 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         } else {
             $event->setResult(['error' => 'Failed to send email.']);
         }
+    }
+
+    /**
+     * Checks that every given VAT rate id is a rate of the user's company.
+     *
+     * @param mixed $currentUser Current user.
+     * @param array<mixed> $vatIds VAT rate ids; empty ones are left to the validation.
+     * @return string|null Error message, null when all are valid.
+     */
+    private function checkVatIds(mixed $currentUser, array $vatIds): ?string
+    {
+        $vatIds = array_values(array_unique(array_filter($vatIds, fn($id) => is_string($id) && $id !== '')));
+        if (!$vatIds) {
+            return null;
+        }
+
+        $found = TableRegistry::getTableLocator()->get('Documents.Vats')->find()
+            ->select(['id'])
+            ->where(['owner_id' => $currentUser->get('company_id'), 'id IN' => $vatIds])
+            ->all()
+            ->extract('id')
+            ->toList();
+        $unknown = array_diff($vatIds, $found);
+
+        return $unknown
+            ? 'Unknown vat_id: ' . implode(', ', $unknown) . '. Use Documents.get_vat_rates. Nothing was saved.'
+            : null;
+    }
+
+    /**
+     * Sums the items of an invoice into its net_total and total.
+     *
+     * The invoice form sums them in InvoicesTable::beforeSave(); an item saved or deleted on
+     * its own does not pass there, so the totals are written here.
+     *
+     * @param string $invoiceId Invoice id.
+     * @return array{net_total: float, total: float}
+     */
+    private function recalculateInvoiceTotals(string $invoiceId): array
+    {
+        $locator = TableRegistry::getTableLocator();
+        $items = $locator->get('Documents.InvoicesItems')->find()->where(['invoice_id' => $invoiceId])->all();
+        if (
+            $items->isEmpty()
+            && $locator->get('Documents.InvoicesTaxes')->exists(['invoice_id' => $invoiceId])
+        ) {
+            // a received invoice is summed from its taxes, which an item does not change
+            $invoice = $locator->get('Documents.Invoices')->get($invoiceId, fields: ['id', 'net_total', 'total']);
+
+            return ['net_total' => (float)$invoice->net_total, 'total' => (float)$invoice->total];
+        }
+
+        $netTotal = 0.0;
+        $total = 0.0;
+        /** @var \Documents\Model\Entity\InvoicesItem $item */
+        foreach ($items as $item) {
+            $netTotal += $item->net_total;
+            $total += $item->total;
+        }
+        $totals = ['net_total' => round($netTotal, 2), 'total' => round($total, 2)];
+        $locator->get('Documents.Invoices')->updateAll($totals, ['id' => $invoiceId]);
+
+        return $totals;
+    }
+
+    /**
+     * Result of a saved invoice item, with the new totals of its invoice.
+     *
+     * @param \Documents\Model\Entity\InvoicesItem $item Saved item.
+     * @return array<string, mixed>
+     */
+    private function itemResult(InvoicesItem $item): array
+    {
+        $totals = $this->recalculateInvoiceTotals((string)$item->invoice_id);
+
+        return [
+            'id' => $item->id,
+            'vat_id' => $item->vat_id,
+            'vat_title' => $item->vat_title,
+            'vat_percent' => $item->vat_percent,
+            'net_total' => $item->net_total,
+            'tax_total' => $item->tax_total,
+            'total' => $item->total,
+            'invoice_net_total' => $totals['net_total'],
+            'invoice_total' => $totals['total'],
+        ];
     }
 
     /**

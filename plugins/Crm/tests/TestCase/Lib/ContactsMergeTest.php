@@ -76,6 +76,7 @@ class ContactsMergeTest extends TestCase
      */
     protected function insert(string $table, array $data): void
     {
+        $data = array_map(fn($value) => is_bool($value) ? (int)$value : $value, $data);
         $this->connection->insertQuery($table, $data)->execute();
     }
 
@@ -124,7 +125,7 @@ class ContactsMergeTest extends TestCase
         $this->insert('documents_clients', ['id' => 'dc-r1', 'contact_id' => self::REMOVE, 'kind' => 'IV', 'title' => 'Person Second']);
         $this->insert('partners', ['id' => 'pa-r1', 'contact_id' => self::REMOVE, 'role' => 'seller', 'created' => '2026-01-01 00:00:00']);
         $this->insert('partners', ['id' => 'pa-r2', 'contact_id' => self::REMOVE, 'role' => 'buyer', 'created' => '2026-01-01 00:00:00']);
-        $this->insert('booking_order_entries', ['id' => 'boe-r1', 'booking_order_id' => BOOKING_ORDER_1, 'account_id' => 'x', 'no' => 99, 'partner_id' => 'pa-r1']);
+        $this->insert('booking_order_entries', ['id' => 'boe-r1', 'booking_order_id' => BOOKING_ORDER_1, 'account_id' => 1, 'no' => 99, 'partner_id' => 'pa-r1']);
         $this->insert('payroll_employees', ['id' => 'pe-r1', 'owner_id' => COMPANY_FIRST, 'name' => 'Second', 'contact_id' => self::REMOVE]);
         $this->insert('projects_authority_cases', ['id' => 'pac-r1', 'project_id' => self::PROJECT, 'title' => 'Case', 'revision' => 1, 'contact_id' => self::REMOVE]);
 

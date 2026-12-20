@@ -156,11 +156,22 @@ class DocumentsMcpEvents implements EventListenerInterface
                 [
                     'counter_id' => $id('Counter id of kind Invoices.'),
                     'title' => $id('Title or subject.'),
-                    'dat_issue' => $date('Issue date, default today'),
-                    'dat_service' => $date('Date of the service or delivery'),
-                    'dat_expire' => $date('Payment due date'),
-                    'pmt_type' => $id('Payment type code, e.g. "TRN" for a bank transfer.'),
-                    'pmt_ref' => $id('Payment reference.'),
+                    'dat_issue' => $date('Issue date'),
+                    'dat_service' => $date('Date of the service or delivery, default the issue date'),
+                    'dat_expire' => $date('Payment due date, default the issue date plus the payment days '
+                        . 'of the counter'),
+                    'pmt_kind' => [
+                        'type' => 'integer',
+                        'enum' => array_keys(DocumentsAIToolsEvents::PMT_KINDS),
+                        'description' => DocumentsAIToolsEvents::PMT_KIND_DESCRIPTION,
+                    ],
+                    'pmt_type' => [
+                        'type' => 'string',
+                        'enum' => ['', 'SI', 'RF'],
+                        'description' => DocumentsAIToolsEvents::PMT_TYPE_DESCRIPTION,
+                    ],
+                    'pmt_module' => $id(DocumentsAIToolsEvents::PMT_MODULE_DESCRIPTION),
+                    'pmt_ref' => $id(DocumentsAIToolsEvents::PMT_REF_DESCRIPTION),
                     'descript' => $id('Internal notes.'),
                     'items' => [
                         'type' => 'array',
@@ -173,7 +184,10 @@ class DocumentsMcpEvents implements EventListenerInterface
                                 'unit' => ['type' => 'string'],
                                 'price' => ['type' => 'number', 'description' => 'Net unit price.'],
                                 'discount' => ['type' => 'number', 'description' => 'Percent 0-100, default 0.'],
-                                'vat_id' => ['type' => 'string', 'description' => 'From get_vat_rates.'],
+                                'vat_id' => [
+                                    'type' => 'string',
+                                    'description' => 'From get_vat_rates; sets the VAT rate and label of the item.',
+                                ],
                             ],
                             'required' => ['descript', 'qty', 'unit', 'price', 'vat_id'],
                         ],
@@ -192,7 +206,7 @@ class DocumentsMcpEvents implements EventListenerInterface
                         ],
                     ],
                 ] + $invoiceClients,
-                ['counter_id', 'title'],
+                ['counter_id', 'title', 'dat_issue'],
             ),
             $this->write(
                 'set_invoice_clients',
@@ -209,7 +223,8 @@ class DocumentsMcpEvents implements EventListenerInterface
                 'add_invoice_item',
                 'Documents.add_invoice_item',
                 'Add an invoice item',
-                'Appends a line item to an invoice; the invoice totals are recalculated.',
+                'Appends a line item to an invoice. The VAT rate and label follow vat_id; the invoice totals are '
+                . 'recalculated and returned.',
                 [
                     'invoice_id' => $id('Invoice id.'),
                     'descript' => $id('Description.'),
@@ -225,7 +240,8 @@ class DocumentsMcpEvents implements EventListenerInterface
                 'update_invoice_item',
                 'Documents.update_invoice_item',
                 'Update an invoice item',
-                'Changes a line item of an invoice (only the given fields); the totals are recalculated.',
+                'Changes a line item of an invoice (only the given fields). A new vat_id also sets the VAT rate '
+                . 'and label; the invoice totals are recalculated and returned.',
                 [
                     'id' => $id('Invoice item id (get_invoice).'),
                     'descript' => $id('Description.'),

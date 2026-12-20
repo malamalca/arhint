@@ -255,6 +255,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $args = [
             'counter_id' => self::COUNTER_INVOICES_RECEIVED,
             'title' => 'Supplier invoice',
+            'dat_issue' => '2025-01-15',
             'issuer_contact_id' => self::CONTACT_PERSON,
         ];
         $event = $this->makeEvent('Documents.create_invoice', $args);
@@ -280,6 +281,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $args = [
             'counter_id' => self::COUNTER_INVOICES_RECEIVED,
             'title' => 'Our invoice',
+            'dat_issue' => '2025-01-15',
             'receiver_contact_id' => self::CONTACT_PERSON,
         ];
         $event = $this->makeEvent('Documents.create_invoice', $args);
@@ -302,6 +304,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $args = [
             'counter_id' => self::COUNTER_INVOICES_RECEIVED,
             'title' => 'Supplier invoice',
+            'dat_issue' => '2025-01-15',
             'issuer_contact_id' => self::CONTACT_OTHER_COMPANY,
         ];
         $event = $this->makeEvent('Documents.create_invoice', $args);
@@ -441,7 +444,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
         $before = $invoices->find()->count();
 
-        $args = ['counter_id' => self::COUNTER_DOCUMENTS, 'title' => 'Offer'];
+        $args = ['counter_id' => self::COUNTER_DOCUMENTS, 'title' => 'Offer', 'dat_issue' => '2025-01-15'];
         $event = $this->makeEvent('Documents.create_invoice', $args);
         $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
 
@@ -582,6 +585,130 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertCount(1, $savedTaxes);
     }
 
+    public function testCreateInvoiceRequiresIssueDate(): void
+    {
+        $invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $before = $invoices->find()->count();
+
+        $args = ['counter_id' => self::COUNTER_INVOICES_RECEIVED, 'title' => 'No date'];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $this->assertStringContainsString('dat_issue', $event->getResult()['error'] ?? '');
+        $this->assertSame($before, $invoices->find()->count());
+    }
+
+    public function testCreateInvoiceFillsServiceAndDueDateFromIssueDate(): void
+    {
+        TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->updateAll(['pmt_days' => 15], ['id' => self::COUNTER_INVOICES_RECEIVED]);
+
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'Dates',
+            'dat_issue' => '2025-01-20',
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $invoice = TableRegistry::getTableLocator()->get('Documents.Invoices')->get($result['id']);
+        $this->assertSame('2025-01-20', $invoice->dat_service->format('Y-m-d'));
+        $this->assertSame('2025-02-04', $invoice->dat_expire->format('Y-m-d'));
+    }
+
+    public function testCreateInvoiceKeepsGivenServiceAndDueDate(): void
+    {
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'Dates',
+            'dat_issue' => '2025-01-20',
+            'dat_service' => '2025-01-10',
+            'dat_expire' => '2025-03-01',
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $invoice = TableRegistry::getTableLocator()->get('Documents.Invoices')->get($result['id']);
+        $this->assertSame('2025-01-10', $invoice->dat_service->format('Y-m-d'));
+        $this->assertSame('2025-03-01', $invoice->dat_expire->format('Y-m-d'));
+    }
+
+    public function testCreateInvoiceStoresPaymentKind(): void
+    {
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'Paid',
+            'dat_issue' => '2025-01-20',
+            'pmt_kind' => 2,
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $invoice = TableRegistry::getTableLocator()->get('Documents.Invoices')->get($result['id']);
+        $this->assertSame(2, $invoice->pmt_kind);
+    }
+
+    public function testCreateInvoiceRejectsUnknownPaymentKind(): void
+    {
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'Paid',
+            'dat_issue' => '2025-01-20',
+            'pmt_kind' => 7,
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $this->assertStringContainsString('pmt_kind', $event->getResult()['error'] ?? '');
+    }
+
+    public function testCreateInvoiceItemsTakeTheVatRate(): void
+    {
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'VAT',
+            'dat_issue' => '2025-01-20',
+            'items' => [
+                ['descript' => 'Work', 'qty' => 2, 'unit' => 'h', 'price' => 50, 'vat_id' => self::VAT_22],
+            ],
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $locator = TableRegistry::getTableLocator();
+        $item = $locator->get('Documents.InvoicesItems')->find()->where(['invoice_id' => $result['id']])->first();
+        $this->assertEquals(22, $item->vat_percent);
+        $this->assertSame('22 %', $item->vat_title);
+        $invoice = $locator->get('Documents.Invoices')->get($result['id']);
+        $this->assertEquals(100, $invoice->net_total);
+        $this->assertEquals(122, $invoice->total);
+    }
+
+    public function testCreateInvoiceRejectsUnknownVat(): void
+    {
+        $args = [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED,
+            'title' => 'VAT',
+            'dat_issue' => '2025-01-20',
+            'items' => [
+                ['descript' => 'Work', 'qty' => 1, 'unit' => 'h', 'price' => 50,
+                    'vat_id' => '00000000-0000-4000-8000-000000000000'],
+            ],
+        ];
+        $event = $this->makeEvent('Documents.create_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.create_invoice', $args);
+
+        $this->assertStringContainsString('vat_id', $event->getResult()['error'] ?? '');
+    }
+
     // -------------------------------------------------------------------------
     // add_invoice_item
     // -------------------------------------------------------------------------
@@ -615,6 +742,58 @@ class DocumentsAIToolsEventsTest extends TestCase
         $result = $event->getResult();
         $this->assertIsArray($result);
         $this->assertArrayHasKey('id', $result);
+    }
+
+    public function testAddInvoiceItemTakesTheVatRateAndUpdatesTheInvoiceTotals(): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $items = $locator->get('Documents.InvoicesItems');
+        $expectedNet = 100.0;
+        $expectedTotal = 122.0;
+        foreach ($items->find()->where(['invoice_id' => self::INVOICE_ISSUED]) as $existing) {
+            $expectedNet += $existing->net_total;
+            $expectedTotal += $existing->total;
+        }
+
+        $args = [
+            'invoice_id' => self::INVOICE_ISSUED,
+            'descript' => 'Work',
+            'qty' => 2,
+            'unit' => 'h',
+            'price' => 50,
+            'vat_id' => self::VAT_22,
+        ];
+        $event = $this->makeEvent('Documents.add_invoice_item', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.add_invoice_item', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result, json_encode($result, JSON_THROW_ON_ERROR));
+        $this->assertEquals(22, $result['vat_percent']);
+        $this->assertEquals(122, $result['total']);
+
+        $item = $items->get($result['id']);
+        $this->assertEquals(22, $item->vat_percent);
+        $this->assertSame('22 %', $item->vat_title);
+
+        $invoice = $locator->get('Documents.Invoices')->get(self::INVOICE_ISSUED);
+        $this->assertEqualsWithDelta($expectedNet, (float)$invoice->net_total, 0.001);
+        $this->assertEqualsWithDelta($expectedTotal, (float)$invoice->total, 0.001);
+    }
+
+    public function testAddInvoiceItemRejectsUnknownVat(): void
+    {
+        $args = [
+            'invoice_id' => self::INVOICE_ISSUED,
+            'descript' => 'Work',
+            'qty' => 1,
+            'unit' => 'h',
+            'price' => 50,
+            'vat_id' => '00000000-0000-4000-8000-000000000000',
+        ];
+        $event = $this->makeEvent('Documents.add_invoice_item', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.add_invoice_item', $args);
+
+        $this->assertStringContainsString('vat_id', $event->getResult()['error'] ?? '');
     }
 
     // -------------------------------------------------------------------------

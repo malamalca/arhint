@@ -202,6 +202,7 @@ class DocumentsMcpEventsTest extends TestCase
         $result = $this->callTool('create_invoice', [
             'counter_id' => self::COUNTER_DOCUMENTS,
             'title' => 'Offer',
+            'dat_issue' => '2025-01-15',
             'dry_run' => false,
         ]);
 
@@ -217,6 +218,7 @@ class DocumentsMcpEventsTest extends TestCase
         $result = $this->callTool('create_invoice', [
             'counter_id' => self::COUNTER_INVOICES_RECEIVED,
             'title' => 'No',
+            'dat_issue' => '2025-01-15',
             'dry_run' => false,
         ], McpGrant::SCOPE_READ);
 
