@@ -283,4 +283,30 @@ class ContactsMergeTest extends TestCase
         // other owner
         $this->assertNull($merger->findDuplicates(self::OTHER_OWNER_COMPANY, 'T'));
     }
+
+    /**
+     * Test references from foreign keys which are not listed in ContactsMerge::REFERENCES
+     *
+     * @return void
+     */
+    public function testMergeMovesUnknownForeignKeys(): void
+    {
+        $this->connection->execute('DROP TABLE IF EXISTS tmp_merge_fk');
+        $this->connection->execute(
+            'CREATE TABLE tmp_merge_fk (id CHAR(36) NOT NULL PRIMARY KEY, contact_id CHAR(36) NOT NULL, ' .
+            'CONSTRAINT tmp_merge_fk_contact FOREIGN KEY (contact_id) REFERENCES contacts (id)) ' .
+            'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+        );
+        try {
+            $this->insert('tmp_merge_fk', ['id' => 'fk-1', 'contact_id' => self::REMOVE]);
+
+            $merger = new ContactsMerge($this->Contacts);
+            $merger->merge($this->Contacts->get(self::KEEP), $this->Contacts->get(self::REMOVE));
+
+            $this->assertFalse($this->Contacts->exists(['id' => self::REMOVE]));
+            $this->assertEquals([self::KEEP], $this->column('tmp_merge_fk', 'contact_id', ['id' => 'fk-1']));
+        } finally {
+            $this->connection->execute('DROP TABLE IF EXISTS tmp_merge_fk');
+        }
+    }
 }

@@ -6,6 +6,7 @@ namespace Crm\Controller;
 use Cake\Core\Configure;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Cake\Log\Log;
 use Cake\ORM\TableRegistry;
 use Crm\Lib\ContactsMerge;
 use RuntimeException;
@@ -286,7 +287,17 @@ class ContactsController extends AppController
 
                 return $this->redirect(['action' => 'view', $keep->id, '?' => ['kind' => $keep->kind]]);
             } catch (RuntimeException $e) {
-                $this->Flash->error($e->getMessage());
+                if (get_class($e) === RuntimeException::class) {
+                    // validation errors of ContactsMerge
+                    $this->Flash->error($e->getMessage());
+                } else {
+                    Log::error(sprintf('Merging contacts %s into %s failed: %s', $remove->id, $keep->id, $e));
+                    $this->Flash->error(__d(
+                        'crm',
+                        'Contacts could not be merged: {0}',
+                        strtok(trim($e->getMessage()), "\n"),
+                    ));
+                }
             }
         }
 

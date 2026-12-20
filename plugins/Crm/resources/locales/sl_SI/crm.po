@@ -696,6 +696,10 @@ msgstr "Podjetja uporabnikov aplikacije ni mogoče združiti."
 msgid "Suggested potential duplicates (same tax number or exactly the same title). Click \"Next\" to continue or select other contacts."
 msgstr "Predlagana potencialna dvojnika (enaka davčna številka ali povsem enak naziv). Kliknite »Naprej« za nadaljevanje ali izberite druga kontakta."
 
+#: plugins/Crm/src/Controller/ContactsController.php
+msgid "Contacts could not be merged: {0}"
+msgstr "Kontaktov ni bilo mogoče združiti: {0}"
+
 #~ msgid "State"
 #~ msgstr "Država"
 

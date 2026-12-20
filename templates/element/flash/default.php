@@ -8,6 +8,6 @@ if (!isset($params['escape']) || $params['escape'] !== false) {
 }
 
 
-$this->Lil->jsReady(sprintf('new M.Toast({text: "%s"});', $message));
+$this->Lil->jsReady(sprintf('new M.Toast({text: %s});', json_encode($message, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)));
 ?>
 

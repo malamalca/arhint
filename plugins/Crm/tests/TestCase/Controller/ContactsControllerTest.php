@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crm\Test\TestCase\Controller;
 
+use Cake\Datasource\ConnectionManager;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -407,5 +408,42 @@ class ContactsControllerTest extends TestCase
         $this->get('/crm/contacts/merge?kind=T');
         $this->assertResponseOk();
         $this->assertResponseNotContains('suggested-duplicates');
+    }
+
+    /**
+     * Test merge method: database error is shown in a valid javascript string
+     *
+     * @return void
+     */
+    public function testMergeDatabaseError()
+    {
+        $keep = '49a90cfe-fda4-49ca-b7ec-ca50783b5a42';
+        $remove = '49a90cfe-fda4-49ca-b7ec-ca50783b5a45';
+
+        // a trigger makes delete of contact fail with a multiline database error
+        $connection = ConnectionManager::get('test');
+        $connection->execute('DROP TRIGGER IF EXISTS tmp_merge_fail');
+        $connection->execute("CREATE TRIGGER tmp_merge_fail BEFORE DELETE ON contacts FOR EACH ROW " .
+            "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Line \"one\"\nline two'");
+        try {
+            $this->login(USER_ADMIN);
+            $this->enableCsrfToken();
+            $this->enableSecurityToken();
+            $this->setUnlockedFields(['keep', 'confirm']);
+
+            $this->post('/crm/contacts/merge', [
+                'contact_a' => $keep,
+                'contact_b' => $remove,
+                'keep' => $keep,
+                'confirm' => '1',
+            ]);
+            $this->assertResponseOk();
+            $this->assertResponseContains('new M.Toast({text: "');
+            $this->assertResponseContains('Line &quot;one&quot;');
+            $this->assertResponseNotContains("line two");
+            $this->assertTrue(TableRegistry::getTableLocator()->get('Crm.Contacts')->exists(['id' => $remove]));
+        } finally {
+            $connection->execute('DROP TRIGGER IF EXISTS tmp_merge_fail');
+        }
     }
 }

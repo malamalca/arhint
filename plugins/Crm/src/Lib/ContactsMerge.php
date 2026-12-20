@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crm\Lib;
 
 use Cake\Database\Connection;
+use Cake\Database\Driver\Mysql;
 use Cake\ORM\TableRegistry;
 use Crm\Model\Entity\Contact;
 use Crm\Model\Table\ContactsTable;
@@ -208,7 +209,7 @@ class ContactsMerge
                 $this->mergeSubitems($table, $keep->id, $remove->id);
             }
 
-            foreach (self::REFERENCES as [$table, $column]) {
+            foreach ($this->references() as [$table, $column]) {
                 $this->updateReference($table, $column, $remove->id, $keep->id);
             }
 
@@ -395,6 +396,41 @@ class ContactsMerge
             ->set([$column => $to])
             ->where([$column => $from])
             ->execute();
+    }
+
+    /**
+     * Returns columns which reference a contact: known references and all foreign keys to contacts
+     * found in the database, so references added later are moved too.
+     *
+     * @return array<array{0: string, 1: string}>
+     */
+    protected function references(): array
+    {
+        $references = self::REFERENCES;
+
+        if ($this->connection->getDriver() instanceof Mysql) {
+            $foreignKeys = $this->connection->selectQuery(
+                ['table_name' => 'TABLE_NAME', 'column_name' => 'COLUMN_NAME'],
+                'information_schema.KEY_COLUMN_USAGE',
+            )
+                ->where([
+                    'TABLE_SCHEMA' => $this->connection->getDriver()->config()['database'],
+                    'REFERENCED_TABLE_NAME' => 'contacts',
+                    'REFERENCED_COLUMN_NAME' => 'id',
+                ])
+                ->execute()
+                ->fetchAll('assoc');
+
+            $skip = array_merge(array_keys(self::SUBITEMS), ['contacts_search_index']);
+            foreach ($foreignKeys as $foreignKey) {
+                $reference = [(string)$foreignKey['table_name'], (string)$foreignKey['column_name']];
+                if (!in_array($reference[0], $skip, true) && !in_array($reference, $references, true)) {
+                    $references[] = $reference;
+                }
+            }
+        }
+
+        return $references;
     }
 
     /**
