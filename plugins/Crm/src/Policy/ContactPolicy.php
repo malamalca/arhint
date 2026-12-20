@@ -36,6 +36,18 @@ class ContactPolicy
     }
 
     /**
+     * Authorize merge action. Contact can be merged by users who can edit it.
+     *
+     * @param \App\Model\Entity\User $user User
+     * @param \Crm\Model\Entity\Contact $contact Contact
+     * @return bool
+     */
+    public function canMerge(User $user, Contact $contact): bool
+    {
+        return $this->canEdit($user, $contact);
+    }
+
+    /**
      * Authorize delete action
      *
      * @param \App\Model\Entity\User $user User

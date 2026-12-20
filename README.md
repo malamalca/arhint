@@ -35,7 +35,29 @@ not root) `bin/deploy.sh`, or `bin/deploy.sh --pull` to pull first. It runs
 `arhint.service` and `arhint-*.service` (oneshot units of timers excepted), runs as
 `www-data` the migrations of the app and of every plugin (`--no-lock`),
 `cache clear_all` and `schema_cache clear`, reloads `php8.4-fpm` (else
-`apache2`) for opcache and starts the units again. Settings: `APP_USER`, `PHP_BIN`,
+`apache2`) for opcache and starts the units again. The timers `arhint.timer` and
+`arhint-*.timer` are paused meanwhile, so no job starts during the migrations; a
+job that is already running is left to finish (with a warning). Settings: `APP_USER`, `PHP_BIN`,
 `PHP_FPM`, `COMPOSER`, `APP_NAME`, `WORKERS` (units to restart instead of the
 discovered ones), `PLUGINS`; options in `bin/deploy.sh --help`. A
 queue worker started outside systemd must be restarted by hand.
+
+### Hourly heartbeat
+
+`bin/cake hourly` sends the hourly e-mails and then runs the hourly work: the
+mail fetch of Documents (`Documents.mailFetch`), the knowledge base of Projects
+and the MCP cleanup. Nothing in the app starts it; install the systemd timer in
+`config/systemd/` (set `WorkingDirectory` and the PHP path in the service first):
+
+```sh
+sudo cp config/systemd/arhint-hourly.service config/systemd/arhint-hourly.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now arhint-hourly.timer
+sudo systemctl start arhint-hourly.service   # one run now
+journalctl -u arhint-hourly -n 50
+```
+
+It runs as `www-data`; never run `bin/cake hourly` as root, or the lock files in
+`tmp/` become root's and the hourly work is skipped without a message. The
+service is oneshot, so `bin/deploy.sh` does not restart it; it pauses the timer
+during the deployment, and a run missed meanwhile follows when the timer resumes.

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Lib\AIAssistant;
 use ArrayObject;
 use Cake\Core\Configure;
 use Cake\Event\Event;
@@ -11,10 +10,7 @@ use Cake\Event\EventManager;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
-use Cake\Routing\Router;
 use Cake\View\Exception\MissingTemplateException;
-use Cake\View\Helper\FormHelper;
-use Cake\View\View;
 
 /**
  * Static content controller
@@ -122,64 +118,6 @@ class PagesController extends AppController
     {
         $this->Authorization->skipAuthorization();
 
-        // The conversation stays in the session, so returning to the dashboard continues it.
-        // The chat window is restored from the transcript; "Clear" starts a new conversation.
-        $session = $this->request->getSession();
-        $aiTranscript = (array)($session->read('AIAssistant.transcript') ?? []);
-        $aiPendingJobId = (string)$session->read('AIAssistant.pendingJobId');
-
-        $aiPanel = null;
-        $aiConfig = $this->hasCurrentUser() ? $this->getCurrentUser()->getProperty('ai_assistant') : null;
-        // Without a configured provider the assistant is not available to the user, so no panel is shown.
-        if ($aiConfig && !empty($aiConfig->provider)) {
-            if (!(new AIAssistant($this->getCurrentUser()))->isAvailable()) {
-                $formAi =
-                    '<div class="ai-assistant-warning">' .
-                    '<p>' . __('AI assistant host is currently not available.') . '</p>' .
-                    '</div>';
-            } else {
-                $FormHelper = new FormHelper(new View());
-                $formAi =
-                    '<div id="AIAssistantMessages" class="ai-assistant-messages"></div>' .
-                    '<script type="application/json" id="AIAssistantTranscript">' .
-                    json_encode(
-                        $aiTranscript,
-                        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE,
-                    ) .
-                    '</script>' .
-                    $FormHelper->create(
-                        null,
-                        ['url' => ['controller' => 'Ai', 'action' => 'chat'], 'id' => 'AIAssistantForm'],
-                    ) .
-                    $FormHelper->textarea(
-                        'message',
-                        ['id' => 'AIAssistantInput', 'placeholder' => __('Ask your AI assistant...'), 'rows' => 2],
-                    ) .
-                    '<div class="ai-assistant-actions">' .
-                    $FormHelper->button(__('Send'), ['id' => 'AIAssistantSend']) .
-                    ' <a href="#" id="AIAssistantClear" class="btn-small">' . __('Clear') . '</a>' .
-                    '</div>' .
-                    $FormHelper->end();
-            }
-
-            $aiPanel = [
-                'params' => [
-                    'class' => 'dashboard-panel',
-                    'id' => 'DashboardAIAssistant',
-                    'data-chat-url' => Router::url(['controller' => 'Ai', 'action' => 'chat']),
-                    'data-chat-status-url' => Router::url(['controller' => 'Ai', 'action' => 'chatStatus']),
-                    'data-clear-url' => Router::url(['controller' => 'Ai', 'action' => 'clearHistory']),
-                    'data-worker-status-url' => Router::url(['controller' => 'Ai', 'action' => 'workerStatus']),
-                    'data-pending-job-id' => $aiPendingJobId,
-                ],
-                'lines' => [
-                    '<h5>' . __('AI Assistant') . '</h5>',
-                    '<p>' . __('Ask your AI assistant to help you with various tasks.') . '</p>',
-                    '<p>' . $formAi . '</p>',
-                ],
-            ];
-        }
-
         $dashboardPanels = [
             'title' => '&nbsp;',
             'menu' => [
@@ -211,7 +149,7 @@ class PagesController extends AppController
                     ],
                 ],
             ],
-            'panels' => $aiPanel ? ['ai-assistant' => $aiPanel] : [],
+            'panels' => [],
         ];
 
         $event = new Event('App.dashboard', $this, ['panels' => new ArrayObject($dashboardPanels)]);

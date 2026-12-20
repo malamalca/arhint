@@ -1,0 +1,23 @@
+# Hourly heartbeat of ARHINT: `bin/cake hourly` sends the hourly e-mails and then runs the
+# hourly work (mail fetch of Documents, knowledge base of Projects, MCP cleanup).
+# Started by arhint-hourly.timer; install both, see README.md (Hourly heartbeat).
+#
+# Set WorkingDirectory to the checkout and ExecStart to the PHP of the server.
+
+[Unit]
+Description=ARHINT hourly heartbeat
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The owner of the web server, so cache, tmp/ locks and uploads keep one owner.
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/arhint
+ExecStart=/usr/bin/php bin/cake.php hourly
+# HeartBeatCommand ends with exit code 1 even when it worked.
+SuccessExitStatus=1
+# The knowledge base update may take up to Projects.KnowledgeBase.maxSeconds (2400 s).
+TimeoutStartSec=3600
+Nice=10

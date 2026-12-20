@@ -46,6 +46,9 @@ if ($contactsLogs->count() > 0) {
             case 'E':
                 $logIcon = 'mail_outline';
                 break;
+            case 'M':
+                $logIcon = 'merge_type';
+                break;
             default:
                 $logIcon = 'chat_bubble_outline';
         }

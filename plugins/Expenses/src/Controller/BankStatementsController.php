@@ -153,7 +153,11 @@ class BankStatementsController extends AppController
         }
         if ($result['skipped'] !== []) {
             $this->Flash->set(count($files) > 1
-                ? __d('expenses', 'Already imported, skipped: {0}.', implode(', ', array_column($result['skipped'], 'no')))
+                ? __d(
+                    'expenses',
+                    'Already imported, skipped: {0}.',
+                    implode(', ', array_column($result['skipped'], 'no')),
+                )
                 : __d('expenses', 'This bank statement has already been imported.'));
         }
 

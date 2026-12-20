@@ -1,0 +1,13 @@
+# Runs arhint-hourly.service every hour; see README.md (Hourly heartbeat).
+
+[Unit]
+Description=Run the ARHINT hourly heartbeat every hour
+
+[Timer]
+OnCalendar=hourly
+# A run missed while the server was off runs once at boot.
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

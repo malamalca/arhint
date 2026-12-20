@@ -7,6 +7,8 @@ use Cake\Core\Configure;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\ORM\TableRegistry;
+use Crm\Lib\ContactsMerge;
+use RuntimeException;
 use SoapClient;
 use SoapFault;
 
@@ -197,6 +199,97 @@ class ContactsController extends AppController
 
             return $this->redirect(['action' => 'view', $id]);
         }
+    }
+
+    /**
+     * Merge method. Step 1 selects two contacts, step 2 picks the kept contact and field values,
+     * POST merges contacts.
+     *
+     * @return \Cake\Http\Response|null
+     */
+    public function merge(): ?Response
+    {
+        $request = $this->getRequest();
+
+        $kind = strtoupper((string)$request->getQuery('kind', $request->getData('kind', 'T')));
+        if (!in_array($kind, ['T', 'C'])) {
+            $kind = 'T';
+        }
+
+        $idA = (string)$request->getData('contact_a', $request->getQuery('contact_a', ''));
+        $idB = (string)$request->getData('contact_b', $request->getQuery('contact_b', ''));
+
+        $contain = ['Companies', 'ContactsEmails', 'ContactsPhones', 'ContactsAddresses', 'ContactsAccounts'];
+
+        /** @var \Crm\Model\Entity\Contact|null $contactA */
+        $contactA = $idA ? $this->Contacts->find()->where(['Contacts.id' => $idA])->contain($contain)->first() : null;
+        /** @var \Crm\Model\Entity\Contact|null $contactB */
+        $contactB = $idB ? $this->Contacts->find()->where(['Contacts.id' => $idB])->contain($contain)->first() : null;
+
+        if (($idA && !$contactA) || ($idB && !$contactB)) {
+            throw new NotFoundException(__d('crm', 'Contact does not exist.'));
+        }
+
+        foreach ([$contactA, $contactB] as $contact) {
+            if ($contact) {
+                $this->Authorization->authorize($contact, 'merge');
+                $kind = $contact->kind;
+            }
+        }
+        if (!$contactA && !$contactB) {
+            $this->Authorization->skipAuthorization();
+        }
+
+        $merger = new ContactsMerge($this->Contacts);
+        $step = 1;
+
+        // suggest a pair of potential duplicates; the user confirms it with "Next"
+        $suggested = false;
+        if (!$contactA && !$contactB) {
+            $pair = $merger->findDuplicates((string)$this->getCurrentUser()->get('company_id'), $kind);
+            if ($pair) {
+                $contactA = $this->Contacts->get($pair[0]);
+                $contactB = $this->Contacts->get($pair[1]);
+                $suggested = true;
+            }
+        }
+
+        if ($contactA && $contactB && !$suggested) {
+            $error = $merger->validate($contactA, $contactB);
+            if ($error) {
+                $this->Flash->error($error);
+            } else {
+                $step = 2;
+            }
+        }
+
+        if ($step == 2 && $request->is(['post', 'put'])) {
+            $keepId = (string)$request->getData('keep');
+            if (!in_array($keepId, [$contactA->id, $contactB->id], true)) {
+                throw new NotFoundException(__d('crm', 'Invalid contact to keep.'));
+            }
+            [$keep, $remove] = $keepId === $contactA->id ? [$contactA, $contactB] : [$contactB, $contactA];
+
+            $sources = array_filter(
+                (array)$request->getData('fields'),
+                fn($source) => in_array($source, [$contactA->id, $contactB->id], true),
+            );
+
+            try {
+                $merger->merge($keep, $remove, $sources, $this->getCurrentUser()->get('id'));
+                $this->Flash->success(__d('crm', 'Contacts have been merged.'));
+
+                return $this->redirect(['action' => 'view', $keep->id, '?' => ['kind' => $keep->kind]]);
+            } catch (RuntimeException $e) {
+                $this->Flash->error($e->getMessage());
+            }
+        }
+
+        $fields = ContactsMerge::fields($kind);
+
+        $this->set(compact('step', 'kind', 'contactA', 'contactB', 'fields', 'suggested'));
+
+        return null;
     }
 
     /**

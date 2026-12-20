@@ -6,6 +6,7 @@ namespace App\Test\TestCase\Controller\Mcp;
 use App\Test\TestCase\Mcp\McpTestTrait;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\LogTestTrait;
 use Cake\TestSuite\TestCase;
 use stdClass;
 
@@ -16,6 +17,7 @@ use stdClass;
 class OAuthControllerTest extends TestCase
 {
     use IntegrationTestTrait;
+    use LogTestTrait;
     use McpTestTrait;
 
     protected const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
@@ -189,6 +191,25 @@ class OAuthControllerTest extends TestCase
         ]);
 
         $this->assertResponseCode(400);
+    }
+
+    public function testFailedRefreshIsLogged(): void
+    {
+        $this->setupLog(['warning']);
+        $clientId = $this->registerClient();
+
+        $this->tokenRequest([
+            'grant_type' => 'refresh_token',
+            'client_id' => $clientId,
+            'refresh_token' => 'not-a-token',
+        ]);
+
+        $this->assertResponseCode(400);
+        $this->assertLogMessageContains(
+            'warning',
+            'MCP token request failed: grant_type refresh_token, client ' . $clientId
+                . ': invalid_grant (The refresh token is invalid.) Hint: Cannot decrypt the refresh token',
+        );
     }
 
     public function testRegistrationRejectsBadRedirects(): void

@@ -26,6 +26,12 @@
       <directory>plugins/Calendar/tests/TestCase/</directory>
     </testsuite>
   </testsuites>
+  <!-- ChromaDB tests need a live vector DB server; run them with the "group chromadb" option of phpunit -->
+  <groups>
+    <exclude>
+      <group>chromadb</group>
+    </exclude>
+  </groups>
   <extensions>
     <bootstrap class="Cake\TestSuite\Fixture\Extension\PHPUnitExtension"/>
   </extensions>

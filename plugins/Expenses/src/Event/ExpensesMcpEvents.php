@@ -150,8 +150,8 @@ class ExpensesMcpEvents implements EventListenerInterface
                 'Imports a bank statement from an ISO 20022 camt.053 XML file, as the import form of the '
                 . 'application does. Pass the XML text in xml, or the file as base64 in xml_base64; a ZIP archive '
                 . 'of statements (base64) imports each of its XML files and skips the ones already imported. '
-                . 'A single statement already imported (same number) is refused. The dry run parses and checks the file and shows '
-                . 'the statement and its transactions. Needs the editor role.',
+                . 'A single statement already imported (same number) is refused. The dry run parses and '
+                . 'checks the file and shows the statement and its transactions. Needs the editor role.',
                 fn(array $args, User $user): array => $this->importStatement($args, $user),
                 [
                     'xml' => ['type' => 'string', 'description' => 'Content of the camt.053 XML file.'],

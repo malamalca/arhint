@@ -53,6 +53,16 @@ if (!empty($job)) {
                     'confirm' => __d('crm', 'Are you sure you want to delete this contact?'),
                 ],
             ],
+            'merge' => [
+                'title' => __d('crm', 'Merge'),
+                'visible' => $this->getCurrentUser()->can('merge', $contact),
+                'url' => [
+                    'plugin' => 'Crm',
+                    'controller' => 'Contacts',
+                    'action' => 'merge',
+                    '?' => ['kind' => $contact->kind, 'contact_a' => $contact->id],
+                ],
+            ],
 
             'add' => [
                 'title' => __d('crm', 'Add'),

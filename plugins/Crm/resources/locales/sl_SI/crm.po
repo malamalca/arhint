@@ -592,6 +592,106 @@ msgstr "Nalepka ali obrazec"
 msgid "Print"
 msgstr "Tiskaj"
 
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Are you sure you want to merge these contacts? The other contact will be deleted."
+msgstr "Ste prepričani, da želite združiti kontakta? Drugi kontakt bo izbrisan."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Back"
+msgstr "Nazaj"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Choose the contact to keep and the value of each field. All documents, invoices, logs, emails, phones, addresses and accounts of the other contact will be moved to the kept contact and the other contact will be deleted."
+msgstr "Izberite kontakt, ki ga želite ohraniti, in vrednost vsakega polja. Vsi dokumenti, računi, zapisi, emaili, telefoni, naslovi in bančni računi drugega kontakta bodo preneseni na ohranjeni kontakt, drugi kontakt pa bo izbrisan."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Contact does not exist."
+msgstr "Kontakt ne obstaja."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Contacts belong to different owners."
+msgstr "Kontakta pripadata različnima lastnikoma."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Contacts have been merged."
+msgstr "Kontakta sta bila združena."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "First Contact"
+msgstr "Prvi kontakt"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Invalid contact to keep."
+msgstr "Neveljaven kontakt za ohranitev."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Keep Contact"
+msgstr "Ohrani kontakt"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Merge"
+msgstr "Združi"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Merge Contacts"
+msgstr "Združevanje kontaktov"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Merge log could not be saved."
+msgstr "Zapisa o združitvi ni bilo mogoče shraniti."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Merged contact could not be deleted."
+msgstr "Združenega kontakta ni bilo mogoče izbrisati."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Merged contact could not be saved."
+msgstr "Združenega kontakta ni bilo mogoče shraniti."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Merged with contact \"{0}\" ({1})."
+msgstr "Združeno s kontaktom \"{0}\" ({1})."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "No"
+msgstr "Ne"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Yes"
+msgstr "Da"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Only contacts of the same kind can be merged."
+msgstr "Združiti je mogoče samo kontakta iste vrste."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Persons"
+msgstr "Osebe"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Please select two contacts."
+msgstr "Izberite dva kontakta."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Please select two different contacts."
+msgstr "Izberite dva različna kontakta."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Second Contact"
+msgstr "Drugi kontakt"
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Select two duplicate contacts. In the next step you will choose which values are kept."
+msgstr "Izberite dva podvojena kontakta. V naslednjem koraku boste izbrali, katere vrednosti se ohranijo."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "The company of application users cannot be merged."
+msgstr "Podjetja uporabnikov aplikacije ni mogoče združiti."
+
+#: plugins/Crm/templates/Contacts/merge.php
+msgid "Suggested potential duplicates (same tax number or exactly the same title). Click \"Next\" to continue or select other contacts."
+msgstr "Predlagana potencialna dvojnika (enaka davčna številka ali povsem enak naziv). Kliknite »Naprej« za nadaljevanje ali izberite druga kontakta."
+
 #~ msgid "State"
 #~ msgstr "Država"
 

@@ -27,8 +27,7 @@ class RekImport
 {
     /**
      * Income types (vrsta dohodka) and the Payroll field they are booked to.
-     *
-     * @var array<string, string>
+     * Numeric string keys are cast to int by PHP.
      */
     public const INCOME_TYPES = [
         '1101' => 'gross',
@@ -73,7 +72,9 @@ class RekImport
         $netReported = null;
 
         foreach ($items as $item) {
-            /** @var \DOMElement $item */
+            if (!$item instanceof DOMElement) {
+                continue;
+            }
             foreach (self::children($item, 'IncomeTax') as $incomeTax) {
                 $type = self::text($incomeTax, 'A051') ?? '';
                 $income = self::amount($incomeTax, 'A052');
@@ -130,11 +131,13 @@ class RekImport
         }
 
         $start = self::period(self::text($header, 'F011Start'));
-        $end = self::period(self::text($header, 'F011End')) ?? $start;
         $paymentDate = self::text($header, 'F012');
         if ($start === null) {
             $paymentDay = $paymentDate !== null ? Date::parseDate($paymentDate, 'yyyy-MM-dd') : null;
-            $start = $end = ($paymentDay ?? Date::today())->startOfMonth();
+            $start = ($paymentDay ?? Date::today())->startOfMonth();
+            $end = $start;
+        } else {
+            $end = self::period(self::text($header, 'F011End')) ?? $start;
         }
         $period = $start->format('m/Y') === $end->format('m/Y')
             ? $start->format('m/Y')

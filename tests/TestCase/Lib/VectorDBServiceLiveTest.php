@@ -10,6 +10,7 @@ use Exception;
 use PHPUnit\Framework\Attributes\Group;
 
 #[Group('live')]
+#[Group('chromadb')]
 class VectorDBServiceLiveTest extends TestCase
 {
     private const DEFAULT_HOST = '192.168.88.30:8001';

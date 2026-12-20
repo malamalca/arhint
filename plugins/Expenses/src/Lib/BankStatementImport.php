@@ -6,6 +6,7 @@ namespace Expenses\Lib;
 use Cake\I18n\DateTime;
 use Cake\ORM\TableRegistry;
 use DOMDocument;
+use DOMNode;
 use DOMXPath;
 use Genkgo\Camt\Config;
 use Genkgo\Camt\DTO\Balance;
@@ -78,7 +79,11 @@ class BankStatementImport
                 }
                 $size = (int)($stat['size'] ?? 0);
                 $total += $size;
-                if (count($files) >= self::MAX_ZIP_FILES || $size > self::MAX_XML_BYTES || $total > self::MAX_ZIP_BYTES) {
+                if (
+                    count($files) >= self::MAX_ZIP_FILES
+                    || $size > self::MAX_XML_BYTES
+                    || $total > self::MAX_ZIP_BYTES
+                ) {
                     throw new RuntimeException(__d('expenses', 'The ZIP file has too many or too large files.'));
                 }
                 // Read through a stream with a limit: the size in the archive header may be false.
@@ -180,7 +185,11 @@ class BankStatementImport
             }
             $result['errors'][] = [
                 'file' => $item['file'],
-                'message' => __d('expenses', 'The statement could not be saved. Errors: {0}', json_encode($errors) ?: '[]'),
+                'message' => __d(
+                    'expenses',
+                    'The statement could not be saved. Errors: {0}',
+                    json_encode($errors) ?: '[]',
+                ),
             ];
         }
 
@@ -197,13 +206,20 @@ class BankStatementImport
     public function purposes(string $xmlContent): array
     {
         $dom = new DOMDocument();
-        if (!@$dom->loadXML($xmlContent, LIBXML_NONET)) {
+        $previous = libxml_use_internal_errors(true);
+        $loaded = trim($xmlContent) !== '' && $dom->loadXML($xmlContent, LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (!$loaded) {
             return [];
         }
         $xpath = new DOMXPath($dom);
         $purposes = [];
         $entries = $xpath->query('//*[local-name()="Stmt"][1]/*[local-name()="Ntry"]');
         foreach ($entries ?: [] as $entry) {
+            if (!$entry instanceof DOMNode) {
+                continue;
+            }
             $code = $xpath->evaluate(
                 'string(.//*[local-name()="TxDtls"][1]/*[local-name()="Purp"]/*[local-name()="Cd"])',
                 $entry,

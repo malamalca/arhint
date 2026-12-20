@@ -29,6 +29,8 @@ class ContactsControllerTest extends TestCase
         'DocumentsCounters' => 'plugin.Documents.DocumentsCounters',
         'Invoices' => 'plugin.Documents.Invoices',
         'DocumentsClients' => 'plugin.Documents.DocumentsClients',
+        'ContactsLogs' => 'plugin.Crm.ContactsLogs',
+        'ContactsSearchIndex' => 'plugin.Crm.ContactsSearchIndex',
     ];
 
     public function setUp(): void
@@ -240,5 +242,156 @@ class ContactsControllerTest extends TestCase
         $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest']]);
         $this->get('/crm/Contacts/set-syncable/' . $id . '/0');
         $this->assertResponseOk();
+    }
+
+    /**
+     * Test merge method: step 1 and step 2 forms
+     *
+     * @return void
+     */
+    public function testMergeSteps()
+    {
+        $this->login(USER_ADMIN);
+        $this->enableRetainFlashMessages();
+
+        // step 1: two autocomplete fields
+        $this->get('/crm/contacts/merge');
+        $this->assertResponseOk();
+        $this->assertResponseContains('merge-contact-a-title');
+        $this->assertResponseContains('merge-contact-b-title');
+
+        // step 1 prefilled from contact view
+        $this->get('/crm/contacts/merge?kind=T&contact_a=49a90cfe-fda4-49ca-b7ec-ca50783b5a42');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Nahtigal Miha');
+        $this->assertResponseNotContains('contacts-merge-table');
+
+        // step 2: field selection
+        $this->get('/crm/contacts/merge?contact_a=49a90cfe-fda4-49ca-b7ec-ca50783b5a42' .
+            '&contact_b=49a90cfe-fda4-49ca-b7ec-ca50783b5a45');
+        $this->assertResponseOk();
+        $this->assertResponseContains('contacts-merge-table');
+        $this->assertResponseContains('name="fields[surname]"');
+        $this->assertResponseContains('Person Second');
+
+        // contacts of different kind cannot be merged: back to step 1
+        $this->get('/crm/contacts/merge?contact_a=49a90cfe-fda4-49ca-b7ec-ca50783b5a42' .
+            '&contact_b=' . COMPANY_FIRST);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('contacts-merge-table');
+        $this->assertFlashMessage(__d('crm', 'Only contacts of the same kind can be merged.'));
+    }
+
+    /**
+     * Test merge method: POST merges contacts
+     *
+     * @return void
+     */
+    public function testMergePost()
+    {
+        $keep = '49a90cfe-fda4-49ca-b7ec-ca50783b5a42';
+        $remove = '49a90cfe-fda4-49ca-b7ec-ca50783b5a45';
+
+        $this->login(USER_ADMIN);
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->setUnlockedFields(['keep', 'fields.name', 'fields.surname', 'fields.job', 'fields.company_id',
+            'fields.tax_no', 'fields.descript', 'fields.syncable']);
+
+        $this->post('/crm/contacts/merge', [
+            'contact_a' => $remove,
+            'contact_b' => $keep,
+            'keep' => $keep,
+            'fields' => [
+                'name' => $remove,
+                'surname' => $keep,
+                'job' => $keep,
+                'descript' => 'not-a-contact-id',
+            ],
+        ]);
+        $this->assertRedirect(['plugin' => 'Crm', 'controller' => 'Contacts', 'action' => 'view', $keep, '?' => ['kind' => 'T']]);
+
+        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
+        $this->assertFalse($Contacts->exists(['id' => $remove]));
+        $contact = $Contacts->get($keep);
+        $this->assertSame('Second', $contact->name);
+        $this->assertSame('Nahtigal Second', $contact->title);
+        $this->assertSame('CEO', $contact->job);
+        $this->assertSame('That\'s me!', $contact->descript);
+
+        $this->assertSame(1, TableRegistry::getTableLocator()->get('Crm.ContactsLogs')
+            ->find()->where(['contact_id' => $keep, 'kind' => 'M'])->count());
+    }
+
+    /**
+     * Test merge method: contact of other owner cannot be merged
+     *
+     * @return void
+     */
+    public function testMergeForbidden()
+    {
+        $this->login(USER_ADMIN);
+
+        $this->get('/crm/contacts/merge?contact_a=' . COMPANY_FIRST . '&contact_b=49a90cfe-fda4-49ca-b7ec-ca50783b5a43');
+        $this->assertResponseCode(403);
+        $this->assertTrue(TableRegistry::getTableLocator()->get('Crm.Contacts')
+            ->exists(['id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a43']));
+    }
+
+    /**
+     * Test merge method: users' company cannot be merged
+     *
+     * @return void
+     */
+    public function testMergeOwnCompany()
+    {
+        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
+        $duplicate = $Contacts->newEntity(['owner_id' => COMPANY_FIRST, 'kind' => 'C', 'title' => 'Arhim'], ['validate' => false]);
+        $Contacts->saveOrFail($duplicate);
+
+        $this->login(USER_ADMIN);
+        $this->enableRetainFlashMessages();
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->setUnlockedFields(['keep']);
+
+        $this->post('/crm/contacts/merge', [
+            'contact_a' => $duplicate->id,
+            'contact_b' => COMPANY_FIRST,
+            'keep' => $duplicate->id,
+        ]);
+        $this->assertResponseOk();
+        $this->assertFlashMessage(__d('crm', 'The company of application users cannot be merged.'));
+        $this->assertTrue($Contacts->exists(['id' => COMPANY_FIRST]));
+    }
+
+    /**
+     * Test merge method: step 1 suggests potential duplicates and waits for "Next"
+     *
+     * @return void
+     */
+    public function testMergeSuggestsDuplicates()
+    {
+        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
+        foreach (['Dvojnik Ena', 'Dvojnik Ena'] as $title) {
+            $Contacts->saveOrFail($Contacts->newEntity(
+                ['owner_id' => COMPANY_FIRST, 'kind' => 'C', 'title' => $title],
+                ['validate' => false],
+            ));
+        }
+
+        $this->login(USER_ADMIN);
+
+        $this->get('/crm/contacts/merge?kind=C');
+        $this->assertResponseOk();
+        $this->assertResponseContains('suggested-duplicates');
+        $this->assertResponseContains('value="Dvojnik Ena"');
+        // still step 1
+        $this->assertResponseNotContains('contacts-merge-table');
+
+        // persons have no duplicates
+        $this->get('/crm/contacts/merge?kind=T');
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('suggested-duplicates');
     }
 }

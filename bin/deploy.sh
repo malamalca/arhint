@@ -16,6 +16,11 @@
 # APP_NAME-*.service that are not oneshot (a oneshot belongs to a timer;
 # restarting it would run its job), or exactly the units listed in WORKERS.
 #
+# Timers APP_NAME.timer and APP_NAME-*.timer (such as arhint-hourly.timer) are
+# paused for the deployment, so no job starts during the migrations, and are
+# started again at the end; a timer catches up on a run it missed. A job that
+# is already running is left to finish, with a warning: it keeps the old code.
+#
 # The bin/cake commands run as APP_USER, so cache and queue files keep the
 # owner of the web server. systemctl and `sudo -u` need sudo rights.
 #
@@ -71,14 +76,15 @@ warn() { printf '\033[1;33mWARN: %s\033[0m\n' "$*" >&2; }
 fail() { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 STOPPED=()
+PAUSED=()
 
 on_error() {
     local code=$?
     printf '\n\033[1;31mDeployment failed (exit %s) at line %s.\033[0m\n' "$code" "$1" >&2
-    if [ ${#STOPPED[@]} -gt 0 ]; then
-        echo "Services are stopped: ${STOPPED[*]}" >&2
+    if [ ${#STOPPED[@]} -gt 0 ] || [ ${#PAUSED[@]} -gt 0 ]; then
+        echo "Services are stopped: ${STOPPED[*]:-none}; timers are paused: ${PAUSED[*]:-none}" >&2
         echo "After fixing the cause, run bin/deploy.sh again, or start them with:" >&2
-        echo "  sudo systemctl start ${STOPPED[*]}" >&2
+        echo "  sudo systemctl start ${STOPPED[*]} ${PAUSED[*]}" >&2
     fi
     exit "$code"
 }
@@ -105,6 +111,15 @@ discover_workers() {
             # Templates (name@.service) run only as instances, which WORKERS must name.
             [[ "$unit" == *@ ]] && continue
             [ "$(systemctl show -p Type --value "$unit" 2>/dev/null)" = oneshot ] || echo "$unit"
+        done || true
+}
+
+discover_timers() {
+    local file
+    systemctl list-unit-files --type=timer --no-legend "$APP_NAME.timer" "$APP_NAME-*.timer" 2>/dev/null |
+        while read -r file _; do
+            [[ "$file" == *@.timer ]] && continue
+            echo "${file%.timer}"
         done || true
 }
 
@@ -135,6 +150,25 @@ if [ "$DO_COMPOSER" -eq 1 ]; then
 fi
 
 if [ "$DO_RESTART" -eq 1 ]; then
+    step "Pause timers"
+    TIMERS="$(discover_timers | tr '\n' ' ')"
+    [ -n "${TIMERS// /}" ] || echo "no $APP_NAME.timer or $APP_NAME-*.timer units installed"
+    for timer in $TIMERS; do
+        if systemctl is-active --quiet "$timer.timer"; then
+            sudo systemctl stop "$timer.timer"
+            PAUSED+=("$timer.timer")
+            echo "paused $timer.timer"
+        else
+            echo "$timer.timer is not active"
+        fi
+        # The job of the timer (by default the service of the same name) may be running now.
+        job="$(systemctl show -p Unit --value "$timer.timer" 2>/dev/null || true)"
+        job="${job:-$timer.service}"
+        if systemctl is-active --quiet "$job"; then
+            warn "$job is running; it finishes with the old code (left running, a stop could break its work)."
+        fi
+    done
+
     step "Stop services"
     [ -n "$WORKERS" ] || WORKERS="$(discover_workers | tr '
 ' ' ')"
@@ -206,6 +240,16 @@ if [ "$DO_RESTART" -eq 1 ]; then
         # A worker started by hand or from cron keeps the old code until it exits.
         warn "No queue worker unit was restarted; restart \`bin/cake queue worker\` yourself if it runs outside systemd."
     fi
+
+    step "Resume timers"
+    for timer in $TIMERS; do
+        # Also an enabled timer that a failed earlier run of this script left paused.
+        if [[ " ${PAUSED[*]} " == *" $timer.timer "* ]] || systemctl is-enabled --quiet "$timer.timer"; then
+            sudo systemctl start "$timer.timer"
+            echo "resumed $timer.timer"
+        fi
+    done
+    PAUSED=()
 fi
 
 trap - ERR

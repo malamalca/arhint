@@ -17,6 +17,7 @@ use App\Model\Entity\User;
 use App\Service\Exception\OAuthException;
 use Cake\Core\Configure;
 use Cake\I18n\DateTime;
+use Cake\Log\Log;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use DateInterval;
 use Defuse\Crypto\Exception\BadFormatException;
@@ -252,6 +253,17 @@ class OAuthService
         try {
             return $this->authorizationServer()->respondToAccessTokenRequest($request, $response);
         } catch (OAuthServerException $e) {
+            // A failed exchange makes the client start the connection again; record why (never the token itself).
+            $data = (array)$request->getParsedBody();
+            Log::warning(sprintf(
+                'MCP token request failed: grant_type %s, client %s: %s (%s)%s',
+                substr(preg_replace('/[^\w:.-]/', '', (string)($data['grant_type'] ?? '-')) ?? '', 0, 40) ?: '-',
+                substr(preg_replace('/[^\w-]/', '', (string)($data['client_id'] ?? '-')) ?? '', 0, 40) ?: '-',
+                $e->getErrorType(),
+                $e->getMessage(),
+                $e->getHint() !== null ? ' Hint: ' . $e->getHint() : '',
+            ));
+
             return $e->generateHttpResponse($response);
         }
     }
