@@ -94,7 +94,6 @@ class AIAssistantTest extends TestCase
 
         $reflection = new ReflectionClass($assistant);
         $method = $reflection->getMethod('shouldUseNativeToolCalls');
-        $method->setAccessible(true);
 
         $this->assertTrue($method->invoke($assistant));
     }
@@ -107,7 +106,6 @@ class AIAssistantTest extends TestCase
 
         $reflection = new ReflectionClass($assistant);
         $method = $reflection->getMethod('shouldUseNativeToolCalls');
-        $method->setAccessible(true);
 
         $this->assertTrue($method->invoke($assistant));
     }
@@ -118,7 +116,6 @@ class AIAssistantTest extends TestCase
         $reflection = new ReflectionClass($assistant);
 
         $toolsProperty = $reflection->getProperty('tools');
-        $toolsProperty->setAccessible(true);
         $toolsProperty->setValue($assistant, [
             new AITool('Projects.search_projects', ['search' => ['type' => 'string']], 'Search projects'),
             new AITool('Projects.get_project', ['id' => ['type' => 'string']], 'Get project'),
@@ -133,7 +130,6 @@ class AIAssistantTest extends TestCase
         ]);
 
         $method = $reflection->getMethod('selectToolsForRequest');
-        $method->setAccessible(true);
 
         $selectedTools = $method->invoke($assistant, 'list all active projects');
         $selectedNames = array_map(fn(AITool $tool): string => $tool->name, $selectedTools);
@@ -151,7 +147,6 @@ class AIAssistantTest extends TestCase
         $assistant = new AIAssistant();
         $reflection = new ReflectionClass($assistant);
         $method = $reflection->getMethod('compactToolResult');
-        $method->setAccessible(true);
 
         $result = $method->invoke($assistant, 'Projects.search_projects', [
             ['id' => '1', 'title' => 'Alpha', 'no' => 'P-1', 'active' => true],
@@ -171,7 +166,6 @@ class AIAssistantTest extends TestCase
         $assistant = new AIAssistant();
         $reflection = new ReflectionClass($assistant);
         $method = $reflection->getMethod('buildToolResultSummaryMessage');
-        $method->setAccessible(true);
 
         $message = $method->invoke($assistant, 'Projects.search_projects', [
             [
@@ -204,7 +198,6 @@ class AIAssistantTest extends TestCase
         $reflection = new ReflectionClass($assistant);
 
         $toolsProperty = $reflection->getProperty('tools');
-        $toolsProperty->setAccessible(true);
         $toolsProperty->setValue($assistant, [
             new AITool('Projects.search_projects', ['search' => ['type' => 'string']], 'Search projects by title'),
             new AITool('Projects.get_project', ['id' => ['type' => 'string']], 'Fetch project details'),
@@ -222,7 +215,6 @@ class AIAssistantTest extends TestCase
         ]);
 
         $method = $reflection->getMethod('selectToolsForRequest');
-        $method->setAccessible(true);
 
         $selectedTools = $method->invoke($assistant, 'show logs for project ProjectName');
         $selectedNames = array_map(fn(AITool $tool): string => $tool->name, $selectedTools);
@@ -237,7 +229,6 @@ class AIAssistantTest extends TestCase
         $reflection = new ReflectionClass($assistant);
 
         $toolsProperty = $reflection->getProperty('tools');
-        $toolsProperty->setAccessible(true);
         $toolsProperty->setValue($assistant, [
             new AITool('Projects.search_projects', ['search' => ['type' => 'string']], 'Lists or searches accessible projects. Call with no arguments to list all.'),
             new AITool('Projects.get_project', ['id' => ['type' => 'string']], 'Fetch project details'),
@@ -257,7 +248,6 @@ class AIAssistantTest extends TestCase
         ]);
 
         $method = $reflection->getMethod('selectToolsForRequest');
-        $method->setAccessible(true);
 
         // When AI detection fails (no HTTP), keyword fallback still picks Projects over Crm.
         $selectedTools = $method->invoke($assistant, 'list all projects');
@@ -312,15 +302,6 @@ class AIAssistantTest extends TestCase
         $assistant = new AIAssistant();
         $reflection = new ReflectionClass($assistant);
 
-        $method = $reflection->getMethod('detectModulesViaAI');
-        $method->setAccessible(true);
-
-        // Stub doRequest to return a pre-built response without hitting the network.
-        $doRequest = $reflection->getMethod('doRequest');
-        $doRequest->setAccessible(true);
-
-        // Replace doRequest with a closure that returns a fixed response.
-        // We achieve this by partially overriding via a mock subclass created at runtime.
         $mockAssistant = new class extends AIAssistant {
             public string $stubbedContent = '';
 
@@ -331,12 +312,10 @@ class AIAssistantTest extends TestCase
         };
 
         $toolsProperty = $reflection->getProperty('tools');
-        $toolsProperty->setAccessible(true);
         $toolsProperty->setValue($mockAssistant, []);
 
         $mockReflection = new ReflectionClass($mockAssistant);
         $detectMethod = $mockReflection->getMethod('detectModulesViaAI');
-        $detectMethod->setAccessible(true);
 
         // Exact JSON array response.
         $mockAssistant->stubbedContent = '["Projects"]';

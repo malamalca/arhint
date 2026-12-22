@@ -50,6 +50,8 @@ class BookingRulesControllerTest extends TestCase
 
         $this->get('/expenses/booking-rules/index');
         $this->assertResponseOk();
+        $this->assertResponseContains('action="/expenses/booking-rules/delete/' . BOOKING_RULE_1 . '"');
+        $this->assertResponseNotContains('href="/expenses/booking-rules/delete/');
     }
 
     /**

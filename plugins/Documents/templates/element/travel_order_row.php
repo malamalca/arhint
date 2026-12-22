@@ -11,6 +11,9 @@ use Documents\Model\Entity\TravelOrder;
  */
 
 $statusIconMap = [
+    TravelOrder::STATUS_DRAFT => ['icon' => 'edit', 'class' => 'grey-text'],
+    TravelOrder::STATUS_DECLINED => ['icon' => 'undo', 'class' => 'orange-text'],
+    TravelOrder::STATUS_CANCELLED => ['icon' => 'cancel', 'class' => 'red-text'],
     TravelOrder::STATUS_WAITING_APPROVAL => ['icon' => 'hourglass_empty', 'class' => 'grey-text'],
     TravelOrder::STATUS_APPROVED => ['icon' => 'check_circle', 'class' => 'green-text'],
     TravelOrder::STATUS_WAITING_PROCESSING => ['icon' => 'schedule', 'class' => 'orange-text'],

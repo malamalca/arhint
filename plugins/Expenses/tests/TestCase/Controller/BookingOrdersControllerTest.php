@@ -235,7 +235,12 @@ class BookingOrdersControllerTest extends TestCase
         $this->enableSecurityToken();
         $this->enableCsrfToken();
 
-        $this->post('/expenses/booking-orders/unpost/' . BOOKING_ORDER_2);
+        $this->get('/expenses/booking-orders/view/' . BOOKING_ORDER_2);
+        $this->assertResponseOk();
+        $url = '/expenses/booking-orders/unpost/' . BOOKING_ORDER_2;
+        $this->assertResponseContains('action="' . $url . '"');
+        $this->assertResponseNotContains('href="' . $url . '"');
+        $this->post($url);
         $this->assertRedirectContains('/expenses/booking-orders/view/' . BOOKING_ORDER_2);
 
         $order = TableRegistry::getTableLocator()->get('Expenses.BookingOrders')->get(BOOKING_ORDER_2);

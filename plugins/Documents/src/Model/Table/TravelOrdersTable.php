@@ -86,24 +86,20 @@ class TravelOrdersTable extends Table
         $this->hasMany('TravelOrdersMileages', [
             'foreignKey' => 'travel_order_id',
             'className' => 'Documents\Model\Table\TravelOrdersMileagesTable',
-            'dependent' => true,
         ]);
 
         $this->hasMany('TravelOrdersExpenses', [
             'foreignKey' => 'travel_order_id',
             'className' => 'Documents\Model\Table\TravelOrdersExpensesTable',
-            'dependent' => true,
         ]);
 
         $this->hasMany('App.Attachments', [
             'foreignKey' => 'foreign_id',
             'conditions' => ['Attachments.model' => 'TravelOrder'],
-            'dependent' => true,
         ]);
         $this->hasMany('App.Logs', [
             'foreignKey' => 'foreign_id',
             'conditions' => ['Logs.model' => 'TravelOrder'],
-            'dependent' => true,
         ]);
 
         $this->belongsTo('EnteredBy', [

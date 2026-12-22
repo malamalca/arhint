@@ -11,6 +11,7 @@ $brEdit = [
         : __d('expenses', 'Add Booking Rule'),
     'menu' => [
         'delete' => [
+            'method' => 'post',
             'title' => __d('expenses', 'Delete'),
             'visible' => (bool)$bookingRule->id,
             'url' => [

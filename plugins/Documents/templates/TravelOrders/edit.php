@@ -233,17 +233,25 @@ $documentEdit = [
             'tror_travel_end' => '</fieldset>',
 
             ////////////////////////////////////////////////////////////////////////////////////
-            'tror_vehicle_start' => '<fieldset>',
-            'tror_vehicle_legend' => sprintf('<legend>%s</legend>', __d('documents', 'Vehicle')),
+            'transport_start' => '<fieldset class="travel-transport">',
+            'transport_legend' => sprintf('<legend>%s</legend>', __d('documents', 'Modes of transport for approval')),
             'transport' => [
                 'method' => 'control',
                 'parameters' => ['transport', [
                     'type' => 'select', 'multiple' => 'checkbox',
                     'options' => \Documents\Lib\TravelSettlement::transports(),
                     'value' => explode(',', (string)$document->transport),
-                    'label' => __d('documents', 'Modes of transport for approval'),
+                    'label' => false,
+                    'templates' => [
+                        'inputContainer' => '{{content}}',
+                        'inputContainerError' => '{{content}}<span class="helper-text">{{error}}</span>',
+                        'checkboxWrapper' => '{{label}}',
+                    ],
                 ]],
             ],
+            'transport_end' => '</fieldset>',
+            'tror_vehicle_start' => '<fieldset>',
+            'tror_vehicle_legend' => sprintf('<legend>%s</legend>', __d('documents', 'Vehicle')),
             'vehicle_title' => [
                 'method' => 'control',
                 'parameters' => [

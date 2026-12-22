@@ -16,6 +16,174 @@ msgstr ""
 "%100==4 ? 3 : 0);\n"
 "X-Generator: Poedit 3.0.1\n"
 
+msgid "Enter 2 to 8 stops separated by a spaced dash."
+msgstr "Vnesite od 2 do 8 postankov. Ločite jih s pomišljajem s presledkoma."
+
+msgid "Place not found. Add the country or postcode."
+msgstr "Kraja ni mogoče najti. Dodajte državo ali poštno številko."
+
+msgid "Daily allowance"
+msgstr "Dnevnica"
+
+msgid "Accommodation"
+msgstr "Prenočevanje"
+
+msgid "Passenger transport"
+msgstr "Prevoz potnikov"
+
+msgid "Fuel for company vehicle"
+msgstr "Gorivo za službeno vozilo"
+
+msgid "Parking, tolls and fees"
+msgstr "Parkirnine, cestnine in pristojbine"
+
+msgid "Other costs for payroll review"
+msgstr "Drugi stroški za pregled pri obračunu plače"
+
+msgid "Private vehicle"
+msgstr "Lastno vozilo"
+
+msgid "Company vehicle"
+msgstr "Službeno vozilo"
+
+msgid "Public transport"
+msgstr "Javni prevoz"
+
+msgid "Air travel"
+msgstr "Letalski prevoz"
+
+msgid "Taxi"
+msgstr "Taksi"
+
+msgid "Rental vehicle"
+msgstr "Najeto vozilo"
+
+msgid "Other (specify in route description)"
+msgstr "Drugo (navedite v opisu poti)"
+
+msgid "Check traveller, issue and trip dates, purpose, route, departure and return."
+msgstr "Preverite potnika, datum izdaje in poti, namen, relacijo ter čas odhoda in vrnitve."
+
+msgid "Specify the approved modes of transport."
+msgstr "Navedite odobrene vrste prevoza."
+
+msgid "Enter the vehicle registration."
+msgstr "Vnesite registrsko oznako vozila."
+
+msgid "Check the advance and its payment date."
+msgstr "Preverite predujem in datum izplačila."
+
+msgid "Check the private vehicle approval, mileage route and times."
+msgstr "Preverite odobritev uporabe lastnega vozila, relacijo ter čas vožnje."
+
+msgid "Enter the currency, exchange rate, date and source."
+msgstr "Vnesite valuto, tečaj, datum in vir tečaja."
+
+msgid "Review the expense category, amount and approval."
+msgstr "Preverite vrsto stroška, znesek in odobritev."
+
+msgid "Check allowance period, destination, currency and quantity."
+msgstr "Preverite obdobje dnevnice, cilj, valuto in količino."
+
+msgid "Reference the receipt or external archive for each actual expense."
+msgstr "Pri vsakem dejanskem strošku navedite sklic na račun ali zunanji arhiv."
+
+msgid "The expense does not match the approved transport."
+msgstr "Strošek ne ustreza odobreni vrsti prevoza."
+
+msgid "Check the approved amount in EUR."
+msgstr "Preverite odobreni znesek v EUR."
+
+msgid "Cancel order"
+msgstr "Storniraj nalog"
+
+msgid "Receipt or archive reference"
+msgstr "Sklic na račun ali arhiv"
+
+msgid "Breakfast included"
+msgstr "Zajtrk vključen v prenočitev"
+
+msgid "Excess and other costs for payroll review"
+msgstr "Presežek in drugi stroški za pregled pri obračunu plače"
+
+msgid "Applicable agreement or reimbursement rules"
+msgstr "Veljavna pogodba ali pravila povračila stroškov"
+
+msgid "Check actual travel, receipts, breakfast, field work, meals and payroll treatment for every order."
+msgstr "Za vsak nalog preverite dejansko pot, dokazila, zajtrk, terensko delo, prehrano in obravnavo pri obračunu plače."
+
+msgid "Cancellation reason"
+msgstr "Razlog za storno"
+
+msgid "I have reviewed each order and am authorized to approve it, including any order of my own."
+msgstr "Potrjujem, da sem pregledal vse izbrane naloge in imam pooblastilo za njihovo potrditev, tudi za lastne naloge."
+
+msgid "The order has changed. Reload and review it again."
+msgstr "Nalog se je spremenil. Ponovno ga naložite in preglejte."
+
+msgid "Route unavailable. Check the stops or enter kilometres manually."
+msgstr "Poti ni mogoče izračunati. Preverite postanke ali ročno vnesite kilometre."
+
+msgid "Cancelled"
+msgstr "Storniran"
+
+msgid "Provide a cancellation reason."
+msgstr "Navedite razlog za storno."
+
+msgid "Check the traveller."
+msgstr "Preverite podatke o potniku."
+
+msgid "Confirm your authority to approve this order."
+msgstr "Potrdite, da ste pooblaščeni za odobritev tega naloga."
+
+msgid "The order must be approved again."
+msgstr "Nalog je treba ponovno odobriti."
+
+msgid "Specify the reimbursement agreement or internal rules."
+msgstr "Navedite pogodbo ali interni akt, ki ureja povračilo stroškov."
+
+msgid "Modes of transport for approval"
+msgstr "Vrste prevoza za odobritev"
+
+msgid "Review the orders to cancel?"
+msgstr "Želite pregledati naloge za storno?"
+
+msgid "Change history (JSON)"
+msgstr "Zgodovina sprememb (JSON)"
+
+msgid "Expense category"
+msgstr "Vrsta stroška"
+
+msgid "Foreign currency only"
+msgstr "Samo za tuje valute"
+
+msgid "EUR per unit of foreign currency"
+msgstr "EUR za enoto tuje valute"
+
+msgid "Exchange rate date"
+msgstr "Datum tečaja"
+
+msgid "Exchange rate source"
+msgstr "Vir tečaja"
+
+msgid "One entry per 24 hours or remainder. Start at departure, then every 24 hours. Use USD for dollar rates."
+msgstr "Vnesite eno dnevnico za vsakih 24 ur oziroma preostanek poti. Začnite ob odhodu in nato vsakih 24 ur. Za dolarske dnevnice izberite USD."
+
+msgid "Destination"
+msgstr "Cilj poti"
+
+msgid "Calculate distance"
+msgstr "Izračunaj razdaljo"
+
+msgid "Example: Ljubljana - Koper - Ljubljana"
+msgstr "Primer poti Ljubljana - Koper - Ljubljana"
+
+msgid "Set ORS_API_KEY to enable driving distance calculation."
+msgstr "Za izračun cestne razdalje nastavite ORS_API_KEY."
+
+msgid "Send these stops to openrouteservice?"
+msgstr "Želite poslati te postanke storitvi openrouteservice?"
+
 #: plugins/Documents/src/Controller/AppController.php:27
 msgid "No Access"
 msgstr "Ni dostopa"

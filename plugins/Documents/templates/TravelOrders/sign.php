@@ -33,8 +33,12 @@ $pageData = [
                         'method' => 'create',
                         'parameters' => [
                             $document,
-                            ['url' => ['action' => 'sign', $document->id]],
+                            ['type' => 'post', 'url' => ['action' => 'sign', $document->id]],
                         ],
+                    ],
+                    'revision' => [
+                        'method' => 'hidden',
+                        'parameters' => ['revision', ['value' => $document->revision]],
                     ],
                     'submit' => [
                         'method' => 'button',

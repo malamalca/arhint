@@ -84,6 +84,7 @@ $boView = [
             'params' => ['confirm' => __d('expenses', 'Post this booking order?')],
         ],
         'unpost' => [
+            'method' => 'post',
             'title' => __d('expenses', 'Return to draft'),
             'visible' => $isPosted,
             'url' => ['action' => 'unpost', $bookingOrder->id],

@@ -49,12 +49,12 @@ $brIndex = [
                                 'controller' => 'BookingRules',
                                 'action' => 'edit',
                                 $rule->id,
-                            ]) . ' ' . $this->Lil->deleteLink([
+                            ]) . ' ' . $this->Form->postLink('<i class="material-icons">delete</i>', [
                                 'plugin' => 'Expenses',
                                 'controller' => 'BookingRules',
                                 'action' => 'delete',
                                 $rule->id,
-                            ], ['confirm' => __d('expenses', 'Are you sure you want to delete this booking rule?')]),
+                            ], ['escape' => false, 'class' => 'btn-small filled', 'confirm' => __d('expenses', 'Are you sure you want to delete this booking rule?')]),
                             'params' => ['class' => 'right-align nowrap'],
                         ],
                     ],

@@ -14,10 +14,7 @@ echo $this->Form->hidden('reviewed', ['value' => '1']);
 if ($bulk) {
     echo $this->Form->hidden('action', ['value' => $action]);
 }
-foreach ($orders as $index => $order) :
-    if ($bulk) {
-        echo $this->Form->hidden('ids.' . $index, ['value' => $order->id]);
-    }
+foreach ($orders as $order) :
     echo $this->Form->hidden('versions.' . $order->id, ['value' => $order->revision]);
     $summary = TravelSettlement::review($order);
     $errors = $action === 'process' ? $summary['errors'] : [];

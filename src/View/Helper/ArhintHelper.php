@@ -449,6 +449,7 @@ class ArhintHelper extends Helper
         $defaultOptions = [
             'redirectUrl' => '/',
             'showAddButton' => true,
+            'allowDelete' => true,
         ];
 
         $_options = array_merge($defaultOptions, $options);
@@ -518,7 +519,7 @@ class ArhintHelper extends Helper
                                 ['escape' => false, 'class' => 'btn-small filled'],
                             ) . ' ' .
                             $this->attachmentReanalyzeLink($attachment, $_options['redirectUrl']) .
-                            (($_options['allowDelete'] ?? true) ? $this->Lil->deleteLink([
+                            ($_options['allowDelete'] ? $this->Lil->deleteLink([
                                 'prefix' => false,
                                 'plugin' => false,
                                 'controller' => 'Attachments',

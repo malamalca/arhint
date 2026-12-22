@@ -43,7 +43,11 @@ if (!empty($main_menu)) {
                 $params['url'] = '#!';
                 $item['title'] .= ' <i class="material-icons right">arrow_drop_down</i>';
             }
-            echo $this->Html->link($item['title'], empty($item['url']) ? '#' : $item['url'], $params);
+            if (($item['method'] ?? null) === 'post') {
+                echo $this->Form->postLink($item['title'], $item['url'], $item['params'] ?? []);
+            } else {
+                echo $this->Html->link($item['title'], empty($item['url']) ? '#' : $item['url'], $params);
+            }
             ?>
         </li>
             <?php

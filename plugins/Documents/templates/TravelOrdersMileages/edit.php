@@ -4,6 +4,7 @@
  * @var \Documents\Model\Entity\TravelOrdersMileage $mileage
  * @var string|null $redirect
  */
+$calculateLabel = h(__d('documents', 'Calculate distance'));
 $mileageEdit = [
     'title_for_layout' => $mileage->id
         ? __d('documents', 'Edit Mileage')
@@ -53,6 +54,9 @@ $mileageEdit = [
                     ],
                 ],
             ],
+            'route_start' => $distanceEnabled
+                ? '<div style="display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;align-items:center">'
+                : '',
             'road_description' => [
                 'method' => 'control',
                 'parameters' => [
@@ -64,12 +68,19 @@ $mileageEdit = [
                 ],
             ],
             'route' => $distanceEnabled
-                ? '<button type="button" class="btn-small tonal" id="calculate-route">' .
-                    __d('documents', 'Calculate distance') . '</button>' .
-                    '<p class="helper-text">' . __d('documents', 'Example: Ljubljana - Koper - Ljubljana') .
-                    ' · © <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice.org</a>' .
-                    ' by HeiGIT · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>' .
-                    '<div id="route-result" role="status"></div>'
+                ? '<button type="button" class="btn-small filled" id="calculate-route" ' .
+                    'style="display:grid;place-items:center;width:40px;height:40px;padding:0" ' .
+                    'title="' . $calculateLabel . '" aria-label="' . $calculateLabel . '">' .
+                    '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">' .
+                    '<rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>' .
+                    '<path d="M7 5h10v4H7zM7 11h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2z' .
+                    'M7 14.5h2v2H7zm4 0h2v2h-2zm4 0h2V20h-2zM7 18h6v2H7z"/></svg></button></div>' .
+                    '<div id="route-error" role="alert" hidden></div>'
+                : '',
+            'route_hint' => $distanceEnabled
+                ? '<div class="helper-text grey-text text-darken-1" style="font-size:0.85rem;margin-top:0.4rem">' . __d('documents', 'Example: Ljubljana - Koper - Ljubljana') .
+                    ' · © <a style="color:inherit;text-decoration:underline" href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice.org</a>' .
+                    ' by HeiGIT · © <a style="color:inherit;text-decoration:underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></div>'
                 : '<p class="helper-text">' . __d('documents', 'Set ORS_API_KEY to enable driving distance calculation.') . '</p>',
             'distance_km' => [
                 'method' => 'control',
@@ -93,6 +104,8 @@ $mileageEdit = [
                     ],
                 ],
             ],
+            'estimate' => '<p><strong>' . __d('documents', 'Total') .
+                '</strong> <output id="mileage-estimate" aria-live="polite">—</output></p>',
             'submit' => [
                 'method' => 'submit',
                 'parameters' => [
@@ -109,6 +122,25 @@ $mileageEdit = [
 
 echo $this->Lil->form($mileageEdit, 'Documents.TravelOrdersMileages.edit');
 
+?>
+<script>
+(() => {
+    const output = document.getElementById("mileage-estimate");
+    if (!output || output.dataset.bound) return;
+    output.dataset.bound = "1";
+    const {distance_km: km, price_per_km: rate} = output.closest("form").elements;
+    const currency = new Intl.NumberFormat("sl-SI", {style: "currency", currency: "EUR"});
+    const update = () => {
+        const amount = km.valueAsNumber * rate.valueAsNumber;
+        output.textContent = Number.isFinite(amount) ? currency.format(amount) : "—";
+    };
+    km.addEventListener("input", update);
+    km.addEventListener("change", update);
+    rate.addEventListener("input", update);
+    update();
+})();
+</script>
+<?php
 if ($distanceEnabled) :
     // A separate protected request keeps all unrelated form inputs out of the route lookup.
     echo '<template id="route-template">';
@@ -128,35 +160,37 @@ if ($distanceEnabled) :
         const route = button.form.elements.road_description;
         const distance = button.form.elements.distance_km;
         const request = document.getElementById("route-template").content.querySelector("form");
-        const output = document.getElementById("route-result");
+        const error = document.getElementById("route-error");
         button.addEventListener("click", async () => {
             const value = route.value.trim();
             if (!value || !confirm(<?= json_encode(__d('documents', 'Send these stops to openrouteservice?')) ?> + "\n" + value)) return;
+            const previousDistance = distance.value;
             button.disabled = true;
-            output.textContent = "…";
+            error.hidden = true;
             request.elements.route.value = value;
             try {
                 const response = await fetch(request.getAttribute("action"), {method: "POST", body: new FormData(request)});
                 const data = await response.json();
+                if (route.value.trim() !== value || distance.value !== previousDistance) return;
                 if (data.error) {
-                    output.textContent = data.error;
+                    error.textContent = data.error;
+                    error.hidden = false;
                     return;
                 }
-                if (route.value.trim() !== value) {
-                    output.textContent = "";
-                    return;
-                }
-                output.textContent = data.stops.join(" → ") + " · " + data.km + " km";
-                if (confirm(output.textContent + "\n" + <?= json_encode(__d('documents', 'Use this distance?')) ?>)) {
-                    distance.value = data.km;
-                    distance.dispatchEvent(new Event("change", {bubbles: true}));
-                }
+                if (!response.ok || !Number.isFinite(data.km)) throw new Error();
+                distance.value = data.km;
+                distance.dispatchEvent(new Event("input", {bubbles: true}));
+                distance.dispatchEvent(new Event("change", {bubbles: true}));
             } catch {
-                output.textContent = <?= json_encode(__d('documents', 'Route unavailable. Check the stops or enter kilometres manually.')) ?>;
+                error.textContent = <?= json_encode(__d('documents', 'Route unavailable. Check the stops or enter kilometres manually.')) ?>;
+                error.hidden = false;
             } finally {
                 button.disabled = false;
             }
         });
+        <?php if ($mileage->isNew() && $this->getRequest()->is('get') && $mileage->road_description) : ?>
+        if (!distance.value) button.click();
+        <?php endif; ?>
     })();
     </script>
 <?php endif; ?>

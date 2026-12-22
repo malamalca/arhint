@@ -12,6 +12,7 @@ $braeEdit = [
         : __d('expenses', 'Add Account Entry'),
     'menu' => [
         'delete' => [
+            'method' => 'post',
             'title' => __d('expenses', 'Delete'),
             'visible' => (bool)$entry->id,
             'url' => [

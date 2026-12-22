@@ -12,6 +12,7 @@ $brfEdit = [
         : __d('expenses', 'Add Filter'),
     'menu' => [
         'delete' => [
+            'method' => 'post',
             'title' => __d('expenses', 'Delete'),
             'visible' => (bool)$filter->id,
             'url' => [

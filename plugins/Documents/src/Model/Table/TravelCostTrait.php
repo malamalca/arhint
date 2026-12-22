@@ -62,6 +62,15 @@ trait TravelCostTrait
         }
         if ($entity instanceof TravelOrdersExpense) {
             $entity->currency = strtoupper(trim((string)$entity->currency));
+            if ($entity->currency === 'EUR') {
+                $entity->exchange_rate = $entity->rate_date = $entity->rate_source = null;
+            }
+            if ($entity->category === 'daily') {
+                $entity->evidence = null;
+            } elseif ($entity->category) {
+                $entity->breakfast = false;
+                $entity->destination = null;
+            }
             $amount = TravelSettlement::amount($entity);
             if ($amount === null) {
                 $entity->setError('currency', __d('documents', 'Enter the currency, exchange rate, date and source.'));

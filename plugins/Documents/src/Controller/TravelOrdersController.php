@@ -83,8 +83,8 @@ class TravelOrdersController extends BaseDocumentsController
         $openCount = 0;
         $closedCount = 0;
         $closedStatuses = [
-                TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_DECLINED, TravelOrder::STATUS_CANCELLED,
-            ];
+            TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_DECLINED, TravelOrder::STATUS_CANCELLED,
+        ];
         foreach ($statusCounts as $s => $c) {
             if (in_array($s, $closedStatuses, true)) {
                 $closedCount += $c;
@@ -116,6 +116,11 @@ class TravelOrdersController extends BaseDocumentsController
         $redirect = ['action' => 'index', '?' => $request->getQuery()];
         $action = $request->getData('action');
         $ids = $request->getData('ids');
+        // The protected version fields already identify every order on the review form.
+        $versions = $request->getData('versions');
+        if ($request->getData('reviewed') && is_array($versions) && $ids === null) {
+            $ids = array_keys($versions);
+        }
         $counterId = $request->getQuery('counter');
         $error = __d('documents', 'This action is unavailable for the selected travel orders.');
 
@@ -180,7 +185,8 @@ class TravelOrdersController extends BaseDocumentsController
 
             return null;
         }
-        $request->allowMethod(['post']);
+        // Older open sign dialogs submit CakePHP's implicit PUT for an existing entity.
+        $request->allowMethod($action === 'sign' ? ['post', 'put'] : ['post']);
         $user = $this->getCurrentUser();
         $error = null;
         $result = $this->TravelOrders->getConnection()->transactional(function () use (
@@ -195,7 +201,11 @@ class TravelOrdersController extends BaseDocumentsController
                 return $this->TravelOrders->deleteMany($orders, ['actor' => $user->id]) !== false;
             }
             foreach ($orders as $order) {
-                if ($review && (string)$request->getData('versions.' . $order->id) !== (string)$order->revision) {
+                $revision = $review ? $request->getData('versions.' . $order->id) : $request->getData('revision');
+                if (
+                    ($review || ($action === 'sign' && $revision !== null))
+                    && (string)$revision !== (string)$order->revision
+                ) {
                     $error = __d('documents', 'The order has changed. Reload and review it again.');
 
                     return false;

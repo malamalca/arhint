@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Documents\Controller;
 
 use Cake\Http\Response;
+use Documents\Lib\TravelSettlement;
 
 /**
  * TravelOrdersExpenses Controller
@@ -30,6 +31,20 @@ class TravelOrdersExpensesController extends AppController
 
         $this->Authorization->authorize($expense);
 
+        $suggestion = null;
+        if ($expense->isNew() && $this->getRequest()->is('get')) {
+            $order = $this->TravelOrdersExpenses->TravelOrders->get(
+                $expense->travel_order_id,
+                contain: ['TravelOrdersExpenses'],
+            );
+            $expense->start_time = $order->departure;
+            $expense->end_time = $order->arrival;
+            $expense->quantity = 1;
+            $expense->currency = 'EUR';
+            $expense->destination = 'Slovenija';
+            $suggestion = TravelSettlement::nextAllowance($order);
+        }
+        $this->set(compact('suggestion'));
         $redirect = $this->getRequest()->getQuery('redirect');
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {

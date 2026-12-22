@@ -10,13 +10,28 @@ use RuntimeException;
 /** Driving distance for a user-confirmed list of stops. No document or employee data is sent. */
 final class TravelDistance
 {
-    private const API = 'https://api.openrouteservice.org';
+    private const API = 'https://api.heigit.org';
 
     /**
      * Use a server-side client and key.
      */
     public function __construct(private Client $client, private string $key)
     {
+    }
+
+    /**
+     * Only suggest a line containing a route, never an entire trip report.
+     */
+    public static function suggestRoute(string $description): ?string
+    {
+        foreach (preg_split('/\R/u', strip_tags($description)) ?: [] as $line) {
+            $line = trim($line);
+            if (mb_strlen($line) <= 255 && preg_match('/\S(?:\s+[-–—]\s+|\s*→\s*)\S/u', $line)) {
+                return $line;
+            }
+        }
+
+        return null;
     }
 
     /** @return array{km: float, stops: array<string>} */
@@ -34,8 +49,8 @@ final class TravelDistance
         foreach ($stops as $place) {
             $name = mb_strtolower($place);
             if (!isset($found[$name])) {
-                $response = $this->client->get(self::API . '/geocode/search', [
-                    'text' => $place, 'size' => 1,
+                $response = $this->client->get(self::API . '/photon/v1/api', [
+                    'q' => $place, 'limit' => 1,
                 ], $options);
                 if (!$response->isOk()) {
                     throw new RuntimeException();
@@ -47,11 +62,18 @@ final class TravelDistance
                         __d('documents', 'Place not found. Add the country or postcode.'),
                     );
                 }
-                $found[$name] = [$point, $feature['properties']['label'] ?? $place];
+                $address = $feature['properties'] ?? [];
+                $label = array_unique(array_filter([
+                    $address['name'] ?? null,
+                    trim(($address['street'] ?? '') . ' ' . ($address['housenumber'] ?? '')),
+                    $address['city'] ?? null,
+                    $address['country'] ?? null,
+                ]));
+                $found[$name] = [$point, $label ? implode(', ', $label) : $place];
             }
             [$coordinates[], $labels[]] = $found[$name];
         }
-        $response = $this->client->post(self::API . '/v2/directions/driving-car/json', json_encode([
+        $response = $this->client->post(self::API . '/openrouteservice/v2/directions/driving-car/json', json_encode([
             'coordinates' => $coordinates, 'instructions' => false, 'units' => 'm',
         ], JSON_THROW_ON_ERROR), ['type' => 'json'] + $options);
         $meters = $response->isOk() ? ($response->getJson()['routes'][0]['summary']['distance'] ?? null) : null;

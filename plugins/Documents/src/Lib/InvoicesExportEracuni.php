@@ -161,7 +161,10 @@ class InvoicesExportEracuni
                 }
             }
 
-            if (!$doc->inversed_tax && $doc->documents_counter->direction == 'received' && !empty($doc->invoices_taxes)) {
+            if (
+                !$doc->inversed_tax
+                && $doc->documents_counter->direction == 'received' && !empty($doc->invoices_taxes)
+            ) {
                 foreach ($doc->invoices_taxes as $itm) {
                     if (!isset($taxExcelHeaders[$itm->vat_id])) {
                         // headers/columns for specified taxid dont exist yet

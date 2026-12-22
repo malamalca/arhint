@@ -105,6 +105,16 @@ final class TravelSettlement
         return null;
     }
 
+    /**
+     * The tax ceiling changed for travel reimbursements from July 2022 (Ur. l. RS 87/2022).
+     */
+    public static function mileageRate(TravelOrder $order): float
+    {
+        $month = $order->departure?->format('Y-m') ?? $order->dat_task?->format('Y-m');
+
+        return $month && $month < '2022-07' ? 0.37 : 0.43;
+    }
+
     /** EUR per unit of the original currency. */
     public static function amount(TravelOrdersExpense $expense): ?float
     {
@@ -120,6 +130,48 @@ final class TravelSettlement
         }
 
         return round(round((float)$expense->quantity * (float)$expense->price, 2) * $rate, 2);
+    }
+
+    /**
+     * Suggest the first unclaimed period. Prices are in the destination's original currency.
+     */
+    public static function nextAllowance(TravelOrder $order): ?array
+    {
+        if (!$order->departure || !$order->arrival) {
+            return null;
+        }
+        $used = [];
+        foreach ($order->travel_orders_expenses ?? [] as $expense) {
+            if ($expense->category === 'daily' && $expense->start_time) {
+                $used[$expense->start_time->getTimestamp()] = true;
+            }
+        }
+        $start = $order->departure->getTimestamp();
+        while (isset($used[$start])) {
+            $start += 86400;
+        }
+        $end = min($order->arrival->getTimestamp(), $start + 86400);
+        if ($end <= $start) {
+            return null;
+        }
+        $from = $order->departure->setTimestamp($start);
+        $prices = [];
+        foreach (self::destinations() as $destination) {
+            if ($from->format('Y') < ($destination === 'Slovenija' ? 2023 : 2026)) {
+                continue;
+            }
+            $prices[$destination] = [
+                'currency' => isset(self::USD[$destination]) ? 'USD' : 'EUR',
+                'amount' => self::allowance($end - $start, $destination, false, 1),
+                'breakfast' => self::allowance($end - $start, $destination, true, 1),
+            ];
+        }
+
+        return [
+            'start' => $from->format('Y-m-d\TH:i'),
+            'end' => $from->setTimestamp($end)->format('Y-m-d\TH:i'),
+            'prices' => $prices,
+        ];
     }
 
     /** One allowance for each successive 24h period or the final remainder. */
@@ -166,7 +218,7 @@ final class TravelSettlement
             }
             $cents = (int)round($mileage->distance_km * $mileage->price_per_km * 100);
             $total += $cents;
-            $taxable += max(0, $cents - (int)round($mileage->distance_km * 43));
+            $taxable += max(0, $cents - (int)round($mileage->distance_km * self::mileageRate($order) * 100));
         }
         foreach ($order->travel_orders_expenses ?? [] as $expense) {
             $amount = self::amount($expense);
@@ -193,7 +245,7 @@ final class TravelSettlement
                 if (
                     $offset < 0 || $seconds <= 0 || $offset % 86400 !== 0 || isset($periods[$time])
                     || (float)$expense->quantity !== 1.0 || $limit === null
-                    || ($destination !== 'Slovenija' && $expense->start_time?->format('Y') < 2026)
+                    || $expense->start_time?->format('Y') < ($destination === 'Slovenija' ? 2023 : 2026)
                 ) {
                     $errors[] = __d('documents', 'Check allowance period, destination, currency and quantity.');
                 }

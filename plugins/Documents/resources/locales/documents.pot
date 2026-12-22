@@ -14,6 +14,174 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+msgid "Enter 2 to 8 stops separated by a spaced dash."
+msgstr ""
+
+msgid "Place not found. Add the country or postcode."
+msgstr ""
+
+msgid "Daily allowance"
+msgstr ""
+
+msgid "Accommodation"
+msgstr ""
+
+msgid "Passenger transport"
+msgstr ""
+
+msgid "Fuel for company vehicle"
+msgstr ""
+
+msgid "Parking, tolls and fees"
+msgstr ""
+
+msgid "Other costs for payroll review"
+msgstr ""
+
+msgid "Private vehicle"
+msgstr ""
+
+msgid "Company vehicle"
+msgstr ""
+
+msgid "Public transport"
+msgstr ""
+
+msgid "Air travel"
+msgstr ""
+
+msgid "Taxi"
+msgstr ""
+
+msgid "Rental vehicle"
+msgstr ""
+
+msgid "Other (specify in route description)"
+msgstr ""
+
+msgid "Check traveller, issue and trip dates, purpose, route, departure and return."
+msgstr ""
+
+msgid "Specify the approved modes of transport."
+msgstr ""
+
+msgid "Enter the vehicle registration."
+msgstr ""
+
+msgid "Check the advance and its payment date."
+msgstr ""
+
+msgid "Check the private vehicle approval, mileage route and times."
+msgstr ""
+
+msgid "Enter the currency, exchange rate, date and source."
+msgstr ""
+
+msgid "Review the expense category, amount and approval."
+msgstr ""
+
+msgid "Check allowance period, destination, currency and quantity."
+msgstr ""
+
+msgid "Reference the receipt or external archive for each actual expense."
+msgstr ""
+
+msgid "The expense does not match the approved transport."
+msgstr ""
+
+msgid "Check the approved amount in EUR."
+msgstr ""
+
+msgid "Cancel order"
+msgstr ""
+
+msgid "Receipt or archive reference"
+msgstr ""
+
+msgid "Breakfast included"
+msgstr ""
+
+msgid "Excess and other costs for payroll review"
+msgstr ""
+
+msgid "Applicable agreement or reimbursement rules"
+msgstr ""
+
+msgid "Check actual travel, receipts, breakfast, field work, meals and payroll treatment for every order."
+msgstr ""
+
+msgid "Cancellation reason"
+msgstr ""
+
+msgid "I have reviewed each order and am authorized to approve it, including any order of my own."
+msgstr ""
+
+msgid "The order has changed. Reload and review it again."
+msgstr ""
+
+msgid "Route unavailable. Check the stops or enter kilometres manually."
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Provide a cancellation reason."
+msgstr ""
+
+msgid "Check the traveller."
+msgstr ""
+
+msgid "Confirm your authority to approve this order."
+msgstr ""
+
+msgid "The order must be approved again."
+msgstr ""
+
+msgid "Specify the reimbursement agreement or internal rules."
+msgstr ""
+
+msgid "Modes of transport for approval"
+msgstr ""
+
+msgid "Review the orders to cancel?"
+msgstr ""
+
+msgid "Change history (JSON)"
+msgstr ""
+
+msgid "Expense category"
+msgstr ""
+
+msgid "Foreign currency only"
+msgstr ""
+
+msgid "EUR per unit of foreign currency"
+msgstr ""
+
+msgid "Exchange rate date"
+msgstr ""
+
+msgid "Exchange rate source"
+msgstr ""
+
+msgid "One entry per 24 hours or remainder. Start at departure, then every 24 hours. Use USD for dollar rates."
+msgstr ""
+
+msgid "Destination"
+msgstr ""
+
+msgid "Calculate distance"
+msgstr ""
+
+msgid "Example: Ljubljana - Koper - Ljubljana"
+msgstr ""
+
+msgid "Set ORS_API_KEY to enable driving distance calculation."
+msgstr ""
+
+msgid "Send these stops to openrouteservice?"
+msgstr ""
+
 #: plugins/Documents/src/Controller/AppController.php:27
 msgid "No Access"
 msgstr ""

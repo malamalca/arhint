@@ -754,7 +754,7 @@ class InvoicesControllerTest extends TestCase
 
         $this->get('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89');
         $this->assertResponseOk();
-        $this->assertResponseContains('Import Invoice');
+        $this->assertResponseContains(h(__d('documents', 'Import Invoice')));
         $this->assertResponseContains('import_file');
     }
 
@@ -785,7 +785,7 @@ class InvoicesControllerTest extends TestCase
 
         $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89', []);
         $this->assertResponseSuccess();
-        $this->assertResponseContains('Please select an XML or PDF file');
+        $this->assertResponseContains(h(__d('documents', 'Please select an XML or PDF file to upload.')));
     }
 
     /**
@@ -818,7 +818,7 @@ class InvoicesControllerTest extends TestCase
         $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90', $data);
 
         $this->assertResponseOk();
-        $this->assertResponseContains('New Client Required');
+        $this->assertResponseContains(h(__d('documents', 'New Client Required')));
         $this->assertResponseContains('SI98765432');
     }
 
@@ -987,7 +987,7 @@ class InvoicesControllerTest extends TestCase
             $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90', $data);
 
             $this->assertResponseSuccess();
-            $this->assertResponseContains('not a valid eSlog 2.0 invoice');
+            $this->assertResponseContains(h(__d('documents', 'The uploaded XML is not a valid eSlog 2.0 invoice.')));
         } finally {
             if (file_exists($tmpFile)) {
                 unlink($tmpFile);
@@ -1024,7 +1024,7 @@ class InvoicesControllerTest extends TestCase
             $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90', $data);
 
             $this->assertResponseSuccess();
-            $this->assertResponseContains('Please upload an eSlog XML or a PDF file');
+            $this->assertResponseContains(h(__d('documents', 'Please upload an eSlog XML or a PDF file.')));
         } finally {
             if (file_exists($tmpFile)) {
                 unlink($tmpFile);

@@ -297,9 +297,13 @@ class ContactsMergeTest extends TestCase
     {
         $this->connection->execute('DROP TABLE IF EXISTS tmp_merge_fk');
         $this->connection->execute(
-            'CREATE TABLE tmp_merge_fk (id CHAR(36) NOT NULL PRIMARY KEY, contact_id CHAR(36) NOT NULL, ' .
-            'CONSTRAINT tmp_merge_fk_contact FOREIGN KEY (contact_id) REFERENCES contacts (id)) ' .
-            'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            // Inherit the actual character set and collation of contacts.id for the foreign key.
+            'CREATE TABLE tmp_merge_fk ENGINE=InnoDB ' .
+            'AS SELECT id AS contact_id FROM contacts WHERE 1 = 0',
+        );
+        $this->connection->execute(
+            'ALTER TABLE tmp_merge_fk ADD id CHAR(36) NOT NULL PRIMARY KEY, ' .
+            'ADD CONSTRAINT tmp_merge_fk_contact FOREIGN KEY (contact_id) REFERENCES contacts (id)',
         );
         try {
             $this->insert('tmp_merge_fk', ['id' => 'fk-1', 'contact_id' => self::REMOVE]);

@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Documents\Controller;
 
+use Cake\Core\Configure;
 use Cake\Http\Client;
 use Cake\Http\Response;
 use Documents\Lib\TravelDistance;
+use Documents\Lib\TravelSettlement;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -35,6 +37,14 @@ class TravelOrdersMileagesController extends AppController
 
         $this->Authorization->authorize($mileage);
 
+        if ($mileage->isNew() && $this->getRequest()->is('get')) {
+            $order = $this->TravelOrdersMileages->TravelOrders->get($mileage->travel_order_id);
+            $mileage->start_time = $order->departure;
+            $mileage->end_time = $order->arrival;
+            $mileage->price_per_km = Configure::read('Documents.mileageRate') ?? TravelSettlement::mileageRate($order);
+            $mileage->road_description = TravelDistance::suggestRoute((string)$order->descript);
+        }
+
         $redirect = $this->getRequest()->getQuery('redirect');
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
@@ -62,7 +72,7 @@ class TravelOrdersMileagesController extends AppController
             }
         }
 
-        $distanceEnabled = (bool)env('ORS_API_KEY', '');
+        $distanceEnabled = $this->routeKey() !== '';
         $this->set(compact('mileage', 'redirect', 'distanceEnabled'));
 
         return null;
@@ -77,7 +87,7 @@ class TravelOrdersMileagesController extends AppController
         $mileage = $this->TravelOrdersMileages->newEmptyEntity();
         $mileage->travel_order_id = $id;
         $this->Authorization->authorize($mileage, 'edit');
-        $key = trim((string)env('ORS_API_KEY', ''));
+        $key = $this->routeKey();
         $route = $this->getRequest()->getData('route');
         $response = $this->getResponse()->withType('json')->withHeader('Cache-Control', 'no-store');
         try {
@@ -94,6 +104,14 @@ class TravelOrdersMileagesController extends AppController
         }
 
         return $response->withStringBody(json_encode($result, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Support existing installations that only have the environment variable set.
+     */
+    private function routeKey(): string
+    {
+        return trim((string)Configure::read('ORS_API_KEY', env('ORS_API_KEY', '')));
     }
 
     /**

@@ -139,6 +139,8 @@ class TravelOrdersControllerTest extends TestCase
         }
         parse_str(implode('&', $fields), $payload);
         $payload['authorized'] = '1';
+        // The integration client generates a fresh CSRF token for each simulated request.
+        unset($payload['_csrfToken']);
         $this->post($review->getAttribute('action'), $payload);
         $this->assertRedirect([
             'action' => 'index',
@@ -226,6 +228,31 @@ class TravelOrdersControllerTest extends TestCase
         }
         $this->postBulk('approve', [$id]);
         $this->assertSame(TravelOrder::STATUS_APPROVED, $orders->get($id)->status);
+    }
+
+    public function testIssuedEvidenceChangesRevisionAndCannotBeReplaced(): void
+    {
+        $this->login(USER_ADMIN);
+        $id = self::TRAVEL_ORDER_ID;
+        $this->get('/documents/travel-orders/view/' . $id);
+        $this->assertResponseOk();
+        $files = $this->fetchTable('Attachments');
+        $file = $files->newEmptyEntity();
+        $file->model = 'TravelOrder';
+        $file->foreign_id = $id;
+        $file->filename = 'test-travel-receipt.pdf';
+        $file->filesize = 42;
+        $file->mimetype = 'application/pdf';
+        $files->saveOrFail($file, ['actor' => USER_ADMIN]);
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $this->assertSame(1, $orders->get($id)->revision);
+        $this->assertSame(1, $orders->get($id)->attachments_count);
+        $file->filename = 'replaced.pdf';
+        $this->assertFalse($files->save($file));
+        $this->assertFalse($files->delete($file));
+        $this->assertSame('test-travel-receipt.pdf', $files->get($file->id)->filename);
+        $this->postBulk('process', [$id]);
+        $this->assertSame(TravelOrder::STATUS_WAITING_PROCESSING, $orders->get($id)->status);
     }
 
     public function testCancellationPreservesOriginal(): void
@@ -362,6 +389,12 @@ class TravelOrdersControllerTest extends TestCase
 
         $this->get('/documents/travel-orders/edit/' . self::TRAVEL_ORDER_ID);
         $this->assertResponseOk();
+        $html = new DOMDocument();
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($html);
+        $group = '//fieldset[@class="travel-transport"]';
+        $this->assertSame(1, $xpath->query($group . '/legend')->length);
+        $this->assertSame(7, $xpath->query($group . '//label[input[@type="checkbox"] and span]')->length);
     }
 
     /**
@@ -490,6 +523,25 @@ class TravelOrdersControllerTest extends TestCase
 
         $this->get('/documents/travel-orders/sign/' . self::DRAFT_ORDER_ID);
         $this->assertResponseOk();
+        $html = new DOMDocument();
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($html);
+        $form = $xpath->query('//form[.//input[@name="revision"]]')->item(0);
+        $this->assertNotNull($form);
+        $this->assertSame('post', strtolower($form->getAttribute('method')));
+        $fields = [];
+        foreach ($xpath->query('.//input[@type="hidden"]', $form) as $input) {
+            $fields[] = urlencode($input->getAttribute('name')) . '=' . urlencode($input->getAttribute('value'));
+        }
+        parse_str(implode('&', $fields), $payload);
+        unset($payload['_csrfToken']);
+        $this->assertSame('POST', $payload['_method'] ?? 'POST');
+        $this->enableCsrfToken();
+        $this->post($form->getAttribute('action'), $payload);
+        $this->assertRedirect(['action' => 'view', self::DRAFT_ORDER_ID]);
+        $order = $this->fetchTable('Documents.TravelOrders')->get(self::DRAFT_ORDER_ID);
+        $this->assertSame(USER_ADMIN, $order->signed_by_id);
+        $this->assertNotNull($order->signed_at);
     }
 
     /**

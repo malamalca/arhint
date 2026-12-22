@@ -34,12 +34,12 @@ foreach ($bookingRule->booking_rule_filters ?? [] as $filter) {
                     'controller' => 'BookingRuleFilters',
                     'action' => 'edit',
                     $filter->id,
-                ], ['class' => 'br-edit-filter']) . ' ' . $this->Lil->deleteLink([
+                ], ['class' => 'br-edit-filter']) . ' ' . $this->Form->postLink('<i class="material-icons">delete</i>', [
                     'plugin' => 'Expenses',
                     'controller' => 'BookingRuleFilters',
                     'action' => 'delete',
                     $filter->id,
-                ], ['confirm' => __d('expenses', 'Are you sure you want to delete this filter?')]),
+                ], ['escape' => false, 'class' => 'btn-small filled', 'confirm' => __d('expenses', 'Are you sure you want to delete this filter?')]),
                 'params' => ['class' => 'right-align nowrap'],
             ],
         ],
@@ -63,12 +63,12 @@ foreach ($bookingRule->booking_rule_account_entries ?? [] as $entry) {
                     'controller' => 'BookingRuleAccountEntries',
                     'action' => 'edit',
                     $entry->id,
-                ], ['class' => 'br-edit-account-entry']) . ' ' . $this->Lil->deleteLink([
+                ], ['class' => 'br-edit-account-entry']) . ' ' . $this->Form->postLink('<i class="material-icons">delete</i>', [
                     'plugin' => 'Expenses',
                     'controller' => 'BookingRuleAccountEntries',
                     'action' => 'delete',
                     $entry->id,
-                ], ['confirm' => __d('expenses', 'Are you sure you want to delete this account entry?')]),
+                ], ['escape' => false, 'class' => 'btn-small filled', 'confirm' => __d('expenses', 'Are you sure you want to delete this account entry?')]),
                 'params' => ['class' => 'right-align nowrap'],
             ],
         ],
@@ -105,6 +105,8 @@ $brView = [
             'url' => ['action' => 'edit', $bookingRule->id],
         ],
         'delete' => [
+            'method' => 'post',
+            'visible' => $this->getCurrentUser()->hasRole('admin'),
             'title' => __d('expenses', 'Delete'),
             'url' => ['action' => 'delete', $bookingRule->id],
             'params' => ['confirm' => __d('expenses', 'Are you sure you want to delete this booking rule?')],

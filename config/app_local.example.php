@@ -22,6 +22,13 @@ return [
     'debug' => true,
 
     /*
+     * Optional openrouteservice.org key for driving distances on travel orders.
+     * Set ORS_API_KEY in the server environment or use 'ORS_API_KEY' => 'your-key'
+     * in the private config/app_local.php file. Leave empty for manual entry.
+     */
+    'ORS_API_KEY' => env('ORS_API_KEY', ''),
+
+    /*
      * Security and encryption configuration
      *
      * - salt - A random string used in security hashing methods.
@@ -134,6 +141,8 @@ return [
      * (all keys in plugins/Documents/config/config.php). Try it with `bin/cake documents mail_fetch --dry-run`.
      */
     'Documents' => [
+        // Suggested EUR/km for new travel rows. Null uses the tax ceiling. Example override: 0.50.
+        'mileageRate' => null,
         'mailFetch' => [
             'enabled' => false,
             'host' => 'mail.example.com',

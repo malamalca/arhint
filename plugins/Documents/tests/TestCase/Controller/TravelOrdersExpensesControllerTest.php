@@ -70,6 +70,12 @@ class TravelOrdersExpensesControllerTest extends TestCase
 
         $this->get('/documents/travel-orders-expenses/edit?travel_order_id=' . self::TRAVEL_ORDER_ID);
         $this->assertResponseOk();
+        $this->assertResponseContains('value="2015-02-10T06:00"');
+        $this->assertResponseContains('value="2015-02-10T20:00"');
+        $this->assertResponseContains('value="EUR"');
+        $this->assertResponseContains('data-expense-fields="daily"');
+        $this->assertResponseContains('data-expense-fields="foreign"');
+        $this->assertResponseContains('data-expense-fields="receipt"');
     }
 
     /**
@@ -101,6 +107,12 @@ class TravelOrdersExpensesControllerTest extends TestCase
             'id' => '',
             'travel_order_id' => self::TRAVEL_ORDER_ID,
             'type' => 'Parking',
+            'category' => 'parking',
+            'destination' => 'ZDA',
+            'breakfast' => '1',
+            'exchange_rate' => '1.23',
+            'rate_source' => 'ECB',
+            'rate_date' => '2015-02-10',
             'description' => 'Parking fee Zagreb',
             'quantity' => '1',
             'price' => '5.00',
@@ -110,6 +122,13 @@ class TravelOrdersExpensesControllerTest extends TestCase
 
         $this->post('/documents/travel-orders-expenses/edit', $data);
         $this->assertRedirect();
+        $saved = $this->fetchTable('Documents.TravelOrdersExpenses')->find()
+            ->where(['description' => 'Parking fee Zagreb'])->firstOrFail();
+        $this->assertNull($saved->destination);
+        $this->assertFalse($saved->breakfast);
+        $this->assertNull($saved->exchange_rate);
+        $this->assertNull($saved->rate_source);
+        $this->assertNull($saved->rate_date);
     }
 
     /**

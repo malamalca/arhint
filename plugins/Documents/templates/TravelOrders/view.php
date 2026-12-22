@@ -89,11 +89,6 @@ $invoiceView = [
                 'confirm' => __d('documents', 'Are you sure you want to delete this document?'),
             ],
         ],
-        'history' => [
-            'title' => __d('documents', 'Change history (JSON)'),
-            'url' => ['action' => 'history', $document->id],
-            'visible' => true,
-        ],
         'print' => [
             'title' => __d('documents', 'Print'),
             'visible' => true,
@@ -137,6 +132,11 @@ $invoiceView = [
                         Text::slug($document->title ?? $document->no ?? 'travel-order') . '.xml',
                         '?' => ['download' => 1],
                     ],
+                ],
+                'history' => [
+                    'title' => __d('documents', 'Change history (JSON)'),
+                    'url' => ['action' => 'history', $document->id],
+                    'visible' => true,
                 ],
             ],
         ],
@@ -463,7 +463,9 @@ if (!empty($document->travel_orders_expenses) || $canEditRows) {
             'currency' => h($e->currency),
             'total' => ['parameters' => ['class' => 'right-align'], 'html' => $totalHtml],
         ]];
-        if ($canEditRows) {
+        if ($canEditRows && !$isAdmin && $e->approved_total !== null) {
+            $row['columns']['actions'] = '';
+        } elseif ($canEditRows) {
             $row['columns']['actions'] = [
                 'parameters' => ['class' => 'nowrap'],
                 'html' => $this->Lil->editLink(

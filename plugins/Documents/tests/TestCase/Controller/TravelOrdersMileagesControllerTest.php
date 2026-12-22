@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Documents\Test\TestCase\Controller;
 
+use Cake\Core\Configure;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -66,9 +67,45 @@ class TravelOrdersMileagesControllerTest extends TestCase
     public function testEditNew(): void
     {
         $this->login(USER_ADMIN);
-
+        $this->fetchTable('Documents.TravelOrders')->updateAll([
+            'departure' => '2026-03-10 06:15:00',
+            'arrival' => '2026-03-11 20:45:00',
+            'descript' => "Ljubljana - Koper - Ljubljana\nBusiness meeting",
+        ], ['id' => self::TRAVEL_ORDER_ID]);
         $this->get('/documents/travel-orders-mileages/edit?travel_order_id=' . self::TRAVEL_ORDER_ID);
         $this->assertResponseOk();
+        $this->assertResponseContains('value="2026-03-10T06:15"');
+        $this->assertResponseContains('value="2026-03-11T20:45"');
+        $this->assertResponseContains('value="0.43"');
+        $this->assertResponseContains('value="Ljubljana - Koper - Ljubljana"');
+        $this->assertResponseNotContains('Business meeting');
+    }
+
+    public function testRouteConfigurationAndInvalidInput(): void
+    {
+        $this->login(USER_ADMIN);
+        $previous = Configure::read('ORS_API_KEY');
+        try {
+            Configure::write('ORS_API_KEY', 'test-server-side-key');
+            $this->get('/documents/travel-orders-mileages/edit?travel_order_id=' . self::TRAVEL_ORDER_ID);
+            $this->assertResponseOk();
+            $this->assertResponseContains('id="calculate-route"');
+            $this->assertResponseNotContains('test-server-side-key');
+            $this->enableSecurityToken();
+            $this->enableCsrfToken();
+            $url = '/documents/travel-orders-mileages/distance/' . self::TRAVEL_ORDER_ID;
+            $this->post($url, ['route' => 'Ljubljana']);
+            $this->assertResponseCode(422);
+            Configure::write('ORS_API_KEY', '');
+            $this->post($url, ['route' => 'Ljubljana - Koper']);
+            $this->assertResponseCode(503);
+        } finally {
+            if ($previous === null) {
+                Configure::delete('ORS_API_KEY');
+            } else {
+                Configure::write('ORS_API_KEY', $previous);
+            }
+        }
     }
 
     /**
