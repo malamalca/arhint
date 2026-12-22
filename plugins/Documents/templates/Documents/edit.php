@@ -271,6 +271,7 @@ $this->Lil->insertIntoArray($documentEdit['form']['lines'], clientFields('issuer
 
 echo $this->Html->script('/Documents/js/invoiceEditClient');
 echo $this->Html->script('/Documents/js/tinymce/tinymce.min.js');
+echo $this->Html->script('/Documents/js/documentEditor');
 echo $this->Html->css('/Crm/css/crm');
 
 echo $this->Lil->form($documentEdit, 'Documents.Documents.edit');
@@ -334,18 +335,7 @@ echo $this->Lil->form($documentEdit, 'Documents.Documents.edit');
 
         // HTML Wysiwyg Javascript Code
         //$('textarea#document-descript').textareaAutoSize();
-        tinymce.init({
-            selector:'textarea#invoice-descript',
-            menubar:false,
-            statusbar: false,
-            convert_urls: false,
-            toolbar: 'undo redo | styleselect | bold italic underline subscript superscript | bullist numlist | indent outdent | pagebreak | pasteword table image',
-            plugins: "autoresize table paste pagebreak image",
-            table_toolbar: "tablecellprops tablemergecells | tableprops tabledelete | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol",
-            paste_auto_cleanup_on_paste : true,
-            autoresize_max_height: 500,
-            width: "750px"
-        });
+        initDocumentEditor();
 
         $("#invoice-title").focus();
     });
