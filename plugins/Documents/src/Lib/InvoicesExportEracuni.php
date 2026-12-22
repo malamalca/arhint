@@ -46,11 +46,11 @@ class InvoicesExportEracuni
             // header and footer
             $activeSheet->getHeaderFooter()->setOddFooter(
                 '&L' . $objPHPExcel->getProperties()->getTitle() . '&R' .
-                __('documents', 'Page {0} of {1}', '&P', '&N'),
+                __d('documents', 'Page {0} of {1}', '&P', '&N'),
             );
             $activeSheet->getHeaderFooter()->setEvenFooter(
                 '&L' . $objPHPExcel->getProperties()->getTitle() . '&R' .
-                __('documents', 'Page {0} of {1}', '&P', '&N'),
+                __d('documents', 'Page {0} of {1}', '&P', '&N'),
             );
 
             // title
@@ -106,7 +106,7 @@ class InvoicesExportEracuni
             $activeSheet->SetCellValue('I' . $i, $pmtKinds[$doc->pmt_kind]);
             $activeSheet->SetCellValue('J' . $i, $doc->total);
 
-            $activeSheet->SetCellValue('K' . $i, 0);
+            $activeSheet->SetCellValue('K' . $i, $doc->inversed_tax ? 'Obrnjena davčna obveznost (76.a)' : 0);
 
             $client = $doc->documents_counter->direction == 'issued' ? $doc->receiver : $doc->issuer;
 
@@ -121,17 +121,24 @@ class InvoicesExportEracuni
                 DataType::TYPE_STRING,
             );
 
-            if ($doc->documents_counter->direction == 'issued' && !empty($doc->invoices_items)) {
+            if ($doc->inversed_tax || ($doc->documents_counter->direction == 'issued' && !empty($doc->invoices_items))) {
                 $tax_spec = [];
-                foreach ($doc->invoices_items as $item) {
-                    if (!isset($tax_spec[$item->vat_id])) {
-                        $tax_spec[$item->vat_id] = ['title' => '', 'base' => 0, 'amount' => 0, 'percent' => 0];
+                if ($doc->inversed_tax) {
+                    foreach ($doc->reverseChargeBreakdown() as $rate => $group) {
+                        $group['title'] = 'DDV prejemnika ' . $rate . ' % (76.a)';
+                        $tax_spec['AE-' . $rate] = $group;
                     }
-
-                    $tax_spec[$item->vat_id]['title'] = $item->vat_title;
-                    $tax_spec[$item->vat_id]['base'] += $item->net_total;
-                    $tax_spec[$item->vat_id]['amount'] += $item->tax_total;
-                    $tax_spec[$item->vat_id]['percent'] = $item->vat_percent;
+                } else {
+                    foreach ($doc->invoices_items as $item) {
+                        $tax_spec[$item->vat_id] ??= [
+                            'title' => $item->vat_title,
+                            'base' => 0,
+                            'amount' => 0,
+                            'percent' => $item->vat_percent,
+                        ];
+                        $tax_spec[$item->vat_id]['base'] += $item->net_total;
+                        $tax_spec[$item->vat_id]['amount'] += $item->tax_total;
+                    }
                 }
 
                 foreach ($tax_spec as $vat_id => $tax) {
@@ -151,7 +158,7 @@ class InvoicesExportEracuni
                 }
             }
 
-            if ($doc->documents_counter->direction == 'received' && !empty($doc->invoices_taxes)) {
+            if (!$doc->inversed_tax && $doc->documents_counter->direction == 'received' && !empty($doc->invoices_taxes)) {
                 foreach ($doc->invoices_taxes as $itm) {
                     if (!isset($taxExcelHeaders[$itm->vat_id])) {
                         // headers/columns for specified taxid dont exist yet

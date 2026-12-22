@@ -3,10 +3,14 @@ declare(strict_types=1);
 
 namespace Documents\Test\TestCase\Controller;
 
+use Cake\Core\Configure;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use Documents\Model\Entity\TravelOrder;
+use DOMDocument;
+use DOMXPath;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Documents\Controller\TravelOrdersController Test Case
@@ -27,6 +31,7 @@ class TravelOrdersControllerTest extends TestCase
         'DocumentsCounters' => 'plugin.Documents.DocumentsCounters',
         'DocumentsLinks' => 'plugin.Documents.DocumentsLinks',
         'DocumentsClients' => 'plugin.Documents.DocumentsClients',
+        'DocumentsTemplates' => 'plugin.Documents.DocumentsTemplates',
         'Projects' => 'plugin.Projects.Projects',
     ];
 
@@ -90,6 +95,142 @@ class TravelOrdersControllerTest extends TestCase
 
         $this->get('/documents/travel-orders/index?counter=' . self::COUNTER_ID);
         $this->assertResponseOk();
+        $this->assertResponseContains('id="panel-actions"');
+        $this->assertResponseContains('name="ids[]" value="' . self::DRAFT_ORDER_ID . '"');
+        $this->assertResponseContains('data-actions="approve decline delete"');
+    }
+
+    public function testBulkApproveFromIndexForm(): void
+    {
+        $this->login(USER_ADMIN);
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $orders->updateAll(['status' => TravelOrder::STATUS_WAITING_APPROVAL], ['id' => self::DRAFT_ORDER_ID]);
+        $url = '/documents/travel-orders/index?counter=' . self::COUNTER_ID . '&q=status%3Awaiting_approval';
+        $this->get($url);
+        $this->assertResponseOk();
+
+        // Use the form's actual protection token with a variable-length checkbox selection.
+        $html = new DOMDocument();
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($html);
+        $form = $xpath->query('//form[.//*[@id="panel-actions"]]')->item(0);
+        $this->assertNotNull($form);
+        $ids = [];
+        foreach ($xpath->query('.//input[@name="ids[]"]', $form) as $input) {
+            $ids[] = $input->getAttribute('value');
+        }
+        $this->assertEqualsCanonicalizing([self::DRAFT_ORDER_ID, self::WAITING_APPROVAL_ORDER_ID], $ids);
+        $token = [];
+        foreach ($xpath->query('.//input[starts-with(@name, "_Token[")]', $form) as $input) {
+            $token[substr($input->getAttribute('name'), 7, -1)] = $input->getAttribute('value');
+        }
+        $this->assertNotEmpty($token);
+        $this->enableCsrfToken();
+        $this->post($form->getAttribute('action'), ['_Token' => $token, 'action' => 'approve', 'ids' => $ids]);
+        $this->assertRedirect([
+            'action' => 'index',
+            '?' => ['counter' => self::COUNTER_ID, 'q' => 'status:waiting_approval'],
+        ]);
+        foreach ($ids as $id) {
+            $order = $orders->get($id);
+            $this->assertSame(TravelOrder::STATUS_APPROVED, $order->status);
+            $this->assertSame(USER_ADMIN, $order->approved_by_id);
+            $this->assertNotNull($order->approved_at);
+        }
+    }
+
+    /**
+     * @param array<string> $ids
+     */
+    private function postBulk(string $action, array $ids): void
+    {
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/travel-orders/bulk?counter=' . self::COUNTER_ID, compact('action', 'ids'));
+    }
+
+    public static function bulkTransitions(): array
+    {
+        return [
+            'author signs' => [USER_COMMON, 'sign', TravelOrder::STATUS_DRAFT, TravelOrder::STATUS_WAITING_APPROVAL],
+            'author submits' => [
+                USER_COMMON, 'submit', TravelOrder::STATUS_APPROVED, TravelOrder::STATUS_WAITING_PROCESSING,
+            ],
+            'admin declines' => [
+                USER_ADMIN, 'decline', TravelOrder::STATUS_WAITING_APPROVAL, TravelOrder::STATUS_DECLINED,
+            ],
+            'author cannot approve' => [
+                USER_COMMON, 'approve', TravelOrder::STATUS_WAITING_APPROVAL, TravelOrder::STATUS_WAITING_APPROVAL,
+            ],
+        ];
+    }
+
+    #[DataProvider('bulkTransitions')]
+    public function testBulkTransitions(string $user, string $action, string $before, string $after): void
+    {
+        $this->login($user);
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $ids = [self::DRAFT_ORDER_ID, self::WAITING_APPROVAL_ORDER_ID];
+        $orders->updateAll(['entered_by_id' => USER_COMMON, 'status' => $before], ['id IN' => $ids]);
+        $this->postBulk($action, $ids);
+        $this->assertRedirect();
+        foreach ($ids as $id) {
+            $this->assertSame($after, $orders->get($id)->status);
+        }
+    }
+
+    public function testBulkProcess(): void
+    {
+        $this->login(USER_ADMIN);
+        $this->postBulk('process', [self::TRAVEL_ORDER_ID]);
+        $this->assertRedirect();
+        $order = $this->fetchTable('Documents.TravelOrders')->get(self::TRAVEL_ORDER_ID);
+        $this->assertSame(TravelOrder::STATUS_COMPLETED, $order->status);
+        $this->assertSame(USER_ADMIN, $order->processed_by_id);
+        $this->assertNotNull($order->processed_at);
+    }
+
+    public function testBulkDeleteOnlySelected(): void
+    {
+        $this->login(USER_ADMIN);
+        $ids = [self::DRAFT_ORDER_ID, self::WAITING_APPROVAL_ORDER_ID];
+        $this->postBulk('delete', $ids);
+        $this->assertRedirect();
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $this->assertFalse($orders->exists(['id IN' => $ids]));
+        $this->assertTrue($orders->exists(['id' => self::TRAVEL_ORDER_ID]));
+    }
+
+    public function testBulkRejectsMixedStatuses(): void
+    {
+        $this->login(USER_ADMIN);
+        $this->postBulk('approve', [self::WAITING_APPROVAL_ORDER_ID, self::DRAFT_ORDER_ID]);
+        $this->assertRedirect();
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $this->assertSame(TravelOrder::STATUS_WAITING_APPROVAL, $orders->get(self::WAITING_APPROVAL_ORDER_ID)->status);
+        $this->assertSame(TravelOrder::STATUS_DRAFT, $orders->get(self::DRAFT_ORDER_ID)->status);
+    }
+
+    public function testBulkRejectsOrdersOutsideAuthorScope(): void
+    {
+        $this->login(USER_COMMON);
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $orders->updateAll(['entered_by_id' => USER_COMMON], ['id' => self::DRAFT_ORDER_ID]);
+        $this->postBulk('delete', [self::DRAFT_ORDER_ID, self::WAITING_APPROVAL_ORDER_ID]);
+        $this->assertRedirect();
+        $this->assertTrue($orders->exists(['id' => self::DRAFT_ORDER_ID]));
+        $this->assertTrue($orders->exists(['id' => self::WAITING_APPROVAL_ORDER_ID]));
+    }
+
+    public function testBulkPrint(): void
+    {
+        $this->login(USER_ADMIN);
+        Configure::write('Pdf.pdfEngine', 'TCPDF');
+        Configure::write('Pdf.TCPDF', []);
+        $this->postBulk('print', [self::DRAFT_ORDER_ID, self::TRAVEL_ORDER_ID]);
+        $this->assertResponseOk();
+        $this->assertContentType('application/pdf');
+        $this->assertStringStartsWith('%PDF', (string)$this->_response->getBody());
     }
 
     /**
@@ -326,5 +467,77 @@ class TravelOrdersControllerTest extends TestCase
         $TravelOrders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
         $order = $TravelOrders->get(self::WAITING_APPROVAL_ORDER_ID);
         $this->assertEquals(TravelOrder::STATUS_DECLINED, $order->status);
+    }
+
+    /**
+     * Templates stay editable on a completed order, but only the template fields are saved.
+     *
+     * @return void
+     */
+    public function testTemplatesOnCompletedOrder(): void
+    {
+        $table = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
+        $order = $table->get(self::TRAVEL_ORDER_ID);
+        $order->status = TravelOrder::STATUS_COMPLETED;
+        $table->saveOrFail($order);
+
+        $this->login(USER_ADMIN);
+        $this->get('/documents/travel-orders/templates/' . self::TRAVEL_ORDER_ID);
+        $this->assertResponseOk();
+
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post('/documents/travel-orders/templates/' . self::TRAVEL_ORDER_ID, [
+            'id' => self::TRAVEL_ORDER_ID,
+            'tpl_header_id' => '',
+            'tpl_body_id' => '',
+            'tpl_footer_id' => '',
+            'status' => TravelOrder::STATUS_DRAFT,
+            'title' => 'Changed',
+        ]);
+        $this->assertRedirectContains('/documents/travel-orders/view/' . self::TRAVEL_ORDER_ID);
+
+        $saved = $table->get(self::TRAVEL_ORDER_ID);
+        $this->assertSame(TravelOrder::STATUS_COMPLETED, $saved->status);
+        $this->assertSame($order->title, $saved->title);
+    }
+
+    /**
+     * A user who did not enter the order cannot change its templates.
+     *
+     * @return void
+     */
+    public function testTemplatesDeniedForOtherUser(): void
+    {
+        $this->login(USER_COMMON);
+        $this->get('/documents/travel-orders/templates/' . self::TRAVEL_ORDER_ID);
+        $this->assertResponseCode(403);
+    }
+
+    /**
+     * A new travel order inherits the counter's default templates.
+     *
+     * @return void
+     */
+    public function testNewOrderInheritsCounterTemplates(): void
+    {
+        $headerId = 'a08d3c00-7443-40e0-ac62-0caca1747e24';
+        $counters = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters');
+        $counter = $counters->get(self::COUNTER_ID);
+        $counter->tpl_header_id = $headerId;
+        $counters->saveOrFail($counter);
+
+        $table = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
+        $order = $table->newEntity([
+            'owner_id' => COMPANY_FIRST,
+            'counter_id' => self::COUNTER_ID,
+            'no' => 'TPL-1',
+            'title' => 'Template test',
+            'dat_issue' => '2015-03-01',
+            'status' => TravelOrder::STATUS_DRAFT,
+        ]);
+        $table->saveOrFail($order);
+
+        $this->assertSame($headerId, $table->get($order->id)->tpl_header_id);
     }
 }

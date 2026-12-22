@@ -308,6 +308,14 @@ foreach ((array)$invoices as $invoice) {
                     case 'm':
                         $em = 'MTR';
                         break;
+                    case 'm²':
+                    case 'm2':
+                        $em = 'MTK';
+                        break;
+                    case 'm³':
+                    case 'm3':
+                        $em = 'MTQ';
+                        break;
                     default:
                         $em = 'C62'; // unit
                 }

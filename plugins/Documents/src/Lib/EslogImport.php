@@ -39,6 +39,8 @@ class EslogImport
         'MMT' => 'mm',
         'MON' => 'mes',
         'MTR' => 'm',
+        'MTK' => 'm2',
+        'MTQ' => 'm3',
         'C62' => 'pcs',
         'PCE' => 'pcs',
     ];

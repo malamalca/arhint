@@ -68,6 +68,25 @@ class TravelOrderPolicy
     }
 
     /**
+     * Authorize templates action.
+     *
+     * Print templates only change the layout, so they stay editable in every
+     * status for admins and for the editor who entered the order.
+     *
+     * @param \App\Model\Entity\User $user User
+     * @param \Documents\Model\Entity\TravelOrder $entity Entity
+     * @return bool
+     */
+    public function canTemplates(User $user, TravelOrder $entity): bool
+    {
+        if ($entity->owner_id !== $user->company_id) {
+            return false;
+        }
+
+        return $user->hasRole('admin') || ($user->hasRole('editor') && $this->isAuthor($user, $entity));
+    }
+
+    /**
      * Authorize email action.
      *
      * Admin or original author only.
@@ -142,7 +161,9 @@ class TravelOrderPolicy
      */
     public function canApprove(User $user, TravelOrder $entity): bool
     {
-        return $entity->owner_id === $user->company_id && $user->hasRole('admin');
+        return $entity->owner_id === $user->company_id
+            && $user->hasRole('admin')
+            && $entity->status === TravelOrder::STATUS_WAITING_APPROVAL;
     }
 
     /**
@@ -177,7 +198,9 @@ class TravelOrderPolicy
      */
     public function canProcess(User $user, TravelOrder $entity): bool
     {
-        return $entity->owner_id === $user->company_id && $user->hasRole('admin');
+        return $entity->owner_id === $user->company_id
+            && $user->hasRole('admin')
+            && $entity->status === TravelOrder::STATUS_WAITING_PROCESSING;
     }
 
     /**
@@ -189,6 +212,6 @@ class TravelOrderPolicy
      */
     public function canDecline(User $user, TravelOrder $entity): bool
     {
-        return $entity->owner_id === $user->company_id && $user->hasRole('admin');
+        return $this->canApprove($user, $entity);
     }
 }

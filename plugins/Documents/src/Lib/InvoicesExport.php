@@ -311,6 +311,12 @@ class InvoicesExport
         $xml->loadXML($eslogXml);
 
         $result = $xslt->transformToXml($xml);
+        if (
+            $document instanceof Invoice && $document->inversed_tax &&
+            !empty($document->tpl_body) && is_string($result)
+        ) {
+            $result = $this->ensureReverseChargeNotice($document, $result);
+        }
         if (is_object($document)) {
             $event = new Event(
                 'Documents.Invoices.Export.Html',
@@ -326,6 +332,43 @@ class InvoicesExport
         file_put_contents(TMP . 'export_debug.html', $result);
 
         return $result;
+    }
+
+    /**
+     * Older custom stylesheets may omit DAVCNI_TEKST or the recipient's VAT breakdown.
+     */
+    private function ensureReverseChargeNotice(Invoice $invoice, string $html): string
+    {
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $lines = [];
+        if (!str_contains($text, Invoice::REVERSE_CHARGE_NOTICE)) {
+            $lines[] = '<strong>' . h(Invoice::REVERSE_CHARGE_NOTICE) . '</strong>';
+        }
+        foreach (['izdajatelja' => $invoice->issuer, 'kupca' => $invoice->buyer] as $role => $client) {
+            if (!empty($client->tax_no) && !str_contains($text, $client->tax_no)) {
+                $lines[] = 'ID za DDV ' . $role . ' ' . h($client->tax_no);
+            }
+        }
+        $groups = $invoice->reverseChargeBreakdown();
+        foreach ($groups as $group) {
+            $base = number_format($group['base'], 2, ',', '.');
+            $vat = number_format($group['amount'], 2, ',', '.');
+            $rate = str_replace('.', ',', (string)$group['percent']);
+            if (!str_contains($text, $base) || !str_contains($text, $vat) || !str_contains($text, $rate)) {
+                $lines[] = sprintf('Osnova %s € · DDV prejemnika (%s %%) %s €', $base, $rate, $vat);
+            }
+        }
+        $total = number_format(array_sum(array_column($groups, 'base')), 2, ',', '.');
+        if (!str_contains($text, $total)) {
+            $lines[] = '<strong>Za plačilo ' . $total . ' €</strong>';
+        }
+        if (!$lines) {
+            return $html;
+        }
+        $block = '<div style="page-break-inside:avoid">' . implode('<br>', $lines) . '</div>';
+        $end = strripos($html, '</body>');
+
+        return $end === false ? $html . $block : substr_replace($html, $block, $end, 0);
     }
 
     /**

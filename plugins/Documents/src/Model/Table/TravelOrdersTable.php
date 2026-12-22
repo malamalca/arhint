@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace Documents\Model\Table;
 
+use ArrayObject;
 use Cake\Core\Plugin;
+use Cake\Datasource\EntityInterface;
+use Cake\Event\EventInterface;
 use Cake\Http\ServerRequest;
 use Cake\I18n\Date;
 use Cake\I18n\DateTime;
@@ -240,6 +243,38 @@ class TravelOrdersTable extends Table
         $rules->add($rules->existsIn('tpl_footer_id', 'TplFooters'), ['errorField' => 'tpl_footer_id']);*/
 
         return $rules;
+    }
+
+    /**
+     * New travel orders inherit the counter's default print templates
+     * unless templates were already set (e.g. when duplicating).
+     *
+     * @param \Cake\Event\EventInterface $event Event.
+     * @param \Cake\Datasource\EntityInterface $entity Travel order.
+     * @param \ArrayObject<string, mixed> $options Save options.
+     * @return void
+     */
+    public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        $fields = ['tpl_header_id', 'tpl_body_id', 'tpl_footer_id'];
+        if (!$entity->isNew() || empty($entity->get('counter_id'))) {
+            return;
+        }
+        foreach ($fields as $field) {
+            if (!empty($entity->get($field))) {
+                return;
+            }
+        }
+
+        $counter = $this->DocumentsCounters->find()
+            ->select($fields)
+            ->where(['id' => $entity->get('counter_id')])
+            ->first();
+        if ($counter) {
+            foreach ($fields as $field) {
+                $entity->set($field, $counter->get($field));
+            }
+        }
     }
 
     /**

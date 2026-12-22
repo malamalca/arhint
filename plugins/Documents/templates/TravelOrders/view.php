@@ -139,7 +139,7 @@ $invoiceView = [
             'submenu' => [
                 'templates' => [
                     'title' => __d('documents', 'Templates'),
-                    'visible' => true,
+                    'visible' => $this->getCurrentUser()->can('templates', $document),
                     'url' => [
                         'action' => 'templates',
                         $document->id,

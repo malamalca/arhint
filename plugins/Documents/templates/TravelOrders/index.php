@@ -130,6 +130,50 @@ $popupSort = $this->Lil->popup('sort', $popupSort, true);
 
 $title = $counterLink;
 
+$bulkForm = $this->Form->create(null, [
+    'url' => ['action' => 'bulk', '?' => ['counter' => $counter->id] + $this->getRequest()->getQuery()],
+]);
+$this->Form->unlockField('ids');
+$this->Form->unlockField('action');
+$bulkButtons = $this->Form->button(__d('documents', 'Print'), [
+    'name' => 'action',
+    'value' => 'print',
+    'formtarget' => '_blank',
+]);
+$bulkActions = $counter->active ? [
+    'sign' => [
+        __d('documents', 'Sign'),
+        __d('documents', 'Sign the selected travel orders and submit them for approval?'),
+    ],
+    'approve' => [
+        __d('documents', 'Approve'),
+        __d('documents', 'Approve the selected travel orders?'),
+    ],
+    'decline' => [
+        __d('documents', 'Decline'),
+        __d('documents', 'Decline the selected travel orders?'),
+    ],
+    'submit' => [
+        __d('documents', 'Submit for Processing'),
+        __d('documents', 'Submit the selected travel orders for processing?'),
+    ],
+    'process' => [
+        __d('documents', 'Sign & Complete'),
+        __d('documents', 'Sign and complete the selected travel orders?'),
+    ],
+    'delete' => [
+        __d('documents', 'Delete'),
+        __d('documents', 'Delete the selected travel orders? This action cannot be undone.'),
+    ],
+] : [];
+foreach ($bulkActions as $action => [$label, $confirm]) {
+    $bulkButtons .= $this->Form->button($label, [
+        'name' => 'action',
+        'value' => $action,
+        'confirm' => $confirm,
+    ]);
+}
+
 $tableIndex = [
     'title_for_layout' => $title,
     'actions' => [
@@ -184,8 +228,10 @@ $tableIndex = [
                     ]),
                 ) : '') .
             '</div>',
+        'form_start' => $bulkForm,
         'filter' => '<div id="panel-filter">' .
-            '<div class="checkbox"><input type="checkbox" id="select-all-orders" /></div>' .
+            '<div class="checkbox"><input type="checkbox" id="select-all-orders" aria-label="' .
+                h(__d('documents', 'Select all travel orders on this page')) . '" /></div>' .
             '<div id="panel-counters">' .
                 $this->Html->link(
                     h(__d('documents', 'Open')) .
@@ -213,7 +259,7 @@ $tableIndex = [
                     ],
                 ) .
             '</div>' .
-            '<ul>' .
+            '<ul id="panel-filters">' .
             ($this->getCurrentUser()->hasRole('admin') ? sprintf(
                 '<li><a href="#" class="btn text dropdown-trigger-costum"'
                 . ' data-target="dropdown-employees">%s &#128899;</a></li>',
@@ -231,6 +277,7 @@ $tableIndex = [
                 h($sortLabel),
             ) .
             '</ul>' .
+            '<div id="panel-actions" style="display:none;">' . $bulkButtons . '</div>' .
             $popupEmployees .
             $popupStatuses .
             $popupSort .
@@ -239,6 +286,7 @@ $tableIndex = [
             'params' => ['id' => 'panel-list'],
             'lines' => [],
         ],
+        'form_end' => $this->Form->end(),
         'footer' => [
             'params' => ['id' => 'panel-footer'],
             'lines' => [
@@ -261,6 +309,10 @@ if ($data->items()->isEmpty()) {
         $tableIndex['panels']['rows']['lines'][] = $this->element('Documents.travel_order_row', [
             'travelOrder' => $travelOrder,
             'docFilter' => $docFilter,
+            'allowedActions' => array_filter(
+                array_keys($bulkActions),
+                fn($action) => $this->getCurrentUser()->can($action, $travelOrder),
+            ),
         ]);
     }
 }
@@ -268,8 +320,6 @@ if ($data->items()->isEmpty()) {
 echo $this->Lil->panels($tableIndex, 'Documents.TravelOrders.index');
 ?>
 <script type="text/javascript">
-    var allOrdersChecked = false;
-
     document.addEventListener("DOMContentLoaded", function() {
         // dropdown triggers
         const elems = document.querySelectorAll(".dropdown-trigger-costum");
@@ -289,17 +339,33 @@ echo $this->Lil->panels($tableIndex, 'Documents.TravelOrders.index');
         });
         <?php endif; ?>
 
-        // select-all checkbox
-        $("#select-all-orders").on("change", function(e) {
-            $("div.panel-row div.checkbox input").prop("checked", $(this).prop("checked"));
-            allOrdersChecked = true;
+        const selectAll = document.getElementById("select-all-orders");
+        const orders = Array.from(document.querySelectorAll('#panel-list input[name="ids[]"]'));
+        const buttons = document.querySelectorAll("#panel-actions button");
+
+        function updateSelection() {
+            const selected = orders.filter(order => order.checked);
+            const any = selected.length > 0;
+            selectAll.checked = any && selected.length === orders.length;
+            selectAll.indeterminate = any && !selectAll.checked;
+            $("#panel-counters, #panel-filters").toggle(!any);
+            $("#panel-actions").toggle(any);
+            buttons.forEach(button => {
+                const allowed = button.value === "print" ||
+                    selected.every(order => order.dataset.actions.split(" ").includes(button.value));
+                button.disabled = !any || !allowed;
+                $(button).toggle(allowed);
+            });
+        }
+
+        selectAll.disabled = !orders.length;
+        selectAll.addEventListener("change", function() {
+            orders.forEach(order => order.checked = selectAll.checked);
+            updateSelection();
         });
-        $("div.panel-row div.checkbox input").on("change", function(e) {
-            if (allOrdersChecked) {
-                $("#select-all-orders").prop("checked", false);
-            }
-            allOrdersChecked = false;
-        });
+        orders.forEach(order => order.addEventListener("change", updateSelection));
+        window.addEventListener("pageshow", updateSelection);
+        updateSelection();
 
         // print/export
         $('#MenuItemPrint').click(function(e) {

@@ -379,10 +379,14 @@ class BaseDocumentsController extends AppController
     public function templates(?string $id = null): ?Response
     {
         $invoice = $this->{$this->documentsScope}->get($id);
-        $this->Authorization->authorize($invoice, 'edit');
+        $this->Authorization->authorize($invoice, 'templates');
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $invoice = $this->{$this->documentsScope}->patchEntity($invoice, $this->getRequest()->getData());
+            $invoice = $this->{$this->documentsScope}->patchEntity(
+                $invoice,
+                $this->getRequest()->getData(),
+                ['fields' => ['tpl_header_id', 'tpl_body_id', 'tpl_footer_id']],
+            );
 
             if ($this->{$this->documentsScope}->save($invoice)) {
                 $this->Flash->success(__d('documents', 'The document has been saved.'));

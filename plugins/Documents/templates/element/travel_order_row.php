@@ -7,6 +7,7 @@ use Documents\Model\Entity\TravelOrder;
  * @var \App\View\AppView $this
  * @var \Documents\Model\Entity\TravelOrder $travelOrder
  * @var \Documents\Filter\TravelOrdersFilter $docFilter
+ * @var array<string> $allowedActions
  */
 
 $statusIconMap = [
@@ -22,7 +23,10 @@ $departure = $travelOrder->departure ? $travelOrder->departure->format('d.m.Y H:
 $arrival = $travelOrder->arrival ? $travelOrder->arrival->format('d.m.Y H:i') : '';
 ?>
 <div class="panel-row <?= h($travelOrder->status ?? '') ?>">
-    <div class="checkbox"><input type="checkbox" /></div>
+    <div class="checkbox">
+        <input type="checkbox" name="ids[]" value="<?= h($travelOrder->id) ?>"
+            data-actions="<?= h(implode(' ', $allowedActions)) ?>" aria-label="<?= h($travelOrder->no) ?>" />
+    </div>
     <div class="status <?= $iconData['class'] ?>">
         <i class="material-icons"
             title="<?= h($statusLabels[$travelOrder->status ?? ''] ?? '') ?>"
@@ -55,9 +59,7 @@ $arrival = $travelOrder->arrival ? $travelOrder->arrival->format('d.m.Y H:i') : 
             ['class' => $docFilter->check('employee', $travelOrder->employee->name ?? '') ? 'active' : ''],
         ) ?>
     </div>
-    <?php if ($travelOrder->total !== null) : ?>
     <div class="total">
-        <?= $this->Number->currency((float)$travelOrder->total) ?>
+        <?= $travelOrder->total !== null ? $this->Number->currency((float)$travelOrder->total) : '' ?>
     </div>
-    <?php endif; ?>
 </div>

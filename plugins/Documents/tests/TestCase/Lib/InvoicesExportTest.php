@@ -101,6 +101,25 @@ class InvoicesExportTest extends TestCase
             $this->assertStringContainsString($value, $html);
         }
         $this->assertStringNotContainsString('274,35', $html);
+        $invoice->tpl_body = (object)['body' => '<xsl:stylesheet version="1.0" ' .
+            'xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/">' .
+            '<html><body>Custom</body></html></xsl:template></xsl:stylesheet>'];
+        $custom = $export->export('html', [$invoice]);
+        $this->assertStringContainsString('Custom', $custom);
+        $this->assertStringContainsString(Invoice::REVERSE_CHARGE_NOTICE, $custom);
+        $this->assertStringContainsString('39,60', $custom);
+        $this->assertStringContainsString('Za plačilo 230,00', $custom);
+        $this->assertStringContainsString('SI12345678', $custom);
+        unset($invoice->tpl_body);
+
+        $legacy = new DOMDocument();
+        $legacy->loadXML($export->export('eslog', [$invoice]));
+        $legacyPath = new DOMXPath($legacy);
+        foreach ([176 => 0, 86 => 230, 9 => 230] as $code => $amount) {
+            $this->assertEquals($amount, $legacyPath->evaluate(
+                "number(//ZneskiRacuna[VrstaZneska=$code]/ZnesekRacuna)",
+            ));
+        }
 
         $xml = $export->exportEslog20($invoice);
         $doc = new DOMDocument();

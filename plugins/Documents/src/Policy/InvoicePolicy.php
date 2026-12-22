@@ -36,6 +36,18 @@ class InvoicePolicy
     }
 
     /**
+     * Authorize templates action
+     *
+     * @param \App\Model\Entity\User $user User
+     * @param \Documents\Model\Entity\Invoice $entity Entity
+     * @return bool
+     */
+    public function canTemplates(User $user, Invoice $entity): bool
+    {
+        return $this->canEdit($user, $entity);
+    }
+
+    /**
      * Authorize email action
      *
      * @param \App\Model\Entity\User $user User

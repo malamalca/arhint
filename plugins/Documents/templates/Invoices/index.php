@@ -243,7 +243,7 @@ echo $this->Lil->index($invoicesIndex, 'Documents.Invoices.index');
         let rx_term = new RegExp("__term__", "i");
         let url = searchUrl.replace(rx_term, encodeURIComponent($(".search-panel input").val()));
         $.get(url, function(response) {
-            window.history.pushState({}, "<?= h(__('Invoice Search')) ?>", url);
+            window.history.pushState({}, "<?= h(__d('documents', 'Invoice Search')) ?>", url);
             let tBody = response.substring(response.indexOf("<table class=\"index"), response.indexOf("</table>") + 8);
             $("#AdminInvoicesIndex").html(tBody);
         });

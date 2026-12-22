@@ -36,6 +36,18 @@ class DocumentPolicy
     }
 
     /**
+     * Authorize templates action
+     *
+     * @param \App\Model\Entity\User $user User
+     * @param \Documents\Model\Entity\Document $entity Entity
+     * @return bool
+     */
+    public function canTemplates(User $user, Document $entity): bool
+    {
+        return $this->canEdit($user, $entity);
+    }
+
+    /**
      * Authorize email action
      *
      * @param \App\Model\Entity\User $user User

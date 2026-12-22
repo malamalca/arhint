@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Documents 3.0\n"
-"POT-Creation-Date: 2026-01-01 16:19+0000\n"
-"PO-Revision-Date: 2026-01-01 17:28+0100\n"
+"POT-Creation-Date: 2026-12-22 18:37+0100\n"
+"PO-Revision-Date: 2026-12-22 18:38+0100\n"
 "Last-Translator: ARHIM d.o.o. <info@arhim.si>\n"
 "Language-Team: \n"
 "Language: sl_SI\n"
@@ -20,59 +20,59 @@ msgstr ""
 msgid "No Access"
 msgstr "Ni dostopa"
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:86
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:88
 msgid "No counters found. Please activate or add a new one."
 msgstr ""
 "Ni še vpisanega števca dokumentov. Vpišite nov števec ali reaktivirajte "
 "obstoječega."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:174
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:339
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:189
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:388
 msgid "The document has been saved."
 msgstr "Dokument je shranjen."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:196
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:211
 msgid "The document could not be saved. Please, try again."
 msgstr "Napaka v vpisanih podatkih. Preverite polja in poizkusite ponovno."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:219
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:254
 msgid "The invoice has been deleted."
 msgstr "Račun je izbrisan."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:221
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:256
 msgid "The invoice could not be deleted. Please, try again."
 msgstr "Napaka pri brisanju. Preverite povezavo in poizkusite ponovno."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:274
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:323
 msgid "The document has been signed."
 msgstr "Dokument je podpisan."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:283
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:332
 msgid "Signing document failed. Please, try again."
 msgstr "Podpisovanje je spodletelo. Preverite polja in poizkusite ponovno."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:365
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:414
 msgid "The document(s) has been sent."
 msgstr "Dokument je bil poslan."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:369
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:418
 msgid "Please correct all marked fields below."
 msgstr "Vpisani so napačni podatki. Popravite označena polja."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:446
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:498
 msgid "Error exporting to specified format."
 msgstr "Napaka pri izvozu v izbrani format."
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:495
-#: plugins/Documents/src/Event/DocumentsEvents.php:168
-#: plugins/Documents/src/Event/DocumentsEvents.php:206
-#: plugins/Documents/src/Lib/DocumentsSidebar.php:54
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:547
+#: plugins/Documents/src/Event/DocumentsEvents.php:185
+#: plugins/Documents/src/Event/DocumentsEvents.php:223
+#: plugins/Documents/src/Lib/DocumentsSidebar.php:56
 #: plugins/Documents/src/Lib/DocumentsSidebar.php:102
-#: plugins/Documents/templates/DocumentsCounters/edit.php:44
+#: plugins/Documents/templates/DocumentsCounters/edit.php:45
 msgid "Documents"
 msgstr "Dokumenti"
 
-#: plugins/Documents/src/Controller/BaseDocumentsController.php:565
+#: plugins/Documents/src/Controller/BaseDocumentsController.php:621
 msgid "Invalid request."
 msgstr "Napaka pri zahtevi."
 
@@ -92,11 +92,11 @@ msgstr "Števec dokumentov je shranjen."
 msgid "The documents counter could not be saved. Please, try again."
 msgstr "Napaka v vpisanih podatkih. Preverite polja in poizkusite ponovno."
 
-#: plugins/Documents/src/Controller/DocumentsCountersController.php:95
+#: plugins/Documents/src/Controller/DocumentsCountersController.php:103
 msgid "The documents counter has been deleted."
 msgstr "Števec dokumentov je izbrisan."
 
-#: plugins/Documents/src/Controller/DocumentsCountersController.php:99
+#: plugins/Documents/src/Controller/DocumentsCountersController.php:107
 msgid "The documents counter could not be deleted. Please, try again."
 msgstr "Napaka pri brisanju. Preverite povezavo in poizkusite ponovno."
 
@@ -132,6 +132,29 @@ msgstr "Podloga je bila izbrisana."
 msgid "The documents template could not be deleted. Please, try again."
 msgstr "Napaka pri brisanju. Preverite povezavo in poizkusite ponovno."
 
+#: plugins/Documents/src/Controller/InvoicesController.php:256
+msgid "The invoice has been confirmed by tax authority."
+msgstr "Račun je davčno potrjen."
+
+#: plugins/Documents/src/Controller/InvoicesController.php:258
+msgid "Tax confirmation failed"
+msgstr "Davčno potrjevanje ni uspelo"
+
+#: plugins/Documents/src/Controller/InvoicesController.php:439
+#: plugins/Documents/src/Form/InvoiceImportForm.php:92
+msgid "Counter ID is required."
+msgstr "Števec je obvezen."
+
+#: plugins/Documents/src/Controller/InvoicesController.php:464
+msgid ""
+"Invoice imported. The uploaded PDF will be attached when you save the "
+"invoice."
+msgstr "Račun je uvožen. Naloženi PDF bo pripet, ko račun shranite."
+
+#: plugins/Documents/src/Controller/InvoicesController.php:468
+msgid "Invoice imported successfully."
+msgstr "Račun je uspešno uvožen."
+
 #: plugins/Documents/src/Controller/ItemsController.php:53
 msgid "The item has been saved."
 msgstr "Artikel je stranjen."
@@ -152,6 +175,155 @@ msgstr "Napaka pri brisanju. Preverite povezavo in poizkusite ponovno."
 msgid "Invalid ajax call."
 msgstr "Napaka v ajax klicu."
 
+#: plugins/Documents/src/Controller/TaxPremisesController.php:64
+msgid "The business premise has been saved."
+msgstr "Poslovni prostor je shranjen."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:68
+msgid "The business premise could not be saved. Please, try again."
+msgstr ""
+"Poslovnega prostora ni bilo mogoče shraniti. Preverite polja in poskusite "
+"ponovno."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:95
+msgid "The business premise is used by a counter and cannot be deleted."
+msgstr "Poslovni prostor uporablja števec, zato ga ni mogoče izbrisati."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:97
+msgid "Registered business premise must be closed before deleting."
+msgstr "Prijavljeni poslovni prostor je treba pred brisanjem zapreti."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:99
+msgid "The business premise has been deleted."
+msgstr "Poslovni prostor je izbrisan."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:101
+msgid "The business premise could not be deleted. Please, try again."
+msgstr "Poslovnega prostora ni bilo mogoče izbrisati. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:126
+#: plugins/Documents/src/Controller/TaxPremisesController.php:164
+msgid "Please upload your tax certificate first."
+msgstr "Najprej naložite digitalno potrdilo za davčno potrjevanje."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:136
+msgid "The business premise has been registered."
+msgstr "Poslovni prostor je prijavljen."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:138
+msgid "Registration failed"
+msgstr "Prijava ni uspela"
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:170
+msgid "Certificate is accepted by the tax authority."
+msgstr "Finančna uprava je potrdilo sprejela."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:172
+msgid "Unexpected echo response"
+msgstr "Nepričakovan odgovor na preizkus povezave (echo)"
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:177
+msgid "Certificate check failed"
+msgstr "Preverjanje potrdila ni uspelo"
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:322
+msgid "Tax number must have 8 digits."
+msgstr "Davčna številka mora imeti 8 števk."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:324
+msgid "The certificate has been saved."
+msgstr "Potrdilo je shranjeno."
+
+#: plugins/Documents/src/Controller/TaxPremisesController.php:328
+msgid "Certificate could not be opened. Check the file and password."
+msgstr "Potrdila ni bilo mogoče odpreti. Preverite datoteko in geslo."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:132
+msgid "This action is unavailable for the selected travel orders."
+msgstr "Tega dejanja za izbrane potne naloge ni mogoče izvesti."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:185
+msgid "Could not update the selected travel orders. Please, try again."
+msgstr "Izbranih potnih nalogov ni bilo mogoče posodobiti. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:187
+msgid "The action was applied to all selected travel orders."
+msgstr "Dejanje je bilo uspešno izvedeno za vse izbrane potne naloge."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:198
+msgid "Travel order has been approved."
+msgstr "Potni nalog je odobren."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:202
+msgid "Could not approve travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče odobriti. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:224
+msgid "Travel order has been submitted for processing."
+msgstr "Potni nalog je poslan v obračun."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:226
+msgid "Could not submit travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče poslati. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:252
+msgid "Travel order has been signed and submitted for approval."
+msgstr "Potni nalog je podpisan in poslan v odobritev."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:256
+msgid "Could not sign travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče podpisati. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:279
+msgid "Travel order has been declined."
+msgstr "Potni nalog je zavrnjen."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:281
+msgid "Could not decline travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče zavrniti. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:310
+msgid "Travel order has been processed."
+msgstr "Potni nalog je obračunan."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:314
+msgid "Could not save travel order processing data. Please, try again."
+msgstr ""
+"Podatkov obračuna potnega naloga ni bilo mogoče shraniti. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:40
+msgid "The expense entry has been saved."
+msgstr "Strošek je shranjen."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:54
+msgid "The expense entry could not be saved. Please, try again."
+msgstr "Stroška ni bilo mogoče shraniti. Preverite polja in poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:77
+msgid "The expense entry has been deleted."
+msgstr "Strošek je izbrisan."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:79
+msgid "The expense entry could not be deleted. Please, try again."
+msgstr "Stroška ni bilo mogoče izbrisati. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:40
+msgid "The mileage entry has been saved."
+msgstr "Kilometrina je shranjena."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:54
+msgid "The mileage entry could not be saved. Please, try again."
+msgstr ""
+"Kilometrine ni bilo mogoče shraniti. Preverite polja in poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:77
+msgid "The mileage entry has been deleted."
+msgstr "Kilometrina je izbrisana."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:79
+msgid "The mileage entry could not be deleted. Please, try again."
+msgstr "Kilometrine ni bilo mogoče izbrisati. Poskusite ponovno."
+
 #: plugins/Documents/src/Controller/VatsController.php:51
 msgid "The vat has been saved."
 msgstr "Davčna stopnja je shranjena."
@@ -168,36 +340,87 @@ msgstr "Davčna stopnja je izbrisana."
 msgid "The vat could not be deleted. Please, try again."
 msgstr "Napaka pri brisanju. Preverite povezavo in poizkusite ponovno."
 
-#: plugins/Documents/src/Controller/VehiclesController.php:51
+#: plugins/Documents/src/Controller/VehiclesController.php:65
 msgid "The vehicles has been saved."
 msgstr "Vozilo je stranjene."
 
-#: plugins/Documents/src/Controller/VehiclesController.php:55
+#: plugins/Documents/src/Controller/VehiclesController.php:69
 msgid "The vehicles could not be saved. Please, try again."
 msgstr "Napaka v vpisanih podatkih. Preverite polja in poizkusite ponovno."
 
-#: plugins/Documents/src/Controller/VehiclesController.php:77
+#: plugins/Documents/src/Controller/VehiclesController.php:91
 msgid "The vehicle has been deleted."
 msgstr "Vozilo je izbrisano."
 
-#: plugins/Documents/src/Controller/VehiclesController.php:79
+#: plugins/Documents/src/Controller/VehiclesController.php:93
 msgid "The vehicle could not be deleted. Please, try again."
 msgstr "Napaka pri brisanju. Preverite povezavo in poizkusite ponovno."
 
-#: plugins/Documents/src/Event/DocumentsEvents.php:69
+#: plugins/Documents/src/Event/DocumentsEvents.php:94
+#: plugins/Documents/templates/Invoices/view.php:581
+msgid "ZOI"
+msgstr "ZOI"
+
+#: plugins/Documents/src/Event/DocumentsEvents.php:96
+#: plugins/Documents/templates/Invoices/view.php:582
+msgid "EOR"
+msgstr "EOR"
+
+#: plugins/Documents/src/Event/DocumentsEvents.php:146
 msgid "New Documents In Last Hour"
 msgstr "Novi dokumenti v zadnji uri"
 
-#: plugins/Documents/src/Event/DocumentsEvents.php:124
-msgid "Last 6 documents"
-msgstr "Zadnjih 6 dokumentov"
-
-#: plugins/Documents/src/Event/DocumentsEvents.php:199
+#: plugins/Documents/src/Event/DocumentsEvents.php:216
 #: plugins/Documents/src/Lib/DocumentsSidebar.php:108
-#: plugins/Documents/templates/DocumentsCounters/edit.php:45
+#: plugins/Documents/templates/DocumentsCounters/edit.php:46
 #: plugins/Documents/templates/element/invoices_list.php:18
 msgid "Invoices"
 msgstr "Računi"
+
+#: plugins/Documents/src/Filter/TravelOrdersFilter.php:43
+msgid "Invalid status value."
+msgstr "Neveljavno stanje."
+
+#: plugins/Documents/src/Filter/TravelOrdersFilter.php:52
+msgid "Invalid sort value."
+msgstr "Neveljaven način razvrščanja."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:95
+msgid "Invalid counter selected."
+msgstr "Izbrani števec ni veljaven."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:98
+msgid "Please select an XML or PDF file to upload."
+msgstr "Izberite datoteko XML ali PDF za nalaganje."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:101
+msgid "Please upload an eSlog XML or a PDF file."
+msgstr "Naložite datoteko eSlog XML ali PDF."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:105
+#: plugins/Documents/src/Form/InvoiceImportForm.php:287
+msgid "Failed to read the uploaded file."
+msgstr "Naložene datoteke ni bilo mogoče prebrati."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:109
+msgid "The uploaded XML is not a valid eSlog 2.0 invoice."
+msgstr "Naloženi XML ni veljaven račun eSlog 2.0."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:313
+msgid "The AI could not process the uploaded invoice."
+msgstr "Umetna inteligenca naloženega računa ni mogla obdelati."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:319
+msgid "The AI produced an invoice that could not be read."
+msgstr "Umetna inteligenca je vrnila račun, ki ga ni mogoče prebrati."
+
+#: plugins/Documents/src/Form/InvoiceImportForm.php:325
+msgid ""
+"The AI could not extract enough data from the invoice. Please enter it "
+"manually."
+msgstr ""
+"Umetna inteligenca iz računa ni mogla razbrati dovolj podatkov. Vnesite ga "
+"ročno."
 
 #: plugins/Documents/src/Lib/DocumentsSidebar.php:77
 msgid "Reports"
@@ -208,7 +431,7 @@ msgid "List"
 msgstr "Seznam"
 
 #: plugins/Documents/src/Lib/DocumentsSidebar.php:114
-#: plugins/Documents/templates/DocumentsCounters/edit.php:46
+#: plugins/Documents/templates/DocumentsCounters/edit.php:47
 msgid "Travel Orders"
 msgstr "Potni nalogi"
 
@@ -216,6 +439,7 @@ msgstr "Potni nalogi"
 #: plugins/Documents/templates/Documents/view.php:101
 #: plugins/Documents/templates/Invoices/export_eracuni.php:133
 #: plugins/Documents/templates/Invoices/view.php:132
+#: plugins/Documents/templates/TravelOrders/view.php:111
 msgid "Export"
 msgstr "Izvoz"
 
@@ -241,15 +465,20 @@ msgid "VAT levels"
 msgstr "Davčne stopnje"
 
 #: plugins/Documents/src/Lib/DocumentsSidebar.php:206
-#: plugins/Documents/templates/DocumentsCounters/edit.php:109
+#: plugins/Documents/templates/DocumentsCounters/edit.php:128
 #: plugins/Documents/templates/DocumentsTemplates/index.php:4
 #: plugins/Documents/templates/Documents/view.php:131
 #: plugins/Documents/templates/Invoices/view.php:194
-#: plugins/Documents/templates/TravelOrders/view.php:118
+#: plugins/Documents/templates/TravelOrders/view.php:141
 msgid "Templates"
 msgstr "Predloge dokumenta"
 
 #: plugins/Documents/src/Lib/DocumentsSidebar.php:217
+#: plugins/Documents/templates/TaxPremises/index.php:13
+msgid "Business Premises"
+msgstr "Poslovni prostori"
+
+#: plugins/Documents/src/Lib/DocumentsSidebar.php:227
 #: plugins/Documents/templates/Vehicles/index.php:4
 msgid "Vehicles"
 msgstr "Vozila"
@@ -354,24 +583,192 @@ msgstr "Ni ePodpisa"
 msgid "Invalid Signature"
 msgstr "Neveljaven ePodpis"
 
+#: plugins/Documents/src/Lib/MailFetch.php:234
+msgid "(no subject)"
+msgstr "(brez zadeve)"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:78
+msgid "Draft"
+msgstr "Osnutek"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:79
+msgid "Waiting Approval"
+msgstr "Čaka na odobritev"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:80
+msgid "Declined"
+msgstr "Zavrnjen"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:81
+msgid "Approved"
+msgstr "Odobren"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:82
+msgid "Waiting Processing"
+msgstr "Čaka na obračun"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:83
+msgid "Completed"
+msgstr "Zaključen"
+
+#: plugins/Documents/src/Model/Table/DocumentsCountersTable.php:59
+msgid "Only reference models 00, 12 and RF can be generated."
+msgstr "Ustvariti je mogoče samo sklic po modelu 00, 12 ali RF."
+
+#: plugins/Documents/src/Model/Table/DocumentsCountersTable.php:64
+msgid "Use digits, hyphens and [[no]], [[year]], [[month]] templates."
+msgstr ""
+"Uporabite številke, vezaje in nadomestne nize [[no]], [[year]], [[month]]."
+
+#: plugins/Documents/src/Model/Table/DocumentsCountersTable.php:76
+msgid "Business premise is required for tax confirmation."
+msgstr "Za davčno potrjevanje je obvezen poslovni prostor."
+
+#: plugins/Documents/src/Model/Table/DocumentsCountersTable.php:81
+msgid "Electronic device no is required for tax confirmation."
+msgstr "Za davčno potrjevanje je obvezna oznaka elektronske naprave."
+
+#: plugins/Documents/src/Model/Table/DocumentsCountersTable.php:87
+msgid "Only letters and digits are allowed."
+msgstr "Dovoljene so samo črke in številke."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:162
+msgid "Payment reference type must be SI or RF."
+msgstr "Vrsta sklica mora biti SI ali RF."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:170
+msgid "Reference check digits must be two digits."
+msgstr "Kontrolni števki sklica morata biti dve števki."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:179
+msgid "Unknown payment reference model."
+msgstr "Neznan model sklica."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:201
+msgid "Payment reference model is missing or unknown."
+msgstr "Model sklica manjka ali ni znan."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:276
+msgid "Model 99 is used without a reference."
+msgstr "Model 99 se uporablja brez sklica."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:277
+msgid "Reference may only contain digits and up to two hyphens."
+msgstr "Sklic lahko vsebuje samo številke in največ dva vezaja."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:278
+msgid "Reference is limited to {0} characters."
+msgstr "Sklic je omejen na {0} znakov."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:281
+msgid "Reference is limited to {0} digits."
+msgstr "Sklic je omejen na {0} številk."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:284
+msgid "Number of reference parts does not match the model."
+msgstr "Število podatkov v sklicu ne ustreza modelu."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:285
+msgid "Reference part is limited to {0} digits, model 12 requires exactly {1}."
+msgstr ""
+"Podatek v sklicu je omejen na {0} številk, model 12 zahteva natanko {1}."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:290
+msgid "Second and third reference part are written without leading zeros."
+msgstr "Drugi in tretji podatek sklica se zapišeta brez vodilnih ničel."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:294
+msgid "Reference check digit is not correct."
+msgstr "Kontrolna številka sklica ni pravilna."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:295
+msgid "Invalid reference for the selected model."
+msgstr "Sklic ni veljaven za izbrani model."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:308
+msgid "RF reference may only contain digits and letters."
+msgstr "Sklic RF lahko vsebuje samo številke in črke."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:309
+msgid "RF reference is limited to {0} characters."
+msgstr "Sklic RF je omejen na {0} znakov."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:312
+msgid "RF reference check digits are not correct."
+msgstr "Kontrolni števki sklica RF nista pravilni."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:313
+msgid "Invalid RF reference."
+msgstr "Sklic RF ni veljaven."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:335
+msgid "Both seller and buyer need a Slovenian VAT ID (SI and 8 digits)."
+msgstr "Izdajatelj in kupec morata imeti slovenski ID za DDV (SI in 8 števk)."
+
+#: plugins/Documents/src/Model/Table/InvoicesTable.php:340
+msgid "Select the applicable VAT rate for every reverse charge line."
+msgstr ""
+"Pri vsaki postavki z obrnjeno davčno obveznostjo izberite ustrezno stopnjo "
+"DDV."
+
+#: plugins/Documents/src/Model/Table/InvoicesTaxConfirmationsTable.php:94
+msgid "Business premise is not set."
+msgstr "Poslovni prostor ni nastavljen."
+
+#: plugins/Documents/src/Model/Table/InvoicesTaxConfirmationsTable.php:101
+msgid "Issuer tax number is invalid."
+msgstr "Davčna številka izdajatelja ni veljavna."
+
+#: plugins/Documents/src/Model/Table/InvoicesTaxConfirmationsTable.php:112
+msgid "Certificate for tax confirmation is not available."
+msgstr "Potrdilo za davčno potrjevanje ni na voljo."
+
+#: plugins/Documents/src/Model/Table/InvoicesTaxConfirmationsTable.php:120
+msgid "ZOI could not be calculated."
+msgstr "ZOI ni bilo mogoče izračunati."
+
+#: plugins/Documents/src/Model/Table/InvoicesTaxConfirmationsTable.php:132
+msgid "Request could not be signed."
+msgstr "Zahtevka ni bilo mogoče podpisati."
+
+#: plugins/Documents/src/Model/Table/TaxPremisesTable.php:71
+msgid "Type of moveable premise is required."
+msgstr "Vrsta premičnega poslovnega prostora je obvezna."
+
+#: plugins/Documents/src/Model/Table/TaxPremisesTable.php:81
+msgid "This field is required."
+msgstr "To polje je obvezno."
+
+#: plugins/Documents/src/Model/Table/TaxPremisesTable.php:118
+msgid "Company tax number is missing or invalid."
+msgstr "Davčna številka podjetja manjka ali ni veljavna."
+
+#: plugins/Documents/src/Model/Table/TaxPremisesTable.php:125
+msgid "Request could not be signed. Check certificate and password."
+msgstr "Zahtevka ni bilo mogoče podpisati. Preverite potrdilo in geslo."
+
 #: plugins/Documents/templates/DocumentsClients/edit.php:7
 msgid "Edit Client"
 msgstr "Urejanje klienta"
 
 #: plugins/Documents/templates/DocumentsClients/edit.php:32
-#: plugins/Documents/templates/DocumentsCounters/edit.php:83
+#: plugins/Documents/templates/DocumentsCounters/edit.php:84
 #: plugins/Documents/templates/DocumentsCounters/index.php:59
 #: plugins/Documents/templates/DocumentsTemplates/edit.php:35
 #: plugins/Documents/templates/DocumentsTemplates/index.php:21
 #: plugins/Documents/templates/Documents/edit.php:114
 #: plugins/Documents/templates/Documents/index.php:99
 #: plugins/Documents/templates/Documents/view.php:172
-#: plugins/Documents/templates/Invoices/edit.php:118
-#: plugins/Documents/templates/Invoices/index.php:97
+#: plugins/Documents/templates/Invoices/edit.php:120
+#: plugins/Documents/templates/Invoices/index.php:107
 #: plugins/Documents/templates/Invoices/view.php:248
-#: plugins/Documents/templates/TravelOrders/view.php:148
+#: plugins/Documents/templates/TaxPremises/edit.php:29
+#: plugins/Documents/templates/TaxPremises/edit.php:81
+#: plugins/Documents/templates/TaxPremises/index.php:36
+#: plugins/Documents/templates/TravelOrders/view.php:171
 #: plugins/Documents/templates/Vehicles/edit.php:31
 #: plugins/Documents/templates/Vehicles/index.php:20
+#: plugins/Documents/templates/Vehicles/select.php:29
 #: plugins/Documents/templates/report/Invoices/index.php:25
 msgid "Title"
 msgstr "Naziv"
@@ -399,10 +796,12 @@ msgid "Mat no is required."
 msgstr "Matična št. je zahtevano polje."
 
 #: plugins/Documents/templates/DocumentsClients/edit.php:60
+#: plugins/Documents/templates/TaxPremises/index.php:38
 msgid "Address"
 msgstr "Naslov"
 
 #: plugins/Documents/templates/DocumentsClients/edit.php:67
+#: plugins/Documents/templates/TaxPremises/edit.php:53
 msgid "Street"
 msgstr "Ulica"
 
@@ -456,111 +855,178 @@ msgid "Email"
 msgstr "Email"
 
 #: plugins/Documents/templates/DocumentsClients/edit.php:181
-#: plugins/Documents/templates/DocumentsCounters/edit.php:190
+#: plugins/Documents/templates/DocumentsCounters/edit.php:282
 #: plugins/Documents/templates/DocumentsLinks/link.php:56
 #: plugins/Documents/templates/DocumentsTemplates/edit.php:105
 #: plugins/Documents/templates/Documents/edit.php:241
 #: plugins/Documents/templates/Documents/templates.php:73
-#: plugins/Documents/templates/Invoices/edit.php:249
+#: plugins/Documents/templates/Invoices/edit.php:255
 #: plugins/Documents/templates/Invoices/templates.php:72
 #: plugins/Documents/templates/Items/edit.php:95
-#: plugins/Documents/templates/TravelOrders/edit.php:322
+#: plugins/Documents/templates/TaxPremises/certificate.php:85
+#: plugins/Documents/templates/TaxPremises/edit.php:88
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:122
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:91
+#: plugins/Documents/templates/TravelOrders/edit.php:319
+#: plugins/Documents/templates/TravelOrders/templates.php:72
 #: plugins/Documents/templates/Vats/edit.php:51
 #: plugins/Documents/templates/Vehicles/edit.php:59
 msgid "Save"
 msgstr "Shrani"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:15
+#: plugins/Documents/templates/DocumentsCounters/edit.php:16
 msgid "Edit Counter"
 msgstr "Urejanje števca"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:15
+#: plugins/Documents/templates/DocumentsCounters/edit.php:16
 msgid "Add Counter"
 msgstr "Vpis števca"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:34
+#: plugins/Documents/templates/DocumentsCounters/edit.php:35
 #: plugins/Documents/templates/Documents/edit.php:108
-#: plugins/Documents/templates/Invoices/edit.php:112
-#: plugins/Documents/templates/TravelOrders/edit.php:113
+#: plugins/Documents/templates/Invoices/edit.php:114
+#: plugins/Documents/templates/TaxPremises/edit.php:27
+#: plugins/Documents/templates/TravelOrders/edit.php:105
 msgid "Basics"
 msgstr "Osnovni podatki"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:42
-#: plugins/Documents/templates/Invoices/view.php:596
+#: plugins/Documents/templates/DocumentsCounters/edit.php:43
+#: plugins/Documents/templates/TaxPremises/edit.php:30
+#: plugins/Documents/templates/TaxPremises/index.php:37
 msgid "Kind"
 msgstr "Tip"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:57
+#: plugins/Documents/templates/DocumentsCounters/edit.php:58
 msgid "Direction"
 msgstr "Navodila"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:59
-#: plugins/Documents/templates/Invoices/index.php:93
+#: plugins/Documents/templates/DocumentsCounters/edit.php:60
+#: plugins/Documents/templates/Invoices/index.php:103
+#: plugins/Documents/templates/TravelOrders/view.php:179
 #: plugins/Documents/templates/report/Invoices/index.php:24
 msgid "Issued"
 msgstr "Izdano"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:60
+#: plugins/Documents/templates/DocumentsCounters/edit.php:61
 msgid "Received"
 msgstr "Prejeto"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:71
+#: plugins/Documents/templates/DocumentsCounters/edit.php:72
 #: plugins/Documents/templates/DocumentsCounters/index.php:60
-#: plugins/Documents/templates/Invoices/edit.php:423
+#: plugins/Documents/templates/Invoices/edit.php:441
+#: plugins/Documents/templates/TaxPremises/edit.php:67
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:61
+#: plugins/Documents/templates/TravelOrders/view.php:450
 msgid "Type"
 msgstr "Tip"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:73
+#: plugins/Documents/templates/DocumentsCounters/edit.php:74
 msgid "unspecified"
 msgstr "brez"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:92
+#: plugins/Documents/templates/DocumentsCounters/edit.php:93
 msgid "Counter Status"
 msgstr "Zadnja uporabljena številka"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:102
+#: plugins/Documents/templates/DocumentsCounters/edit.php:103
 msgid "This counter is active"
 msgstr "Števec je aktiven"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:115
+#: plugins/Documents/templates/DocumentsCounters/edit.php:113
+msgid "AI processes documents of this counter"
+msgstr "AI obdeluje dokumente tega števca"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:119
+msgid ""
+"Applies to documents (not invoices). Documents and their attachments are "
+"analysed by AI only when this is checked."
+msgstr ""
+"Velja za dokumente (ne za račune). AI analizira dokumente in njihove "
+"priponke samo, če je to označeno."
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:134
 msgid "Document no. Template"
 msgstr "Predloga za številko"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:120
+#: plugins/Documents/templates/DocumentsCounters/edit.php:139
 msgid "Use [[no]], [[no.2]], [[year]] templates."
 msgstr "Uporabijo se lahko značke [[no]], [[no.2]], [[year]]."
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:127
+#: plugins/Documents/templates/DocumentsCounters/edit.php:146
 msgid "Document description Template"
 msgstr "Predloge za besedilo"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:134
+#: plugins/Documents/templates/DocumentsCounters/edit.php:153
 msgid "Payment Templates"
 msgstr "Predloge plačila"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:140
+#: plugins/Documents/templates/DocumentsCounters/edit.php:159
 msgid "Days To Pay"
 msgstr "Rok za plačilo (dni)"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:148
-msgid "Default Layouts"
-msgstr "Privzete predlogo"
+#: plugins/Documents/templates/DocumentsCounters/edit.php:171
+msgid "Reference Model"
+msgstr "Model sklica"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:155
-#: plugins/Documents/templates/DocumentsTemplates/edit.php:49
-msgid "Header"
-msgstr "Glava"
+#: plugins/Documents/templates/DocumentsCounters/edit.php:178
+msgid ""
+"Model of the generated reference: 12 (with check digit), 00, or RF for a "
+"creditor reference by ISO 11649."
+msgstr ""
+"Model ustvarjenega sklica: 12 (s kontrolno številko), 00 ali RF za referenco "
+"po ISO 11649."
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:157
-#: plugins/Documents/templates/DocumentsCounters/edit.php:181
+#: plugins/Documents/templates/DocumentsCounters/edit.php:189
+msgid "Reference Template"
+msgstr "Predloga sklica"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:195
+msgid ""
+"Use [[no]], [[year]], [[month]] templates. Leave empty to use the year of "
+"issue and the document no."
+msgstr ""
+"Uporabite nadomestne nize [[no]], [[year]], [[month]]. Če je prazno, se "
+"uporabita leto izdaje in številka dokumenta."
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:204
+#: plugins/Documents/templates/Invoices/view.php:555
+msgid "Tax Confirmation"
+msgstr "Davčno potrjevanje"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:211
+msgid "Confirm issued invoices with tax authority (FURS)"
+msgstr "Izdane račune davčno potrjuj pri FURS"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:221
+msgid "Business Premise"
+msgstr "Poslovni prostor"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:223
+#: plugins/Documents/templates/DocumentsCounters/edit.php:249
+#: plugins/Documents/templates/DocumentsCounters/edit.php:273
 #: plugins/Documents/templates/Documents/templates.php:44
 #: plugins/Documents/templates/Documents/templates.php:64
 #: plugins/Documents/templates/Invoices/templates.php:43
 #: plugins/Documents/templates/Invoices/templates.php:63
+#: plugins/Documents/templates/TravelOrders/templates.php:43
+#: plugins/Documents/templates/TravelOrders/templates.php:63
 msgid "none"
 msgstr "brez"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:167
+#: plugins/Documents/templates/DocumentsCounters/edit.php:233
+msgid "Electronic Device No"
+msgstr "Oznaka elektronske naprave"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:240
+msgid "Default Layouts"
+msgstr "Privzete predlogo"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:247
+#: plugins/Documents/templates/DocumentsTemplates/edit.php:49
+msgid "Header"
+msgstr "Glava"
+
+#: plugins/Documents/templates/DocumentsCounters/edit.php:259
 #: plugins/Documents/templates/DocumentsTemplates/edit.php:48
 #: plugins/Documents/templates/DocumentsTemplates/edit.php:60
 #: plugins/Documents/templates/Documents/email.php:78
@@ -568,13 +1034,14 @@ msgstr "brez"
 msgid "Body"
 msgstr "Besedilo"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:169
+#: plugins/Documents/templates/DocumentsCounters/edit.php:261
 #: plugins/Documents/templates/Documents/templates.php:54
 #: plugins/Documents/templates/Invoices/templates.php:53
+#: plugins/Documents/templates/TravelOrders/templates.php:53
 msgid "default"
 msgstr "privzeto"
 
-#: plugins/Documents/templates/DocumentsCounters/edit.php:179
+#: plugins/Documents/templates/DocumentsCounters/edit.php:271
 #: plugins/Documents/templates/DocumentsTemplates/edit.php:50
 msgid "Footer"
 msgstr "Noga"
@@ -603,7 +1070,8 @@ msgstr "{0} števci tipa: {1}"
 #: plugins/Documents/templates/Documents/index.php:61
 #: plugins/Documents/templates/Invoices/index.php:60
 #: plugins/Documents/templates/Items/index.php:7
-#: plugins/Documents/templates/TravelOrders/index.php:56
+#: plugins/Documents/templates/TaxPremises/index.php:16
+#: plugins/Documents/templates/TravelOrders/index.php:142
 #: plugins/Documents/templates/Vats/index.php:7
 #: plugins/Documents/templates/Vehicles/index.php:7
 msgid "Add"
@@ -657,8 +1125,7 @@ msgstr "vsi števci"
 #: plugins/Documents/templates/Documents/aht/list.php:45
 #: plugins/Documents/templates/Documents/index.php:95
 #: plugins/Documents/templates/Invoices/aht/list.php:43
-#: plugins/Documents/templates/TravelOrders/edit.php:140
-#: plugins/Documents/templates/TravelOrders/index.php:89
+#: plugins/Documents/templates/TravelOrders/edit.php:132
 #: plugins/Documents/templates/element/invoices_list.php:24
 #: plugins/Documents/templates/element/invoices_projects_list.php:36
 msgid "Date"
@@ -669,40 +1136,40 @@ msgid "No documents found."
 msgstr "Ni dokumentov."
 
 #: plugins/Documents/templates/Documents/edit.php:10
-#: plugins/Documents/templates/Invoices/edit.php:10
+#: plugins/Documents/templates/Invoices/edit.php:12
 msgid "Add an Document #{0} <span class=\"light\">({1})</span>"
 msgstr "Vpis dokumenta #{0} <span class=\"light\">({1})</span>"
 
 #: plugins/Documents/templates/Documents/edit.php:17
-#: plugins/Documents/templates/Invoices/edit.php:17
+#: plugins/Documents/templates/Invoices/edit.php:19
 msgid "Edit an Document #{0} <span class=\"light\">({1})</span>"
 msgstr "Urejanje dokumenta #{0} <span class=\"light\">({1})</span>"
 
 #: plugins/Documents/templates/Documents/edit.php:29
-#: plugins/Documents/templates/Invoices/edit.php:29
-#: plugins/Documents/templates/TravelOrders/edit.php:26
+#: plugins/Documents/templates/Invoices/edit.php:31
+#: plugins/Documents/templates/TravelOrders/edit.php:27
 msgid "Preview"
 msgstr "Predogled"
 
 #: plugins/Documents/templates/Documents/edit.php:116
-#: plugins/Documents/templates/Invoices/edit.php:120
+#: plugins/Documents/templates/Invoices/edit.php:122
 msgid "Please enter document's title."
 msgstr "Vpišite naziv dokumenta."
 
 #: plugins/Documents/templates/Documents/edit.php:126
-#: plugins/Documents/templates/Invoices/edit.php:130
+#: plugins/Documents/templates/Invoices/edit.php:132
 #: plugins/Documents/templates/Invoices/view.php:256
 msgid "Receiver"
 msgstr "Prejemnik"
 
 #: plugins/Documents/templates/Documents/edit.php:126
-#: plugins/Documents/templates/Invoices/edit.php:130
+#: plugins/Documents/templates/Invoices/edit.php:132
 #: plugins/Documents/templates/Invoices/view.php:256
 msgid "Issuer"
 msgstr "Izdajatelj"
 
 #: plugins/Documents/templates/Documents/edit.php:134
-#: plugins/Documents/templates/Invoices/edit.php:138
+#: plugins/Documents/templates/Invoices/edit.php:140
 msgid ""
 "Start typing to select client or add a [$1new company] or [$2new contact]."
 msgstr ""
@@ -711,55 +1178,53 @@ msgstr ""
 
 #: plugins/Documents/templates/Documents/edit.php:165
 #: plugins/Documents/templates/Documents/edit.php:169
-#: plugins/Documents/templates/Invoices/edit.php:169
-#: plugins/Documents/templates/Invoices/edit.php:173
+#: plugins/Documents/templates/Invoices/edit.php:171
+#: plugins/Documents/templates/Invoices/edit.php:175
 msgid "Please choose a client"
 msgstr "Izberite klienta."
 
 #: plugins/Documents/templates/Documents/edit.php:175
-#: plugins/Documents/templates/Invoices/edit.php:179
-#: plugins/Documents/templates/TravelOrders/edit.php:118
+#: plugins/Documents/templates/Invoices/edit.php:181
 msgid "Document no"
 msgstr "Dokument št."
 
 #: plugins/Documents/templates/Documents/edit.php:184
-#: plugins/Documents/templates/Invoices/edit.php:188
-#: plugins/Documents/templates/TravelOrders/edit.php:128
+#: plugins/Documents/templates/Invoices/edit.php:190
+#: plugins/Documents/templates/TravelOrders/edit.php:119
 msgid "Location"
 msgstr "Kraj izdaje"
 
 #: plugins/Documents/templates/Documents/edit.php:194
 #: plugins/Documents/templates/Documents/index.php:107
 #: plugins/Documents/templates/Documents/view.php:188
-#: plugins/Documents/templates/Invoices/edit.php:198
-#: plugins/Documents/templates/Invoices/view.php:323
-#: plugins/Documents/templates/TravelOrders/view.php:164
+#: plugins/Documents/templates/Invoices/edit.php:200
+#: plugins/Documents/templates/Invoices/view.php:327
+#: plugins/Documents/templates/TravelOrders/view.php:224
 msgid "Project"
 msgstr "Projekt"
 
 #: plugins/Documents/templates/Documents/edit.php:196
-#: plugins/Documents/templates/Invoices/edit.php:200
+#: plugins/Documents/templates/Invoices/edit.php:202
 msgid "no project"
 msgstr "brez projekta"
 
 #: plugins/Documents/templates/Documents/edit.php:205
-#: plugins/Documents/templates/Invoices/edit.php:209
+#: plugins/Documents/templates/Invoices/edit.php:211
 msgid "Dates"
 msgstr "Datumi"
 
 #: plugins/Documents/templates/Documents/edit.php:212
 #: plugins/Documents/templates/Documents/view.php:180
-#: plugins/Documents/templates/Invoices/edit.php:217
+#: plugins/Documents/templates/Invoices/edit.php:219
 #: plugins/Documents/templates/Invoices/view.php:299
-#: plugins/Documents/templates/TravelOrders/view.php:156
 msgid "Date of issue"
 msgstr "Datum dokumenta"
 
 #: plugins/Documents/templates/Documents/edit.php:214
-#: plugins/Documents/templates/Invoices/edit.php:219
-#: plugins/Documents/templates/Invoices/edit.php:318
-#: plugins/Documents/templates/Invoices/edit.php:332
-#: plugins/Documents/templates/Invoices/edit.php:455
+#: plugins/Documents/templates/Invoices/edit.php:221
+#: plugins/Documents/templates/Invoices/edit.php:324
+#: plugins/Documents/templates/Invoices/edit.php:338
+#: plugins/Documents/templates/Invoices/edit.php:472
 #: plugins/Documents/templates/element/edit_items.php:72
 #: plugins/Documents/templates/element/edit_items.php:88
 #: plugins/Documents/templates/element/edit_items.php:104
@@ -770,14 +1235,14 @@ msgid "Blank"
 msgstr "Vpišite podatek"
 
 #: plugins/Documents/templates/Documents/edit.php:223
-#: plugins/Documents/templates/Invoices/edit.php:231
-#: plugins/Documents/templates/Invoices/view.php:415
-#: plugins/Documents/templates/Invoices/view.php:499
-#: plugins/Documents/templates/Invoices/view.php:597
-#: plugins/Documents/templates/Invoices/view.php:617
+#: plugins/Documents/templates/Invoices/edit.php:233
+#: plugins/Documents/templates/Invoices/view.php:416
+#: plugins/Documents/templates/Invoices/view.php:510
+#: plugins/Documents/templates/Invoices/view.php:663
 #: plugins/Documents/templates/Items/edit.php:31
 #: plugins/Documents/templates/Items/index.php:20
-#: plugins/Documents/templates/TravelOrders/view.php:243
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:71
+#: plugins/Documents/templates/TravelOrders/view.php:268
 #: plugins/Documents/templates/Vats/edit.php:30
 #: plugins/Documents/templates/Vats/index.php:21
 #: plugins/Documents/templates/element/edit_items.php:8
@@ -785,17 +1250,17 @@ msgid "Description"
 msgstr "Opis"
 
 #: plugins/Documents/templates/Documents/edit.php:254
-#: plugins/Documents/templates/Invoices/edit.php:262
+#: plugins/Documents/templates/Invoices/edit.php:268
 msgid "Add another document after saving this one"
 msgstr "Po shranjevanju nadaljuj z vpisom novega dokumenta"
 
-#: plugins/Documents/templates/Documents/edit.php:302
-#: plugins/Documents/templates/Invoices/edit.php:512
+#: plugins/Documents/templates/Documents/edit.php:303
+#: plugins/Documents/templates/Invoices/edit.php:561
 msgid "Add a Company"
 msgstr "Vpis podjetja"
 
-#: plugins/Documents/templates/Documents/edit.php:303
-#: plugins/Documents/templates/Invoices/edit.php:513
+#: plugins/Documents/templates/Documents/edit.php:304
+#: plugins/Documents/templates/Invoices/edit.php:562
 msgid "Add a Person"
 msgstr "Vpis osebe"
 
@@ -815,10 +1280,10 @@ msgid "Regards"
 msgstr "Lep pozdrav"
 
 #: plugins/Documents/templates/Documents/email.php:14
-#: plugins/Documents/templates/Documents/view.php:277
+#: plugins/Documents/templates/Documents/view.php:359
 #: plugins/Documents/templates/Invoices/email.php:14
-#: plugins/Documents/templates/Invoices/view.php:627
-#: plugins/Documents/templates/TravelOrders/view.php:253
+#: plugins/Documents/templates/Invoices/view.php:673
+#: plugins/Documents/templates/TravelOrders/view.php:551
 msgid "Email Document"
 msgstr "Pošlji dokument"
 
@@ -846,50 +1311,48 @@ msgstr "Zadeva"
 #: plugins/Documents/templates/Documents/view.php:90
 #: plugins/Documents/templates/Invoices/email.php:85
 #: plugins/Documents/templates/Invoices/view.php:110
-#: plugins/Documents/templates/TravelOrders/view.php:103
+#: plugins/Documents/templates/TravelOrders/view.php:100
 msgid "Send"
 msgstr "Pošlji"
 
 #: plugins/Documents/templates/Documents/email.php:100
 #: plugins/Documents/templates/Documents/view.php:217
 #: plugins/Documents/templates/Invoices/email.php:99
-#: plugins/Documents/templates/Invoices/view.php:544
-#: plugins/Documents/templates/TravelOrders/view.php:201
+#: plugins/Documents/templates/Invoices/view.php:606
+#: plugins/Documents/templates/TravelOrders/view.php:322
 msgid "Attachments"
 msgstr "Priponke"
 
 #: plugins/Documents/templates/Documents/index.php:40
 #: plugins/Documents/templates/Invoices/index.php:39
-#: plugins/Documents/templates/TravelOrders/index.php:35
 msgid "\"{2}\" from {0} to {1}"
 msgstr "\"{2}\" od {0} do {1}"
 
 #: plugins/Documents/templates/Documents/index.php:71
 #: plugins/Documents/templates/Documents/view.php:81
-#: plugins/Documents/templates/Invoices/index.php:70
+#: plugins/Documents/templates/Invoices/index.php:80
 #: plugins/Documents/templates/Invoices/report.php:130
 #: plugins/Documents/templates/Invoices/view.php:101
-#: plugins/Documents/templates/TravelOrders/index.php:66
-#: plugins/Documents/templates/TravelOrders/view.php:94
+#: plugins/Documents/templates/TravelOrders/index.php:152
+#: plugins/Documents/templates/TravelOrders/view.php:91
 msgid "Print"
 msgstr "Tiskaj"
 
 #: plugins/Documents/templates/Documents/index.php:91
-#: plugins/Documents/templates/Invoices/index.php:89
-#: plugins/Documents/templates/TravelOrders/index.php:85
+#: plugins/Documents/templates/Invoices/index.php:99
+#: plugins/Documents/templates/TaxPremises/index.php:35
 #: plugins/Documents/templates/report/Invoices/index.php:23
 msgid "No"
 msgstr "Št."
 
 #: plugins/Documents/templates/Documents/index.php:103
-#: plugins/Documents/templates/Invoices/index.php:101
+#: plugins/Documents/templates/Invoices/index.php:111
 #: plugins/Documents/templates/report/Invoices/index.php:26
 msgid "Client"
 msgstr "Klient"
 
 #: plugins/Documents/templates/Documents/index.php:144
-#: plugins/Documents/templates/Invoices/index.php:156
-#: plugins/Documents/templates/TravelOrders/index.php:143
+#: plugins/Documents/templates/Invoices/index.php:166
 msgid "n/a"
 msgstr "n/a"
 
@@ -905,6 +1368,10 @@ msgstr "Dokument #%1$s"
 #: plugins/Documents/templates/Invoices/preview.php:23
 #: plugins/Documents/templates/Invoices/sign.php:24
 #: plugins/Documents/templates/Invoices/validate.php:9
+#: plugins/Documents/templates/TravelOrders/approve.php:20
+#: plugins/Documents/templates/TravelOrders/preview.php:26
+#: plugins/Documents/templates/TravelOrders/process.php:20
+#: plugins/Documents/templates/TravelOrders/sign.php:20
 msgid "Back"
 msgstr "Nazaj"
 
@@ -915,146 +1382,188 @@ msgstr "Urejanje predlog za dokument #{0}"
 
 #: plugins/Documents/templates/Documents/templates.php:43
 #: plugins/Documents/templates/Invoices/templates.php:42
+#: plugins/Documents/templates/TravelOrders/templates.php:42
 msgid "Page Header"
 msgstr "Glava dokumenta"
 
 #: plugins/Documents/templates/Documents/templates.php:53
 #: plugins/Documents/templates/Invoices/templates.php:52
+#: plugins/Documents/templates/TravelOrders/templates.php:52
 msgid "Page Body"
 msgstr "Telo dokumenta"
 
 #: plugins/Documents/templates/Documents/templates.php:63
 #: plugins/Documents/templates/Invoices/templates.php:62
+#: plugins/Documents/templates/TravelOrders/templates.php:62
 msgid "Page Footer"
 msgstr "Noga dokumenta"
 
 #: plugins/Documents/templates/Documents/view.php:7
 #: plugins/Documents/templates/Invoices/view.php:12
-#: plugins/Documents/templates/TravelOrders/view.php:5
+#: plugins/Documents/templates/TravelOrders/view.php:15
 msgid "{3} #{0} <span class=\"light nowrap\">({1} :: {2})</span>"
 msgstr "{3} #{0} <span class=\"light nowrap\">({1} :: {2})</span>"
 
 #: plugins/Documents/templates/Documents/view.php:17
 #: plugins/Documents/templates/Invoices/view.php:22
-#: plugins/Documents/templates/TravelOrders/view.php:15
+#: plugins/Documents/templates/TravelOrders/view.php:25
 msgid "Edit"
 msgstr "Uredi"
 
 #: plugins/Documents/templates/Documents/view.php:25
 #: plugins/Documents/templates/Invoices/view.php:30
-#: plugins/Documents/templates/TravelOrders/view.php:23
+#: plugins/Documents/templates/TravelOrders/view.php:34
 msgid "Duplicate"
 msgstr "Kopija"
 
 #: plugins/Documents/templates/Documents/view.php:33
 #: plugins/Documents/templates/Invoices/view.php:38
-#: plugins/Documents/templates/TravelOrders/view.php:31
+#: plugins/Documents/templates/TravelOrders/view.php:42
 msgid "Attach"
 msgstr "Pripenjanje"
 
 #: plugins/Documents/templates/Documents/view.php:37
 #: plugins/Documents/templates/Invoices/view.php:42
-#: plugins/Documents/templates/TravelOrders/view.php:35
+#: plugins/Documents/templates/TravelOrders/view.php:46
 msgid "File"
 msgstr "Datoteke"
 
 #: plugins/Documents/templates/Documents/view.php:54
 #: plugins/Documents/templates/Invoices/view.php:74
-#: plugins/Documents/templates/TravelOrders/view.php:67
+#: plugins/Documents/templates/TravelOrders/view.php:63
 msgid "Linked Document"
 msgstr "Povezan dokument"
 
 #: plugins/Documents/templates/Documents/view.php:70
 #: plugins/Documents/templates/Invoices/view.php:90
-#: plugins/Documents/templates/TravelOrders/view.php:83
+#: plugins/Documents/templates/TravelOrders/view.php:79
 msgid "Delete"
 msgstr "Briši"
 
 #: plugins/Documents/templates/Documents/view.php:77
 #: plugins/Documents/templates/Invoices/view.php:97
-#: plugins/Documents/templates/TravelOrders/view.php:90
+#: plugins/Documents/templates/TravelOrders/view.php:87
 msgid "Are you sure you want to delete this document?"
 msgstr "Ste prepričani, da želite izbrisati dokument?"
 
 #: plugins/Documents/templates/Documents/view.php:105
 #: plugins/Documents/templates/Invoices/view.php:136
+#: plugins/Documents/templates/TravelOrders/view.php:115
 msgid "PDF"
 msgstr "PDF"
 
 #: plugins/Documents/templates/Documents/view.php:115
+#: plugins/Documents/templates/TravelOrders/view.php:125
 msgid "XML"
 msgstr "XML"
 
 #: plugins/Documents/templates/Documents/view.php:127
 #: plugins/Documents/templates/Invoices/view.php:190
-#: plugins/Documents/templates/TravelOrders/view.php:114
+#: plugins/Documents/templates/TravelOrders/view.php:137
 msgid "Settings"
 msgstr "Nastavitve"
 
 #: plugins/Documents/templates/Documents/view.php:142
-#: plugins/Documents/templates/Documents/view.php:293
+#: plugins/Documents/templates/Documents/view.php:375
 #: plugins/Documents/templates/Invoices/view.php:205
-#: plugins/Documents/templates/Invoices/view.php:643
+#: plugins/Documents/templates/Invoices/view.php:689
 msgid "Edit Issuer"
 msgstr "Urejanje izdajatelja"
 
 #: plugins/Documents/templates/Documents/view.php:154
-#: plugins/Documents/templates/Documents/view.php:294
+#: plugins/Documents/templates/Documents/view.php:376
 #: plugins/Documents/templates/Invoices/view.php:217
-#: plugins/Documents/templates/Invoices/view.php:644
+#: plugins/Documents/templates/Invoices/view.php:690
 msgid "Edit Receiver"
 msgstr "Urejanje prejemnika"
 
-#: plugins/Documents/templates/Documents/view.php:229
-#: plugins/Documents/templates/Invoices/view.php:587
+#: plugins/Documents/templates/Documents/view.php:243
+msgid "High"
+msgstr "Visoka"
+
+#: plugins/Documents/templates/Documents/view.php:244
+msgid "Medium"
+msgstr "Srednja"
+
+#: plugins/Documents/templates/Documents/view.php:245
+msgid "Low"
+msgstr "Nizka"
+
+#: plugins/Documents/templates/Documents/view.php:275
+msgid "AI analysis"
+msgstr "Analiza z umetno inteligenco"
+
+#: plugins/Documents/templates/Documents/view.php:280
+msgid "Analysed on {0}"
+msgstr "Analizirano {0}"
+
+#: plugins/Documents/templates/Documents/view.php:282
+msgid "Priority: {0}"
+msgstr "Prednost: {0}"
+
+#: plugins/Documents/templates/Documents/view.php:286
+msgid "Risks"
+msgstr "Tveganja"
+
+#: plugins/Documents/templates/Documents/view.php:286
+msgid "Blockers"
+msgstr "Ovire"
+
+#: plugins/Documents/templates/Documents/view.php:300
+#: plugins/Documents/templates/Invoices/view.php:618
+#: plugins/Documents/templates/TravelOrders/view.php:490
 msgid "Logs"
 msgstr "Zapisi"
 
-#: plugins/Documents/templates/Documents/view.php:239
-#: plugins/Documents/templates/Invoices/view.php:556
-#: plugins/Documents/templates/TravelOrders/view.php:213
+#: plugins/Documents/templates/Documents/view.php:310
+#: plugins/Documents/templates/Invoices/view.php:628
+#: plugins/Documents/templates/TravelOrders/view.php:500
 msgid "Linked Documents"
 msgstr "Povezani dokumenti"
 
-#: plugins/Documents/templates/Documents/view.php:260
-#: plugins/Documents/templates/Invoices/view.php:577
-#: plugins/Documents/templates/TravelOrders/view.php:235
+#: plugins/Documents/templates/Documents/view.php:337
+#: plugins/Documents/templates/Invoices/view.php:655
+#: plugins/Documents/templates/TravelOrders/view.php:521
 msgid "Are you sure you want to delete this link?"
 msgstr "Ste prepričani, da želite izbrisati povezan dokument?"
 
-#: plugins/Documents/templates/Documents/view.php:276
-#: plugins/Documents/templates/Invoices/view.php:626
-#: plugins/Documents/templates/TravelOrders/view.php:252
+#: plugins/Documents/templates/Documents/view.php:358
+#: plugins/Documents/templates/Invoices/view.php:672
+#: plugins/Documents/templates/TravelOrders/view.php:550
 msgid "Edit Templates"
 msgstr "Uredi predloge"
 
-#: plugins/Documents/templates/Documents/view.php:280
-#: plugins/Documents/templates/Invoices/view.php:630
-#: plugins/Documents/templates/TravelOrders/view.php:255
+#: plugins/Documents/templates/Documents/view.php:362
+#: plugins/Documents/templates/Invoices/view.php:676
+#: plugins/Documents/templates/TravelOrders/view.php:553
 msgid "Attach File"
 msgstr "Pripenjanje"
 
-#: plugins/Documents/templates/Documents/view.php:285
-#: plugins/Documents/templates/Invoices/view.php:635
-#: plugins/Documents/templates/TravelOrders/view.php:256
+#: plugins/Documents/templates/Documents/view.php:367
+#: plugins/Documents/templates/Invoices/view.php:681
+#: plugins/Documents/templates/TravelOrders/view.php:554
 msgid "Link Document"
 msgstr "Povezava dokumentov"
 
-#: plugins/Documents/templates/Documents/view.php:286
-#: plugins/Documents/templates/Invoices/view.php:636
-#: plugins/Documents/templates/TravelOrders/view.php:257
+#: plugins/Documents/templates/Documents/view.php:368
+#: plugins/Documents/templates/Invoices/view.php:682
 msgid "Scan Document"
 msgstr "Sken dokumenta"
 
 #: plugins/Documents/templates/Invoices/aht/list.php:50
 #: plugins/Documents/templates/Invoices/aht/list.php:67
-#: plugins/Documents/templates/Invoices/edit.php:352
-#: plugins/Documents/templates/Invoices/index.php:109
-#: plugins/Documents/templates/Invoices/view.php:336
-#: plugins/Documents/templates/Invoices/view.php:503
-#: plugins/Documents/templates/TravelOrders/index.php:101
-#: plugins/Documents/templates/TravelOrders/view.php:177
+#: plugins/Documents/templates/Invoices/edit.php:358
+#: plugins/Documents/templates/Invoices/index.php:119
+#: plugins/Documents/templates/Invoices/view.php:340
+#: plugins/Documents/templates/Invoices/view.php:423
+#: plugins/Documents/templates/Invoices/view.php:514
+#: plugins/Documents/templates/TravelOrders/view.php:238
+#: plugins/Documents/templates/TravelOrders/view.php:375
+#: plugins/Documents/templates/TravelOrders/view.php:383
+#: plugins/Documents/templates/TravelOrders/view.php:454
+#: plugins/Documents/templates/TravelOrders/view.php:461
 #: plugins/Documents/templates/element/edit_items.php:15
+#: plugins/Documents/templates/element/edit_tax.php:12
 #: plugins/Documents/templates/element/invoices_list.php:32
 #: plugins/Documents/templates/element/invoices_list.php:51
 #: plugins/Documents/templates/report/Invoices/index.php:28
@@ -1065,79 +1574,98 @@ msgstr "Skupaj"
 msgid "No invoices found."
 msgstr "Ni vpisanih računov"
 
-#: plugins/Documents/templates/Invoices/edit.php:289
+#: plugins/Documents/templates/Invoices/edit.php:295
 msgid "Buyer"
 msgstr "Naročnik - plačnik"
 
-#: plugins/Documents/templates/Invoices/edit.php:300
+#: plugins/Documents/templates/Invoices/edit.php:306
 msgid "Use different client for buyer."
 msgstr "Izberi drugega plačnika"
 
-#: plugins/Documents/templates/Invoices/edit.php:317
+#: plugins/Documents/templates/Invoices/edit.php:323
 #: plugins/Documents/templates/Invoices/view.php:303
 msgid "Service date"
 msgstr "Datum storitve"
 
-#: plugins/Documents/templates/Invoices/edit.php:331
+#: plugins/Documents/templates/Invoices/edit.php:337
 #: plugins/Documents/templates/Invoices/view.php:307
 msgid "Expiration date"
 msgstr "Datum zapadlosti"
 
-#: plugins/Documents/templates/Invoices/edit.php:345
-#: plugins/Documents/templates/Invoices/edit.php:359
-#: plugins/Documents/templates/Invoices/view.php:454
+#: plugins/Documents/templates/Invoices/edit.php:351
+#: plugins/Documents/templates/Invoices/edit.php:365
+#: plugins/Documents/templates/Invoices/view.php:455
 msgid "Analytics"
 msgstr "Analitika"
 
-#: plugins/Documents/templates/Invoices/edit.php:371
+#: plugins/Documents/templates/Invoices/edit.php:377
 msgid "Taxes Analytics"
 msgstr "DDV Analitika"
 
-#: plugins/Documents/templates/Invoices/edit.php:381
+#: plugins/Documents/templates/Invoices/edit.php:387
 msgid "Payment"
 msgstr "Plačilo"
 
-#: plugins/Documents/templates/Invoices/edit.php:388
+#: plugins/Documents/templates/Invoices/edit.php:394
+msgid "Reverse charge for all lines (Article 76.a ZDDV-1)"
+msgstr "Obrnjena davčna obveznost za vse postavke (76.a člen ZDDV-1)"
+
+#: plugins/Documents/templates/Invoices/edit.php:406
 msgid "Document must be payed."
 msgstr "Račun je potrebno plačati."
 
-#: plugins/Documents/templates/Invoices/edit.php:389
+#: plugins/Documents/templates/Invoices/edit.php:407
 msgid "Auto transaction. No payment needed."
 msgstr "Račun bo plačan preko direktne bremenitve in ga ni potrebno plačati."
 
-#: plugins/Documents/templates/Invoices/edit.php:390
+#: plugins/Documents/templates/Invoices/edit.php:408
 msgid "Document payed in full."
 msgstr "Račun je bil že plačan."
 
-#: plugins/Documents/templates/Invoices/edit.php:391
+#: plugins/Documents/templates/Invoices/edit.php:409
 msgid "Other. No payment needed."
 msgstr "Drugo - ni možnosti plačila."
 
-#: plugins/Documents/templates/Invoices/edit.php:394
+#: plugins/Documents/templates/Invoices/edit.php:412
 msgid "Payment Kind"
 msgstr "Način plačila"
 
-#: plugins/Documents/templates/Invoices/edit.php:406
+#: plugins/Documents/templates/Invoices/edit.php:424
 msgid "Sepa Type"
 msgstr "Koda namena"
 
-#: plugins/Documents/templates/Invoices/edit.php:408
+#: plugins/Documents/templates/Invoices/edit.php:426
 msgid "Invalid type"
 msgstr "Nepoznani tip."
 
-#: plugins/Documents/templates/Invoices/edit.php:425
-#: plugins/Documents/templates/Invoices/edit.php:440
+#: plugins/Documents/templates/Invoices/edit.php:443
+#: plugins/Documents/templates/Invoices/edit.php:458
 msgid "Invalid format"
 msgstr "Nepoznani format"
 
-#: plugins/Documents/templates/Invoices/edit.php:438
+#: plugins/Documents/templates/Invoices/edit.php:456
 msgid "MOD"
 msgstr "MOD"
 
-#: plugins/Documents/templates/Invoices/edit.php:453
+#: plugins/Documents/templates/Invoices/edit.php:470
+#: plugins/Documents/templates/Invoices/edit.php:509
+#: plugins/Documents/templates/Invoices/view.php:311
 msgid "Reference"
 msgstr "Referenca"
 
+#: plugins/Documents/templates/Invoices/edit.php:480
+msgid ""
+"Type is SI or RF, module is the two digit reference model (eg 12). Leave the "
+"reference empty to generate it from the document number."
+msgstr ""
+"Vrsta je SI ali RF, modul je dvomestni model sklica (npr. 12). Če pustite "
+"sklic prazen, se ustvari iz številke dokumenta."
+
+#: plugins/Documents/templates/Invoices/edit.php:508
+msgid ""
+"The reference is generated from the document number when the document is "
+"saved."
+msgstr "Sklic se ob shranjevanju ustvari iz številke dokumenta."
 
 #: plugins/Documents/templates/Invoices/export_eracuni.php:22
 msgid "EXPORT: eRačuni"
@@ -1168,13 +1696,78 @@ msgstr "od"
 msgid "End"
 msgstr "do"
 
-#: plugins/Documents/templates/Invoices/index.php:105
+#: plugins/Documents/templates/Invoices/import.php:9
+#: plugins/Documents/templates/Invoices/import.php:13
+msgid "Import Invoice"
+msgstr "Uvoz računa"
+
+#: plugins/Documents/templates/Invoices/import.php:23
+msgid "Upload eSlog XML or PDF"
+msgstr "Naložite eSlog XML ali PDF"
+
+#: plugins/Documents/templates/Invoices/import.php:28
+msgid "XML or PDF File"
+msgstr "Datoteka XML ali PDF"
+
+#: plugins/Documents/templates/Invoices/import.php:32
+msgid ""
+"Upload an invoice as an eSlog 2.0 XML or as a PDF. XML is read directly; a "
+"PDF is read with AI. The invoice form will be pre-filled and, for a PDF, the "
+"file is attached when you save. AI processing may take up to a minute."
+msgstr ""
+"Naložite račun kot eSlog 2.0 XML ali kot PDF. XML se prebere neposredno, PDF "
+"pa z umetno inteligenco. Obrazec računa bo vnaprej izpolnjen, PDF pa bo "
+"pripet, ko račun shranite. Obdelava z umetno inteligenco lahko traja do ene "
+"minute."
+
+#: plugins/Documents/templates/Invoices/import.php:37
+msgid "Parse & Continue"
+msgstr "Preberi in nadaljuj"
+
+#: plugins/Documents/templates/Invoices/import.php:39
+#: plugins/Documents/templates/Invoices/import_new_client.php:62
+msgid "Cancel"
+msgstr "Prekliči"
+
+#: plugins/Documents/templates/Invoices/import_new_client.php:11
+msgid "Import Invoice - New Client"
+msgstr "Uvoz računa – nova stranka"
+
+#: plugins/Documents/templates/Invoices/import_new_client.php:15
+msgid "New Client Required"
+msgstr "Potrebna je nova stranka"
+
+#: plugins/Documents/templates/Invoices/import_new_client.php:19
+msgid "The client with tax number {0} was not found in the system."
+msgstr "Stranke z davčno številko {0} ni v sistemu."
+
+#: plugins/Documents/templates/Invoices/import_new_client.php:23
+msgid "Client name from invoice: {0}"
+msgstr "Ime stranke na računu: {0}"
+
+#: plugins/Documents/templates/Invoices/import_new_client.php:28
+msgid ""
+"Would you like to create this client first, or continue with manual entry?"
+msgstr "Želite najprej ustvariti to stranko ali nadaljujete z ročnim vnosom?"
+
+#: plugins/Documents/templates/Invoices/import_new_client.php:32
+msgid "Create New Client"
+msgstr "Ustvari novo stranko"
+
+#: plugins/Documents/templates/Invoices/import_new_client.php:53
+msgid "Continue Without Creating Client"
+msgstr "Nadaljuj brez nove stranke"
+
+#: plugins/Documents/templates/Invoices/index.php:70
+msgid "Import"
+msgstr "Uvoz"
+
+#: plugins/Documents/templates/Invoices/index.php:115
 #: plugins/Documents/templates/report/Invoices/index.php:27
 msgid "Net Total"
 msgstr "Skupaj brez DDV"
 
-#: plugins/Documents/templates/Invoices/index.php:131
-#: plugins/Documents/templates/TravelOrders/index.php:123
+#: plugins/Documents/templates/Invoices/index.php:141
 msgid "Total Sum"
 msgstr "Skupni znesek"
 
@@ -1202,16 +1795,16 @@ msgstr "Podpis dokumenta #{0}"
 msgid "Select Certificate"
 msgstr "Izberite certifikat"
 
-#: plugins/Documents/templates/Invoices/sign.php:95
+#: plugins/Documents/templates/Invoices/sign.php:103
 msgid "Datetime"
 msgstr "Datum in čas"
 
-#: plugins/Documents/templates/Invoices/sign.php:106
-#: plugins/Documents/templates/Invoices/view.php:646
+#: plugins/Documents/templates/Invoices/sign.php:114
+#: plugins/Documents/templates/Invoices/view.php:692
 msgid "Sign Document"
 msgstr "Podpis dokumenta"
 
-#: plugins/Documents/templates/Invoices/sign.php:214
+#: plugins/Documents/templates/Invoices/sign.php:240
 msgid "Are you sure you want to sign this document?"
 msgstr "Ste prepričani, da želite podpisati dokument?"
 
@@ -1224,6 +1817,7 @@ msgid "SUCCESS! No errors found!"
 msgstr "USPEŠNO! Napak ni!"
 
 #: plugins/Documents/templates/Invoices/view.php:121
+#: plugins/Documents/templates/TravelOrders/view.php:280
 msgid "Sign"
 msgstr "ePodpis"
 
@@ -1247,7 +1841,7 @@ msgid "eSlog 2.0"
 msgstr "eSlog 2.0"
 
 #: plugins/Documents/templates/Invoices/view.php:229
-#: plugins/Documents/templates/Invoices/view.php:645
+#: plugins/Documents/templates/Invoices/view.php:691
 msgid "Edit Buyer"
 msgstr "Urejanje naročnika-plačnika"
 
@@ -1259,89 +1853,92 @@ msgstr "ID št. za DDV"
 msgid "TAX no."
 msgstr "Davčna št."
 
-#: plugins/Documents/templates/Invoices/view.php:311
+#: plugins/Documents/templates/Invoices/view.php:315
 msgid "Approval date"
 msgstr "Datum potrditve"
 
-#: plugins/Documents/templates/Invoices/view.php:315
+#: plugins/Documents/templates/Invoices/view.php:319
 msgid "Sign date"
 msgstr "Datum podpisa"
 
-#: plugins/Documents/templates/Invoices/view.php:343
+#: plugins/Documents/templates/Invoices/view.php:347
 msgid "Signature Status"
 msgstr "Status ePodpisa"
 
-#: plugins/Documents/templates/Invoices/view.php:344
+#: plugins/Documents/templates/Invoices/view.php:348
 msgid "Loading..."
 msgstr "Preverjanje..."
 
-#: plugins/Documents/templates/Invoices/view.php:416
+#: plugins/Documents/templates/Invoices/view.php:417
 #: plugins/Documents/templates/element/edit_items.php:9
 msgid "Quantity"
 msgstr "Količina"
 
-#: plugins/Documents/templates/Invoices/view.php:417
+#: plugins/Documents/templates/Invoices/view.php:418
 #: plugins/Documents/templates/Items/edit.php:53
 #: plugins/Documents/templates/Items/index.php:26
 #: plugins/Documents/templates/element/edit_items.php:10
 msgid "Unit"
 msgstr "E.M."
 
-#: plugins/Documents/templates/Invoices/view.php:418
+#: plugins/Documents/templates/Invoices/view.php:419
 #: plugins/Documents/templates/element/edit_items.php:11
 msgid "Price per Unit"
 msgstr "Cena"
 
-#: plugins/Documents/templates/Invoices/view.php:419
+#: plugins/Documents/templates/Invoices/view.php:420
 msgid "Discount [%]"
 msgstr "Popust [%]"
 
-#: plugins/Documents/templates/Invoices/view.php:420
+#: plugins/Documents/templates/Invoices/view.php:421
 msgid "Unit Total"
 msgstr "Skupaj"
 
-#: plugins/Documents/templates/Invoices/view.php:421
+#: plugins/Documents/templates/Invoices/view.php:422
 #: plugins/Documents/templates/element/edit_items.php:14
 msgid "Tax [%]"
 msgstr "DDV [%]"
 
-#: plugins/Documents/templates/Invoices/view.php:422
-#: plugins/Documents/templates/element/edit_tax.php:12
-msgid "Total with Tax"
-msgstr "Skupaj z DDV"
-
-#: plugins/Documents/templates/Invoices/view.php:434
-#: plugins/Documents/templates/Invoices/view.php:515
+#: plugins/Documents/templates/Invoices/view.php:435
+#: plugins/Documents/templates/Invoices/view.php:526
 #: plugins/Documents/templates/element/edit_items.php:234
 #: plugins/Documents/templates/element/edit_tax.php:147
 msgid "Grand Total"
 msgstr "Skupni znesek"
 
-#: plugins/Documents/templates/Invoices/view.php:500
+#: plugins/Documents/templates/Invoices/view.php:511
 #: plugins/Documents/templates/element/edit_tax.php:9
 msgid "VAT [%]"
 msgstr "DDV [%]"
 
-#: plugins/Documents/templates/Invoices/view.php:501
+#: plugins/Documents/templates/Invoices/view.php:512
 #: plugins/Documents/templates/element/edit_tax.php:10
 msgid "Base"
 msgstr "Osnova"
 
-#: plugins/Documents/templates/Invoices/view.php:502
+#: plugins/Documents/templates/Invoices/view.php:513
 #: plugins/Documents/templates/element/edit_tax.php:11
 msgid "Tax"
 msgstr "DDV"
 
-#: plugins/Documents/templates/Invoices/view.php:536
+#: plugins/Documents/templates/Invoices/view.php:547
 msgid "VAT Analytics"
 msgstr "DDV Analitika"
 
-#: plugins/Documents/templates/Invoices/view.php:595
-msgid "Created"
-msgstr "Ustvarjen"
+#: plugins/Documents/templates/Invoices/view.php:567
+msgid "QR"
+msgstr "QR"
 
-#: plugins/Documents/templates/Invoices/view.php:650
-#: plugins/Documents/templates/TravelOrders/view.php:268
+#: plugins/Documents/templates/Invoices/view.php:589
+msgid "Invoice is not confirmed"
+msgstr "Račun ni davčno potrjen"
+
+#: plugins/Documents/templates/Invoices/view.php:591
+msgid "Retry Tax Confirmation"
+msgstr "Ponovi davčno potrjevanje"
+
+#: plugins/Documents/templates/Invoices/view.php:696
+#: plugins/Documents/templates/TravelOrders/view.php:572
 msgid "Attachment Preview"
 msgstr "Predogled priponke"
 
@@ -1360,6 +1957,8 @@ msgstr "Opis je zahtevano polje."
 
 #: plugins/Documents/templates/Items/edit.php:43
 #: plugins/Documents/templates/Items/index.php:23
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:81
+#: plugins/Documents/templates/TravelOrders/view.php:451
 msgid "Qty"
 msgstr "Kol."
 
@@ -1375,6 +1974,8 @@ msgstr "Popust"
 
 #: plugins/Documents/templates/Items/edit.php:77
 #: plugins/Documents/templates/Items/index.php:34
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:92
+#: plugins/Documents/templates/TravelOrders/view.php:452
 msgid "Price"
 msgstr "Cena"
 
@@ -1382,102 +1983,573 @@ msgstr "Cena"
 msgid "Vat"
 msgstr "DDV"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:7
+#: plugins/Documents/templates/TaxPremises/certificate.php:8
+msgid "Certificate is uploaded but expired."
+msgstr "Potrdilo je naloženo, a je poteklo."
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:8
+msgid "Certificate is uploaded."
+msgstr "Potrdilo je naloženo."
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:9
+msgid "Valid to"
+msgstr "Velja do"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:10
+#: plugins/Documents/templates/TaxPremises/certificate.php:77
+msgid "Operator Tax Number"
+msgstr "Davčna številka operaterja"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:13
+msgid "Certificate is not uploaded."
+msgstr "Potrdilo ni naloženo."
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:20
+msgid "Check passed."
+msgstr "Preverjanje je uspelo."
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:20
+msgid "Check failed."
+msgstr "Preverjanje ni uspelo."
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:26
+msgid "Tax Certificate"
+msgstr "Potrdilo za davčno potrjevanje"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:39
+msgid ""
+"Certificate (p12) issued by FURS is used to sign tax confirmation requests. "
+"The certificate and its password are stored on the server."
+msgstr ""
+"Potrdilo (p12), ki ga izda FURS, se uporablja za podpisovanje zahtevkov za "
+"davčno potrjevanje. Potrdilo in geslo sta shranjena na strežniku."
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:53
+msgid "Certificate (p12)"
+msgstr "Potrdilo (p12)"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:65
+msgid "Private Key Password"
+msgstr "Geslo zasebnega ključa"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:101
+msgid "Ping FURS"
+msgstr "Preizkusi FURS"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:106
+msgid ""
+"Check connection to FURS servers (network and echo with your certificate)"
+msgstr "Preveri povezavo s strežniki FURS (omrežje in echo z vašim potrdilom)"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:111
+msgid "Check certificate"
+msgstr "Preveri potrdilo"
+
+#: plugins/Documents/templates/TaxPremises/certificate.php:116
+msgid "Send echo request to the tax authority to verify the certificate"
+msgstr ""
+"Pošlji preizkusni zahtevek (echo) finančni upravi za preverjanje potrdila"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:12
+msgid "Edit Business Premise"
+msgstr "Uredi poslovni prostor"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:12
+msgid "Add Business Premise"
+msgstr "Dodaj poslovni prostor"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:28
+msgid "Premise Id"
+msgstr "Oznaka poslovnega prostora"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:33
+#: plugins/Documents/templates/TaxPremises/edit.php:45
+#: plugins/Documents/templates/TaxPremises/index.php:70
+msgid "Real Estate"
+msgstr "Nepremičnina"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:34
+#: plugins/Documents/templates/TaxPremises/edit.php:66
+#: plugins/Documents/templates/TaxPremises/edit.php:70
+#: plugins/Documents/templates/TaxPremises/index.php:65
+msgid "Moveable Object"
+msgstr "Premični objekt"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:37
+#: plugins/Documents/templates/TaxPremises/index.php:39
+msgid "Valid From"
+msgstr "Velja od"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:40
+msgid "Business premise is closed"
+msgstr "Poslovni prostor je zaprt"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:46
+msgid "Cadastral Number"
+msgstr "Številka katastrske občine"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:47
+msgid "Building Number"
+msgstr "Številka stavbe"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:50
+msgid "Building Section Number"
+msgstr "Številka dela stavbe"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:54
+msgid "House Number"
+msgstr "Hišna številka"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:57
+msgid "House Number Additional"
+msgstr "Dodatek k hišni številki"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:60
+msgid "Community"
+msgstr "Občina"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:61
+msgid "City"
+msgstr "Kraj"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:62
+msgid "Postal Code"
+msgstr "Poštna številka"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:71
+msgid "Object at Permanent Location"
+msgstr "Objekt na stalni lokaciji"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:72
+msgid "Individual Electronic Device"
+msgstr "Posamezna elektronska naprava"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:74
+msgid "select"
+msgstr "izberite"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:79
+msgid "Software Supplier"
+msgstr "Dobavitelj programske opreme"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:80
+msgid "Tax Number"
+msgstr "Davčna številka"
+
+#: plugins/Documents/templates/TaxPremises/edit.php:82
+msgid "Notes"
+msgstr "Opombe"
+
+#: plugins/Documents/templates/TaxPremises/index.php:5
+msgid "Certificate valid to {0}"
+msgstr "Potrdilo velja do {0}"
+
+#: plugins/Documents/templates/TaxPremises/index.php:10
+msgid "No certificate uploaded"
+msgstr "Potrdilo ni naloženo"
+
+#: plugins/Documents/templates/TaxPremises/index.php:23
+msgid "Certificate"
+msgstr "Potrdilo"
+
+#: plugins/Documents/templates/TaxPremises/index.php:40
+#: plugins/Documents/templates/TravelOrders/index.php:53
+#: plugins/Documents/templates/TravelOrders/view.php:201
+msgid "Status"
+msgstr "Stanje"
+
+#: plugins/Documents/templates/TaxPremises/index.php:51
+msgid "Closing pending"
+msgstr "Čaka na zaprtje"
+
+#: plugins/Documents/templates/TaxPremises/index.php:51
+msgid "Closed"
+msgstr "Zaprt"
+
+#: plugins/Documents/templates/TravelOrders/index.php:202
+msgctxt "travel orders"
+msgid "Closed"
+msgstr "Zaključeni"
+
+#: plugins/Documents/templates/TaxPremises/index.php:53
+msgid "Registered"
+msgstr "Prijavljen"
+
+#: plugins/Documents/templates/TaxPremises/index.php:53
+msgid "Not registered"
+msgstr "Ni prijavljen"
+
+#: plugins/Documents/templates/TaxPremises/index.php:70
+msgid "Moveable"
+msgstr "Premični"
+
+#: plugins/Documents/templates/TaxPremises/index.php:80
+msgid "Send business premise to tax authority?"
+msgstr "Pošljem poslovni prostor finančni upravi?"
+
+#: plugins/Documents/templates/TaxPremises/index.php:83
+msgid "Send closing"
+msgstr "Pošlji zaprtje"
+
+#: plugins/Documents/templates/TaxPremises/index.php:83
+msgid "Register"
+msgstr "Prijavi"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:9
+#: plugins/Documents/templates/TravelOrders/view.php:565
+msgid "Edit Expense"
+msgstr "Uredi strošek"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:10
+#: plugins/Documents/templates/TravelOrders/view.php:557
+#: plugins/Documents/templates/TravelOrders/view.php:559
+msgid "Add Expense"
+msgstr "Dodaj strošek"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:37
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:37
+msgid "Start Time"
+msgstr "Začetek"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:49
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:49
+msgid "End Time"
+msgstr "Konec"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:103
+#: plugins/Documents/templates/TravelOrders/view.php:453
+msgid "Currency"
+msgstr "Valuta"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:113
+msgid "Approved Total"
+msgstr "Odobreni znesek"
+
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:9
+#: plugins/Documents/templates/TravelOrders/view.php:562
+msgid "Edit Mileage"
+msgstr "Uredi kilometrino"
+
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:10
+#: plugins/Documents/templates/TravelOrders/view.php:556
+#: plugins/Documents/templates/TravelOrders/view.php:558
+msgid "Add Mileage"
+msgstr "Dodaj kilometrino"
+
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:61
+msgid "Road Description"
+msgstr "Opis poti"
+
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:71
+#: plugins/Documents/templates/TravelOrders/view.php:373
+msgid "Distance (km)"
+msgstr "Razdalja (km)"
+
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:82
+#: plugins/Documents/templates/TravelOrders/view.php:374
+msgid "Price / km"
+msgstr "Cena / km"
+
+#: plugins/Documents/templates/TravelOrders/approve.php:17
+msgid "Approve Travel Order #{0}"
+msgstr "Odobritev potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/approve.php:42
+#: plugins/Documents/templates/TravelOrders/view.php:542
+msgid "Approve Travel Order"
+msgstr "Odobri potni nalog"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:8
 msgid "Add a Travel Order #{0} <span class=\"light\">({1})</span>"
 msgstr "Vpis potnega naloga #{0} <span class=\"light\">({1})</span>"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:14
+#: plugins/Documents/templates/TravelOrders/edit.php:15
 msgid "Edit a Travel Order #{0} <span class=\"light\">({1})</span>"
 msgstr "Urejanje potnega naloga #{0} <span class=\"light\">({1})</span>"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:130
+#: plugins/Documents/templates/TravelOrders/edit.php:122
 msgid "Please enter location."
 msgstr "Vpišite lokacijo."
 
-#: plugins/Documents/templates/TravelOrders/edit.php:143
+#: plugins/Documents/templates/TravelOrders/edit.php:135
 msgid "Please date of order."
 msgstr "Vpišite datum naloga."
 
-#: plugins/Documents/templates/TravelOrders/edit.php:152
+#: plugins/Documents/templates/TravelOrders/edit.php:144
 msgid "Travel Details"
 msgstr "Podatki o poti"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:161
+#: plugins/Documents/templates/TravelOrders/edit.php:153
 msgid "Traveller"
 msgstr "Potnik"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:187
+#: plugins/Documents/templates/TravelOrders/edit.php:179
 msgid "Travel Task Date"
 msgstr "Datum naloge"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:197
+#: plugins/Documents/templates/TravelOrders/edit.php:189
 msgid "Travel Task"
 msgstr "Naloga"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:206
+#: plugins/Documents/templates/TravelOrders/edit.php:198
 msgid "Travel Description"
 msgstr "Opis poti"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:213
+#: plugins/Documents/templates/TravelOrders/edit.php:205
 msgid "Enter travel route (eg. New York - Jersey - New York)"
 msgstr "Vpišite opis poti (npr. Ljubljana-Maribor-Ljubljana)"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:222
+#: plugins/Documents/templates/TravelOrders/edit.php:214
 msgid "Travel Departure"
 msgstr "Odhod"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:235
+#: plugins/Documents/templates/TravelOrders/edit.php:227
 msgid "Travel Arrival"
 msgstr "Prihod"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:245
+#: plugins/Documents/templates/TravelOrders/edit.php:237
+#: plugins/Documents/templates/TravelOrders/view.php:188
 msgid "Vehicle"
 msgstr "Vozilo"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:251
+#: plugins/Documents/templates/TravelOrders/edit.php:243
 msgid "Vehicle's name"
 msgstr "Naziv"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:260
+#: plugins/Documents/templates/TravelOrders/edit.php:252
 msgid "Vehicle's Registration"
 msgstr "Registracija"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:269
+#: plugins/Documents/templates/TravelOrders/edit.php:261
 msgid "Vehicle's Owner"
 msgstr "Lastnik"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:277
+#: plugins/Documents/templates/TravelOrders/edit.php:268
+msgid "Select from list"
+msgstr "Izberite s seznama"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:274
 msgid "Travel Advance"
 msgstr "Avans"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:303
+#: plugins/Documents/templates/TravelOrders/edit.php:300
 msgid "Amount [€]"
 msgstr "Znesek [€]"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:312
+#: plugins/Documents/templates/TravelOrders/edit.php:309
 msgid "Date of Advance Payment"
 msgstr "Datum avansa"
 
-#: plugins/Documents/templates/TravelOrders/edit.php:332
+#: plugins/Documents/templates/TravelOrders/edit.php:329
 msgid "Add another travel order after saving this one"
 msgstr "Po shranjevanju nadaljuj z vpisom novega naloga"
 
-#: plugins/Documents/templates/TravelOrders/index.php:93
-msgid "Task"
-msgstr "Opravilo"
+#: plugins/Documents/templates/TravelOrders/edit.php:343
+#: plugins/Documents/templates/Vehicles/select.php:23
+msgid "Select Vehicle"
+msgstr "Izberite vozilo"
 
-#: plugins/Documents/templates/TravelOrders/index.php:97
+#: plugins/Documents/templates/TravelOrders/index.php:25
+msgid "All Employees"
+msgstr "Vsi zaposleni"
+
+#: plugins/Documents/templates/TravelOrders/index.php:55
+msgid "All Statuses"
+msgstr "Vsa stanja"
+
+#: plugins/Documents/templates/TravelOrders/index.php:79
+#: plugins/Documents/templates/TravelOrders/index.php:95
+msgid "Oldest"
+msgstr "Najstarejši"
+
+#: plugins/Documents/templates/TravelOrders/index.php:80
+#: plugins/Documents/templates/TravelOrders/index.php:104
+msgid "Newest by Date"
+msgstr "Najnovejši po datumu"
+
+#: plugins/Documents/templates/TravelOrders/index.php:81
+#: plugins/Documents/templates/TravelOrders/index.php:112
+msgid "Oldest by Date"
+msgstr "Najstarejši po datumu"
+
+#: plugins/Documents/templates/TravelOrders/index.php:82
+#: plugins/Documents/templates/TravelOrders/index.php:121
+msgid "By Employee"
+msgstr "Po zaposlenem"
+
+#: plugins/Documents/templates/TravelOrders/index.php:83
+#: plugins/Documents/templates/TravelOrders/index.php:87
+msgid "Newest"
+msgstr "Najnovejši"
+
+#: plugins/Documents/templates/TravelOrders/index.php:178
+msgid "New"
+msgstr "Nov"
+
+#: plugins/Documents/templates/TravelOrders/index.php:191
+msgid "Open"
+msgstr "Odprti"
+
+#: plugins/Documents/templates/TravelOrders/index.php:220
 msgid "Employee"
 msgstr "Uslužbenec"
 
-#: plugins/Documents/templates/TravelOrders/view.php:52
-msgid "Scan"
-msgstr "Skeniranje"
+#: plugins/Documents/templates/TravelOrders/index.php:146
+msgid "Sign the selected travel orders and submit them for approval?"
+msgstr "Podpišem izbrane potne naloge in jih pošljem v odobritev?"
 
-#: plugins/Documents/templates/TravelOrders/view.php:129
-#: plugins/Documents/templates/TravelOrders/view.php:264
+#: plugins/Documents/templates/TravelOrders/index.php:150
+msgid "Approve the selected travel orders?"
+msgstr "Odobrim izbrane potne naloge?"
+
+#: plugins/Documents/templates/TravelOrders/index.php:154
+msgid "Decline the selected travel orders?"
+msgstr "Zavrnem izbrane potne naloge?"
+
+#: plugins/Documents/templates/TravelOrders/index.php:158
+msgid "Submit the selected travel orders for processing?"
+msgstr "Pošljem izbrane potne naloge v obračun?"
+
+#: plugins/Documents/templates/TravelOrders/index.php:162
+msgid "Sign and complete the selected travel orders?"
+msgstr "Podpišem in zaključim izbrane potne naloge?"
+
+#: plugins/Documents/templates/TravelOrders/index.php:166
+msgid "Delete the selected travel orders? This action cannot be undone."
+msgstr "Izbrišem izbrane potne naloge? Tega dejanja ni mogoče razveljaviti."
+
+#: plugins/Documents/templates/TravelOrders/index.php:234
+msgid "Select all travel orders on this page"
+msgstr "Izberi vse potne naloge na tej strani"
+
+#: plugins/Documents/templates/TravelOrders/index.php:256
+msgid "No travel orders found."
+msgstr "Ni najdenih potnih nalogov."
+
+#: plugins/Documents/templates/TravelOrders/index.php:257
+msgid "Try adjusting your search filters."
+msgstr "Poskusite spremeniti pogoje iskanja."
+
+#: plugins/Documents/templates/TravelOrders/index.php:285
+msgid "New Travel Order"
+msgstr "Nov potni nalog"
+
+#: plugins/Documents/templates/TravelOrders/preview.php:12
+msgid "Travel Order Preview"
+msgstr "Predogled potnega naloga"
+
+#: plugins/Documents/templates/TravelOrders/preview.php:18
+msgid "Travel Order #%1$s"
+msgstr "Potni nalog #%1$s"
+
+#: plugins/Documents/templates/TravelOrders/process.php:17
+msgid "Process Travel Order #{0}"
+msgstr "Obračun potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/process.php:42
+msgid "Sign & Complete"
+msgstr "Podpiši in zaključi"
+
+#: plugins/Documents/templates/TravelOrders/sign.php:17
+msgid "Sign Travel Order #{0}"
+msgstr "Podpis potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/sign.php:42
+msgid "Sign & Submit for Approval"
+msgstr "Podpiši in pošlji v odobritev"
+
+#: plugins/Documents/templates/TravelOrders/templates.php:4
+msgid "Edit Templates for Travel Order #{0}"
+msgstr "Urejanje predlog potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/view.php:152
+#: plugins/Documents/templates/TravelOrders/view.php:568
 msgid "Edit Payer"
 msgstr "Uredi plačnika"
+
+#: plugins/Documents/templates/TravelOrders/view.php:205
+msgid "Entered by"
+msgstr "Vnesel"
+
+#: plugins/Documents/templates/TravelOrders/view.php:210
+msgid "Approved by"
+msgstr "Odobril"
+
+#: plugins/Documents/templates/TravelOrders/view.php:215
+msgid "Processed by"
+msgstr "Obračunal"
+
+#: plugins/Documents/templates/TravelOrders/view.php:242
+msgid "Advance"
+msgstr "Akontacija"
+
+#: plugins/Documents/templates/TravelOrders/view.php:246
+msgid "Total Payout"
+msgstr "Skupaj za izplačilo"
+
+#: plugins/Documents/templates/TravelOrders/view.php:287
+msgid "Approve"
+msgstr "Odobri"
+
+#: plugins/Documents/templates/TravelOrders/view.php:292
+msgid "Decline"
+msgstr "Zavrni"
+
+#: plugins/Documents/templates/TravelOrders/view.php:296
+msgid "Decline this travel order?"
+msgstr "Zavrnem ta potni nalog?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:302
+msgid "Submit for Processing"
+msgstr "Pošlji v obračun"
+
+#: plugins/Documents/templates/TravelOrders/view.php:304
+msgid "Submit this travel order for processing?"
+msgstr "Pošljem ta potni nalog v obračun?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:309
+msgid "Finalize (Process)"
+msgstr "Zaključi (obračunaj)"
+
+#: plugins/Documents/templates/TravelOrders/view.php:364
+msgid "Delete this mileage entry?"
+msgstr "Izbrišem to kilometrino?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:372
+msgid "Route"
+msgstr "Relacija"
+
+#: plugins/Documents/templates/TravelOrders/view.php:397
+msgid "Mileage"
+msgstr "Kilometrina"
+
+#: plugins/Documents/templates/TravelOrders/view.php:402
+msgid "+ Add Mileage"
+msgstr "+ Dodaj kilometrino"
+
+#: plugins/Documents/templates/TravelOrders/view.php:441
+msgid "Delete this expense entry?"
+msgstr "Izbrišem ta strošek?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:449
+msgid "Details"
+msgstr "Podrobnosti"
+
+#: plugins/Documents/templates/TravelOrders/view.php:475
+msgid "Additional Costs"
+msgstr "Drugi stroški"
+
+#: plugins/Documents/templates/TravelOrders/view.php:480
+msgid "+ Add Expense"
+msgstr "+ Dodaj strošek"
+
+#: plugins/Documents/templates/TravelOrders/view.php:538
+msgid "Sign Travel Order"
+msgstr "Podpiši potni nalog"
+
+#: plugins/Documents/templates/TravelOrders/view.php:546
+msgid "Process Travel Order"
+msgstr "Obračunaj potni nalog"
 
 #: plugins/Documents/templates/Vats/edit.php:4
 msgid "Edit Vat"
@@ -1509,6 +2581,7 @@ msgstr "Vpis vozila"
 
 #: plugins/Documents/templates/Vehicles/edit.php:41
 #: plugins/Documents/templates/Vehicles/index.php:22
+#: plugins/Documents/templates/Vehicles/select.php:30
 msgid "Registration"
 msgstr "Registracija"
 
@@ -1518,6 +2591,7 @@ msgstr "Registracija je zahtevano polje."
 
 #: plugins/Documents/templates/Vehicles/edit.php:51
 #: plugins/Documents/templates/Vehicles/index.php:25
+#: plugins/Documents/templates/Vehicles/select.php:31
 msgid "Owner"
 msgstr "Lastnik"
 
@@ -1569,6 +2643,647 @@ msgstr "Seznam računov za {0}"
 #: plugins/Documents/templates/report/Invoices/index.php:35
 msgid "TOTAL"
 msgstr "SKUPAJ"
+
+#: plugins/Documents/config/document_types.php:10
+msgid "ALL - Message batch number"
+msgstr "ALL - Številka paketa sporočil"
+
+#: plugins/Documents/config/document_types.php:11
+msgid "ALO - Receiving advice number"
+msgstr "ALO - Številka prevzemnice"
+
+#: plugins/Documents/config/document_types.php:12
+msgid "APQ - Commercial account summary reference number"
+msgstr "APQ - Sklic na povzetek poslovnega računa"
+
+#: plugins/Documents/config/document_types.php:13
+msgid "CD - Credit note number"
+msgstr "CD - Številka dobropisa"
+
+#: plugins/Documents/config/document_types.php:14
+msgid "CR - Customer reference number"
+msgstr "CR - Sklic kupca"
+
+#: plugins/Documents/config/document_types.php:15
+msgid "CT - Contract number"
+msgstr "CT - Številka pogodbe"
+
+#: plugins/Documents/config/document_types.php:16
+msgid "DL - Debit note number"
+msgstr "DL - Številka bremepisa"
+
+#: plugins/Documents/config/document_types.php:18
+msgid "DQ - Delivery note number"
+msgstr "DQ - Številka dobavnice"
+
+#: plugins/Documents/config/document_types.php:19
+msgid "IP - Import licence number"
+msgstr "IP - Številka uvozne licence"
+
+#: plugins/Documents/config/document_types.php:20
+msgid "IV - Document number"
+msgstr "IV - Številka dokumenta"
+
+#: plugins/Documents/config/document_types.php:21
+msgid "NAD - Provision for insurance company*"
+msgstr "NAD - Rezervacija za zavarovalnico*"
+
+#: plugins/Documents/config/document_types.php:22
+msgid "ON - Order number (buyer)"
+msgstr "ON - Številka naročila (kupec)"
+
+#: plugins/Documents/config/document_types.php:23
+msgid "PL - Price list number"
+msgstr "PL - Številka cenika"
+
+#: plugins/Documents/config/document_types.php:24
+msgid "POR - Purchase order response number"
+msgstr "POR - Številka potrditve naročila"
+
+#: plugins/Documents/config/document_types.php:25
+msgid "RF - Export reference number"
+msgstr "RF - Izvozna referenčna številka"
+
+#: plugins/Documents/config/document_types.php:27
+msgid "SZ - Specification number"
+msgstr "SZ - Številka specifikacije"
+
+#: plugins/Documents/config/document_types.php:28
+msgid "VN - Order number (supplier)"
+msgstr "VN - Številka naročila (dobavitelj)"
+
+#: plugins/Documents/config/document_types.php:29
+msgid "ZAH - Payment claim for insurance company*"
+msgstr "ZAH - Zahtevek za plačilo zavarovalnici*"
+
+#: plugins/Documents/config/document_types.php:31
+msgid "TO - Travel Order"
+msgstr "TO - Potni nalog"
+
+#: plugins/Documents/config/document_types.php:4
+msgid "AAB - Proforma invoice number"
+msgstr "AAB - Številka predračuna"
+
+#: plugins/Documents/config/document_types.php:5
+msgid "AAJ - Delivery order number"
+msgstr "AAJ - Številka naloga za dostavo"
+
+#: plugins/Documents/config/document_types.php:6
+msgid "AAK - Dispatch advice number"
+msgstr "AAK - Številka obvestila o odpremi"
+
+#: plugins/Documents/config/document_types.php:7
+msgid "AFO - Beneficiary's reference"
+msgstr "AFO - Sklic prejemnika plačila"
+
+#: plugins/Documents/config/document_types.php:9
+msgid "AIZ - Consolidated invoice number"
+msgstr "AIZ - Številka zbirnega računa"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:10
+msgid "SUBS - Information/entertainment sevices"
+msgstr "SUBS - Informacijske/zabavne storitve"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:100
+msgid "CDCB - Purchase with cashback"
+msgstr "CDCB - Nakup z dvigom gotovine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:101
+msgid "CDQC - Purchase of cash equivalent"
+msgstr "CDQC - Nakup gotovinskega ekvivalenta"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:102
+msgid "CDOC - Credit to cardholders' account"
+msgstr "CDOC - Odobritev v dobro računa imetnika kartice"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:103
+msgid "CSDB - Cash disbursment"
+msgstr "CSDB - Izplačilo gotovine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:104
+msgid "DEPT - Payment of deposit"
+msgstr "DEPT - Plačilo depozita"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:105
+msgid "AREN - Payment of account receivable entry"
+msgstr "AREN - Plačilo terjatve"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:106
+msgid "BOCE - Payment of back office conversion"
+msgstr "BOCE - Plačilo s pretvorbo v zaledni pisarni"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:107
+msgid "GDSV - Purchase/sale of goods or services"
+msgstr "GDSV - Nakup/prodaja blaga ali storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:108
+msgid "GSCB - Purchase/sale with cash back"
+msgstr "GSCB - Nakup/prodaja z dvigom gotovine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:109
+msgid "POPE - Payment of point of purchase entry"
+msgstr "POPE - Plačilo na prodajnem mestu"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:11
+msgid "INTC - Intra-company payment within group"
+msgstr "INTC - Plačilo znotraj skupine podjetij"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:110
+msgid "DBTC - Funds collection via debit transfer"
+msgstr "DBTC - Zbiranje sredstev z direktno obremenitvijo"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:111
+msgid "INPC - Payment of car insurance premium"
+msgstr "INPC - Plačilo premije avtomobilskega zavarovanja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:112
+msgid "CBFF - Capital building fringe fortune"
+msgstr "CBFF - Varčevanje za kapitalsko premoženje"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:113
+msgid "CDBL - Payment of credit card bill"
+msgstr "CDBL - Plačilo računa kreditne kartice"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:114
+msgid "ICCP - Reimburs. of credit card payment"
+msgstr "ICCP - Povračilo plačila s kreditno kartico"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:115
+msgid "IDCP - Reimbursement of debit card payment"
+msgstr "IDCP - Povračilo plačila z debetno kartico"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:116
+msgid "RCKE - Payment of represented check entry"
+msgstr "RCKE - Plačilo ponovno predloženega čeka"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:117
+msgid "REFU - Payment of a refund"
+msgstr "REFU - Vračilo kupnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:118
+msgid "TELI - Payment initiated via telephone"
+msgstr "TELI - Plačilo, odrejeno po telefonu"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:119
+msgid "WEBI - Payment initiated via internet"
+msgstr "WEBI - Plačilo, odrejeno prek interneta"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:12
+msgid "NETT - Netting operation"
+msgstr "NETT - Pobotanje"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:120
+msgid "CSLP - Payment of social loan to bank"
+msgstr "CSLP - Plačilo socialnega posojila banki"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:121
+msgid "GVEA - Payment to A Austrian gov.empl."
+msgstr "GVEA - Plačilo avstrijskemu javnemu uslužbencu A"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:122
+msgid "GVEB - Payment to B Austrian gov.empl."
+msgstr "GVEB - Plačilo avstrijskemu javnemu uslužbencu B"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:123
+msgid "GVEC - Payment to C Austrian gov.empl."
+msgstr "GVEC - Plačilo avstrijskemu javnemu uslužbencu C"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:124
+msgid "GVED - Payment to D Austrian gov.empl."
+msgstr "GVED - Plačilo avstrijskemu javnemu uslužbencu D"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:125
+msgid "PAYR - Payment of payroll"
+msgstr "PAYR - Izplačilo plač"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:126
+msgid "NITX - Payment of net income tax"
+msgstr "NITX - Plačilo davka na čisti dohodek"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:127
+msgid "WHLD - Payment of withholding tax"
+msgstr "WHLD - Plačilo davčnega odtegljaja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:13
+msgid "OTHR - Other payment purpose"
+msgstr "OTHR - Drug namen plačila"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:14
+msgid "OTLC - Other telecom related bill"
+msgstr "OTLC - Drug telekomunikacijski račun"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:15
+msgid "AIRB - Air transport settlement"
+msgstr "AIRB - Poravnava letalskega prevoza"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:16
+msgid "ANTS - Payment for anesthesia services"
+msgstr "ANTS - Plačilo anestezioloških storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:17
+msgid "BUSB - Payment for bus transport business"
+msgstr "BUSB - Plačilo avtobusnega prevoza"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:18
+msgid "CHAR - Payment for charity reasons"
+msgstr "CHAR - Plačilo v dobrodelne namene"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:19
+msgid "CVCF - Payment for convalescence care"
+msgstr "CVCF - Plačilo okrevanja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:20
+msgid "DNTS - Payment for dental services"
+msgstr "DNTS - Plačilo zobozdravstvenih storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:21
+msgid "FERB - Payment for ferry related business"
+msgstr "FERB - Plačilo trajektnega prevoza"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:22
+msgid "HLTC - Payment for home health care"
+msgstr "HLTC - Plačilo nege na domu"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:23
+msgid "HSPC - Payment for hospital care services"
+msgstr "HSPC - Plačilo bolnišničnih storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:24
+msgid "ICRF - Payment for intermediate care"
+msgstr "ICRF - Plačilo vmesne oskrbe"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:25
+msgid "LTCF - Payment for long-term care services"
+msgstr "LTCF - Plačilo dolgotrajne oskrbe"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:26
+msgid "MDCS - Payment for medical care services"
+msgstr "MDCS - Plačilo zdravstvenih storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:27
+msgid "MSVC - Payment for multiple service types"
+msgstr "MSVC - Plačilo več vrst storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:28
+msgid "RLWY - Payment for railway transport"
+msgstr "RLWY - Plačilo železniškega prevoza"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:29
+msgid "BENE - Payment for unemployed/disabled"
+msgstr "BENE - Nadomestilo za brezposelnost/invalidnost"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:3
+msgid "ADVA - Advance payment"
+msgstr "ADVA - Plačilo predujma"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:30
+msgid "VIEW - Payment for vision care services"
+msgstr "VIEW - Plačilo očesnih storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:31
+msgid "LICF - Payment of a license fee"
+msgstr "LICF - Plačilo licenčnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:32
+msgid "PRME - Payment of a precious metal oper."
+msgstr "PRME - Plačilo posla s plemenitimi kovinami"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:33
+msgid "TRFD - Payment of a trust fund"
+msgstr "TRFD - Plačilo skrbniškemu skladu"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:34
+msgid "ALMY - Payment of alimony"
+msgstr "ALMY - Plačilo preživnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:35
+msgid "INSM - Payment of an installment"
+msgstr "INSM - Plačilo obroka"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:36
+msgid "INSU - Payment of an insurance premium"
+msgstr "INSU - Plačilo zavarovalne premije"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:37
+msgid "BONU - Payment of bonus"
+msgstr "BONU - Izplačilo nagrade"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:38
+msgid "BEXP - Payment of business expenses"
+msgstr "BEXP - Plačilo poslovnih stroškov"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:39
+msgid "CBTV - Payment of cable TV bill "
+msgstr "CBTV - Plačilo računa za kabelsko televizijo "
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:4
+msgid "AGRT - Transaction in agricultural domain"
+msgstr "AGRT - Transakcija v kmetijstvu"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:40
+msgid "CFEE - Payment of cancellation fee"
+msgstr "CFEE - Plačilo stroškov odpovedi"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:41
+msgid "CLPR - Payment of car loan"
+msgstr "CLPR - Plačilo avtomobilskega kredita"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:42
+msgid "COMC - Payment of commercial credit"
+msgstr "COMC - Plačilo komercialnega kredita"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:43
+msgid "COMM - Payment of commission"
+msgstr "COMM - Plačilo provizije"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:44
+msgid "CMDT - Payment of commodities"
+msgstr "CMDT - Plačilo blaga (surovin)"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:45
+msgid "CPYR - Payment of copyright"
+msgstr "CPYR - Plačilo avtorskih pravic"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:46
+msgid "COST - Payment of costs"
+msgstr "COST - Plačilo stroškov"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:47
+msgid "CCRD - Payment of credit card accout"
+msgstr "CCRD - Plačilo kreditne kartice"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:48
+msgid "DCRD - Payment of debit card"
+msgstr "DCRD - Plačilo debetne kartice"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:49
+msgid "DIVD - Payment of dividends"
+msgstr "DIVD - Izplačilo dividend"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:5
+msgid "ANNI - Annuity payment of credit/insurance"
+msgstr "ANNI - Plačilo anuitete kredita/zavarovanja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:50
+msgid "ELECT - Payment of electricity bill"
+msgstr "ELECT - Plačilo računa za elektriko"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:51
+msgid "ESTX - Payment of estate tax"
+msgstr "ESTX - Plačilo davka na dediščine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:52
+msgid "GASB - Payment of gas bill"
+msgstr "GASB - Plačilo računa za plin"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:53
+msgid "SSBE - Payment of gov.social subvetion"
+msgstr "SSBE - Plačilo državne socialne podpore"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:54
+msgid "GOVI - Payment of government insurance"
+msgstr "GOVI - Plačilo državnega zavarovanja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:55
+msgid "HLTI - Payment of health insurance"
+msgstr "HLTI - Plačilo zdravstvenega zavarovanja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:56
+msgid "IHRP - Payment for hire-purchase agreement"
+msgstr "IHRP - Plačilo po pogodbi o najemu z odkupom"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:57
+msgid "HLRP - Payment of housing loan"
+msgstr "HLRP - Plačilo stanovanjskega kredita"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:58
+msgid "HSTX - Payment of housing tax"
+msgstr "HSTX - Plačilo davka na nepremičnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:59
+msgid "INTX - Payment of income tax"
+msgstr "INTX - Plačilo dohodnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:6
+msgid "COLL - Collection of funds via CT/DD"
+msgstr "COLL - Zbiranje sredstev prek nakazila/direktne obremenitve"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:60
+msgid "NOWS - Payment of indefinable service"
+msgstr "NOWS - Plačilo neopredeljene storitve"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:61
+msgid "INTE - Payment of interest"
+msgstr "INTE - Plačilo obresti"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:62
+msgid "LBRI - Payment of labor insurance"
+msgstr "LBRI - Plačilo zavarovanja zaposlenih"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:63
+msgid "LIFI - Payment of life insurance"
+msgstr "LIFI - Plačilo življenjskega zavarovanja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:64
+msgid "DMEQ - Payment of medical equipment"
+msgstr "DMEQ - Plačilo medicinske opreme"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:65
+msgid "NWCH - Payment of network charges"
+msgstr "NWCH - Plačilo omrežnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:66
+msgid "NWCM - Payment of network communication"
+msgstr "NWCM - Plačilo omrežnih komunikacij"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:67
+msgid "OFEE - Payment of opening fee"
+msgstr "OFEE - Plačilo stroškov odprtja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:68
+msgid "PENS - Payment of pension"
+msgstr "PENS - Izplačilo pokojnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:69
+msgid "PRCP - Payment of expenses/outgoings"
+msgstr "PRCP - Plačilo stroškov/izdatkov"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:7
+msgid "FREX - Foreign exchange operation"
+msgstr "FREX - Menjalniški posel"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:70
+msgid "PPTI - Payment of property insurance"
+msgstr "PPTI - Plačilo zavarovanja premoženja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:71
+msgid "RCPT - Payment of receipt"
+msgstr "RCPT - Plačilo potrdila o prejemu"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:72
+msgid "RENT - Payment of rent"
+msgstr "RENT - Plačilo najemnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:73
+msgid "ROYA - Payment of royalties"
+msgstr "ROYA - Plačilo licenčnin (tantiem)"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:74
+msgid "SALA - Payment of salaries"
+msgstr "SALA - Izplačilo plače"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:75
+msgid "SECU - Payment of securities"
+msgstr "SECU - Plačilo vrednostnih papirjev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:76
+msgid "STDY - Payment of study/school fees"
+msgstr "STDY - Plačilo šolnine"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:77
+msgid "TAXS - Payment of taxes"
+msgstr "TAXS - Plačilo davkov"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:78
+msgid "PHON - Payment of telephone bill"
+msgstr "PHON - Plačilo telefonskega računa"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:79
+msgid "PTSP - Payment of terms specifications"
+msgstr "PTSP - Plačilo po plačilnih pogojih"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:8
+msgid "CASH - Transfer on acc. with other bank"
+msgstr "CASH - Prenos na račun pri drugi banki"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:80
+msgid "COMT - Payment of third party for consumer"
+msgstr "COMT - Plačilo tretji osebi za potrošnika"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:81
+msgid "VATX - Payment of value added tax"
+msgstr "VATX - Plačilo DDV"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:82
+msgid "WTER - Payment of water bill"
+msgstr "WTER - Plačilo računa za vodo"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:83
+msgid "GOVT - Payment to/from a gov. department"
+msgstr "GOVT - Plačilo državnemu organu ali od njega"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:84
+msgid "GDDS - Purchase and sale of goods"
+msgstr "GDDS - Nakup in prodaja blaga"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:85
+msgid "SCVE - Purchase and sale of services"
+msgstr "SCVE - Nakup in prodaja storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:86
+msgid "RINP - Recurring installment"
+msgstr "RINP - Ponavljajoče se plačilo obroka"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:87
+msgid "PADD - Payment of debit claim"
+msgstr "PADD - Plačilo terjatve z direktno obremenitvijo"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:88
+msgid "DERI - Settlement of derivatives"
+msgstr "DERI - Poravnava izvedenih finančnih instrumentov"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:89
+msgid "SUPP - Payment to a supplier"
+msgstr "SUPP - Plačilo dobavitelju"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:9
+msgid "HEDG - Hedging operation"
+msgstr "HEDG - Varovanje pred tveganjem"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:90
+msgid "LOAR - Repayment of loan"
+msgstr "LOAR - Vračilo posojila"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:91
+msgid "BECH - Subvention for child support"
+msgstr "BECH - Otroški dodatek"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:92
+msgid "TRAD - Payment of trade services operation"
+msgstr "TRAD - Plačilo storitev trgovinskega poslovanja"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:93
+msgid "ENRG - Transaction for utility operation"
+msgstr "ENRG - Plačilo komunalnih storitev"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:94
+msgid "ACCT - Transfer funds between holders acc."
+msgstr "ACCT - Prenos med računi istega imetnika"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:95
+msgid "LOAN - Transfer of loan"
+msgstr "LOAN - Prenos posojila"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:96
+msgid "SAVG - Transfer to savings account"
+msgstr "SAVG - Prenos na varčevalni račun"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:97
+msgid "TREA - Treasury operations"
+msgstr "TREA - Zakladniški posli"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:98
+msgid "LIMA - Zero target balance management"
+msgstr "LIMA - Upravljanje likvidnosti (ničelno stanje)"
+
+#: plugins/Documents/config/sl_SI/sepa_types.php:99
+msgid "CDCD - ATM Cash withdrawal at PIO/counter"
+msgstr "CDCD - Dvig gotovine na bankomatu/okencu"
+
+#: plugins/Documents/src/Lib/InvoicesExportEracuni.php:49
+#: plugins/Documents/src/Lib/InvoicesExportEracuni.php:53
+msgid "Page {0} of {1}"
+msgstr "Stran {0} od {1}"
+
+#: plugins/Documents/templates/Documents/index.php:227
+msgid "Documents Search"
+msgstr "Iskanje dokumentov"
+
+#: plugins/Documents/templates/Invoices/index.php:246
+msgid "Invoice Search"
+msgstr "Iskanje računov"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:169
+msgid "Travel ordered by"
+msgstr "Potovanje odredil"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:281
+msgid "Travel's Payer"
+msgstr "Plačnik potovanja"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:288
+#: plugins/Documents/templates/TravelOrders/edit.php:292
+msgid "Please choose a payer"
+msgstr "Izberite plačnika"
+
+#: plugins/Documents/templates/element/invoices_projects_list.php:123
+msgid "No invoices for this project found."
+msgstr "Za ta projekt ni računov."
+
+#~ msgid "Last 6 documents"
+#~ msgstr "Zadnjih 6 dokumentov"
+
+#~ msgid "Total with Tax"
+#~ msgstr "Skupaj z DDV"
+
+#~ msgid "Created"
+#~ msgstr "Ustvarjen"
+
+#~ msgid "Task"
+#~ msgstr "Opravilo"
+
+#~ msgid "Scan"
+#~ msgstr "Skeniranje"
 
 #~ msgid "No Attachments Found."
 #~ msgstr "Ni priponk."
@@ -1666,17 +3381,11 @@ msgstr "SKUPAJ"
 #~ msgid "The documents template could not be saved. Please, try again."
 #~ msgstr "Napaka v vpisanih podatkih. Preverite polja in poizkusite ponovno."
 
-#~ msgid "select VAT"
-#~ msgstr "izbira DDV"
-
 #~ msgid "Add Payment"
 #~ msgstr "Vpis plačila"
 
 #~ msgid "Are you sure you want to unlink item?"
 #~ msgstr "Ste prepričani, da želite prekiniti povezavo z artiklom?"
-
-#~ msgid "Edit Preview"
-#~ msgstr "Uredi predogled"
 
 #~ msgid "Expired"
 #~ msgstr "Zapadli"
@@ -1737,9 +3446,6 @@ msgstr "SKUPAJ"
 
 #~ msgid "Grand total"
 #~ msgstr "SKUPNI ZNESEK"
-
-#~ msgid "Tax Specification"
-#~ msgstr "Specifikacija DDV"
 
 #~ msgid "Tax %"
 #~ msgstr "DDV [%]"
@@ -2236,9 +3942,6 @@ msgstr "SKUPAJ"
 #~ msgid "Add an Document #%s"
 #~ msgstr "Vpis dokumenta #%s"
 
-#~ msgid "Business to Client"
-#~ msgstr "Fizične osebe"
-
 #~ msgid "Document no: %s"
 #~ msgstr "Račun št. %s"
 
@@ -2280,488 +3983,3 @@ msgstr "SKUPAJ"
 
 #~ msgid "paid from other source"
 #~ msgstr "plačano iz drugih virov"
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:160
-msgid "Payment reference type must be SI or RF."
-msgstr "Vrsta sklica mora biti SI ali RF."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:177
-msgid "Unknown payment reference model."
-msgstr "Neznan model sklica."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:199
-msgid "Payment reference model is missing or unknown."
-msgstr "Model sklica manjka ali ni znan."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:274
-msgid "Model 99 is used without a reference."
-msgstr "Model 99 se uporablja brez sklica."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:275
-msgid "Reference may only contain digits and up to two hyphens."
-msgstr "Sklic lahko vsebuje samo številke in največ dva vezaja."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:276
-msgid "Reference is limited to {0} characters."
-msgstr "Sklic je omejen na {0} znakov."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:279
-msgid "Reference is limited to {0} digits."
-msgstr "Sklic je omejen na {0} številk."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:282
-msgid "Number of reference parts does not match the model."
-msgstr "Število podatkov v sklicu ne ustreza modelu."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:285
-msgid "Reference part is limited to {0} digits, model 12 requires exactly {1}."
-msgstr "Podatek v sklicu je omejen na {0} številk, model 12 zahteva natanko {1}."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:290
-msgid "Second and third reference part are written without leading zeros."
-msgstr "Drugi in tretji podatek sklica se zapišeta brez vodilnih ničel."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:292
-msgid "Reference check digit is not correct."
-msgstr "Kontrolna številka sklica ni pravilna."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:293
-msgid "Invalid reference for the selected model."
-msgstr "Sklic ni veljaven za izbrani model."
-
-#: plugins/Documents/src/Model/Table/DocumentsCountersTable.php:64
-msgid "Use digits, hyphens and [[no]], [[year]], [[month]] templates."
-msgstr "Uporabite številke, vezaje in nadomestne nize [[no]], [[year]], [[month]]."
-
-#: plugins/Documents/templates/DocumentsCounters/edit.php:153
-msgid "Reference Model"
-msgstr "Model sklica"
-
-#: plugins/Documents/templates/DocumentsCounters/edit.php:171
-msgid "Reference Template"
-msgstr "Predloga sklica"
-
-#: plugins/Documents/templates/DocumentsCounters/edit.php:179
-msgid "Use [[no]], [[year]], [[month]] templates. Leave empty to use the year of issue and the document no."
-msgstr "Uporabite nadomestne nize [[no]], [[year]], [[month]]. Če je prazno, se uporabita leto izdaje in številka dokumenta."
-
-#: plugins/Documents/templates/Invoices/edit.php:470
-msgid "Type is SI or RF, module is the two digit reference model (eg 12). Leave the reference empty to generate it from the document number."
-msgstr "Vrsta je SI ali RF, modul je dvomestni model sklica (npr. 12). Če pustite sklic prazen, se ustvari iz številke dokumenta."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:168
-msgid "Reference check digits must be two digits."
-msgstr "Kontrolni števki sklica morata biti dve števki."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:306
-msgid "RF reference may only contain digits and letters."
-msgstr "Sklic RF lahko vsebuje samo številke in črke."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:307
-msgid "RF reference is limited to {0} characters."
-msgstr "Sklic RF je omejen na {0} znakov."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:310
-msgid "RF reference check digits are not correct."
-msgstr "Kontrolni števki sklica RF nista pravilni."
-
-#: plugins/Documents/src/Model/Table/InvoicesTable.php:311
-msgid "Invalid RF reference."
-msgstr "Sklic RF ni veljaven."
-
-#: plugins/Documents/src/Model/Table/DocumentsCountersTable.php:59
-msgid "Only reference models 00, 12 and RF can be generated."
-msgstr "Ustvariti je mogoče samo sklic po modelu 00, 12 ali RF."
-
-#: plugins/Documents/templates/DocumentsCounters/edit.php:162
-msgid "Model of the generated reference: 12 (with check digit), 00, or RF for a creditor reference by ISO 11649."
-msgstr "Model ustvarjenega sklica: 12 (s kontrolno številko), 00 ali RF za referenco po ISO 11649."
-
-#: plugins/Documents/templates/Invoices/edit.php:496
-msgid "The reference is generated from the document number when the document is saved."
-msgstr "Sklic se ob shranjevanju ustvari iz številke dokumenta."
-
-#: plugins/Documents/templates/DocumentsCounters/edit.php
-msgid "AI processes documents of this counter"
-msgstr "AI obdeluje dokumente tega števca"
-
-#: plugins/Documents/templates/DocumentsCounters/edit.php
-msgid "Applies to documents (not invoices). Documents and their attachments are analysed by AI only when this is checked."
-msgstr "Velja za dokumente (ne za račune). AI analizira dokumente in njihove priponke samo, če je to označeno."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:198
-msgid "Travel order has been approved."
-msgstr "Potni nalog je odobren."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:202
-msgid "Could not approve travel order. Please, try again."
-msgstr "Potnega naloga ni bilo mogoče odobriti. Poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:224
-msgid "Travel order has been submitted for processing."
-msgstr "Potni nalog je poslan v obračun."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:226
-msgid "Could not submit travel order. Please, try again."
-msgstr "Potnega naloga ni bilo mogoče poslati. Poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:252
-msgid "Travel order has been signed and submitted for approval."
-msgstr "Potni nalog je podpisan in poslan v odobritev."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:256
-msgid "Could not sign travel order. Please, try again."
-msgstr "Potnega naloga ni bilo mogoče podpisati. Poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:279
-msgid "Travel order has been declined."
-msgstr "Potni nalog je zavrnjen."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:281
-msgid "Could not decline travel order. Please, try again."
-msgstr "Potnega naloga ni bilo mogoče zavrniti. Poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:310
-msgid "Travel order has been processed."
-msgstr "Potni nalog je obračunan."
-
-#: plugins/Documents/src/Controller/TravelOrdersController.php:314
-msgid "Could not save travel order processing data. Please, try again."
-msgstr "Podatkov obračuna potnega naloga ni bilo mogoče shraniti. Poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:40
-msgid "The expense entry has been saved."
-msgstr "Strošek je shranjen."
-
-#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:54
-msgid "The expense entry could not be saved. Please, try again."
-msgstr "Stroška ni bilo mogoče shraniti. Preverite polja in poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:77
-msgid "The expense entry has been deleted."
-msgstr "Strošek je izbrisan."
-
-#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:79
-msgid "The expense entry could not be deleted. Please, try again."
-msgstr "Stroška ni bilo mogoče izbrisati. Poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:40
-msgid "The mileage entry has been saved."
-msgstr "Kilometrina je shranjena."
-
-#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:54
-msgid "The mileage entry could not be saved. Please, try again."
-msgstr "Kilometrine ni bilo mogoče shraniti. Preverite polja in poskusite ponovno."
-
-#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:77
-msgid "The mileage entry has been deleted."
-msgstr "Kilometrina je izbrisana."
-
-#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:79
-msgid "The mileage entry could not be deleted. Please, try again."
-msgstr "Kilometrine ni bilo mogoče izbrisati. Poskusite ponovno."
-
-#: plugins/Documents/src/Filter/TravelOrdersFilter.php:43
-msgid "Invalid status value."
-msgstr "Neveljavno stanje."
-
-#: plugins/Documents/src/Filter/TravelOrdersFilter.php:52
-msgid "Invalid sort value."
-msgstr "Neveljaven način razvrščanja."
-
-#: plugins/Documents/src/Model/Entity/TravelOrder.php:78
-msgid "Draft"
-msgstr "Osnutek"
-
-#: plugins/Documents/src/Model/Entity/TravelOrder.php:79
-msgid "Waiting Approval"
-msgstr "Čaka na odobritev"
-
-#: plugins/Documents/src/Model/Entity/TravelOrder.php:80
-msgid "Declined"
-msgstr "Zavrnjen"
-
-#: plugins/Documents/src/Model/Entity/TravelOrder.php:81
-msgid "Approved"
-msgstr "Odobren"
-
-#: plugins/Documents/src/Model/Entity/TravelOrder.php:82
-msgid "Waiting Processing"
-msgstr "Čaka na obračun"
-
-#: plugins/Documents/src/Model/Entity/TravelOrder.php:83
-msgid "Completed"
-msgstr "Zaključen"
-
-#: plugins/Documents/templates/TravelOrders/approve.php:17
-msgid "Approve Travel Order #{0}"
-msgstr "Odobritev potnega naloga #{0}"
-
-#: plugins/Documents/templates/TravelOrders/approve.php:42
-#: plugins/Documents/templates/TravelOrders/view.php:542
-msgid "Approve Travel Order"
-msgstr "Odobri potni nalog"
-
-#: plugins/Documents/templates/TravelOrders/edit.php:169
-msgid "Travel ordered by"
-msgstr "Potovanje odredil"
-
-#: plugins/Documents/templates/TravelOrders/edit.php:268
-msgid "Select from list"
-msgstr "Izberite s seznama"
-
-#: plugins/Documents/templates/TravelOrders/edit.php:281
-msgid "Travel's Payer"
-msgstr "Plačnik potovanja"
-
-#: plugins/Documents/templates/TravelOrders/edit.php:288
-#: plugins/Documents/templates/TravelOrders/edit.php:292
-msgid "Please choose a payer"
-msgstr "Izberite plačnika"
-
-#: plugins/Documents/templates/TravelOrders/edit.php:343
-msgid "Select Vehicle"
-msgstr "Izberite vozilo"
-
-#: plugins/Documents/templates/TravelOrders/index.php:178
-msgid "New"
-msgstr "Nov"
-
-#: plugins/Documents/templates/TravelOrders/index.php:191
-msgid "Open"
-msgstr "Odprti"
-
-#: plugins/Documents/templates/TravelOrders/index.php:202
-msgctxt "travel orders"
-msgid "Closed"
-msgstr "Zaključeni"
-
-#: plugins/Documents/templates/TravelOrders/index.php:25
-msgid "All Employees"
-msgstr "Vsi zaposleni"
-
-#: plugins/Documents/templates/TravelOrders/index.php:256
-msgid "No travel orders found."
-msgstr "Ni najdenih potnih nalogov."
-
-#: plugins/Documents/templates/TravelOrders/index.php:257
-msgid "Try adjusting your search filters."
-msgstr "Poskusite spremeniti pogoje iskanja."
-
-#: plugins/Documents/templates/TravelOrders/index.php:285
-msgid "New Travel Order"
-msgstr "Nov potni nalog"
-
-#: plugins/Documents/templates/TravelOrders/index.php:53
-#: plugins/Documents/templates/TravelOrders/view.php:201
-msgid "Status"
-msgstr "Stanje"
-
-#: plugins/Documents/templates/TravelOrders/index.php:55
-msgid "All Statuses"
-msgstr "Vsa stanja"
-
-#: plugins/Documents/templates/TravelOrders/index.php:79
-#: plugins/Documents/templates/TravelOrders/index.php:95
-msgid "Oldest"
-msgstr "Najstarejši"
-
-#: plugins/Documents/templates/TravelOrders/index.php:80
-#: plugins/Documents/templates/TravelOrders/index.php:104
-msgid "Newest by Date"
-msgstr "Najnovejši po datumu"
-
-#: plugins/Documents/templates/TravelOrders/index.php:81
-#: plugins/Documents/templates/TravelOrders/index.php:112
-msgid "Oldest by Date"
-msgstr "Najstarejši po datumu"
-
-#: plugins/Documents/templates/TravelOrders/index.php:82
-#: plugins/Documents/templates/TravelOrders/index.php:121
-msgid "By Employee"
-msgstr "Po zaposlenem"
-
-#: plugins/Documents/templates/TravelOrders/index.php:83
-#: plugins/Documents/templates/TravelOrders/index.php:87
-msgid "Newest"
-msgstr "Najnovejši"
-
-#: plugins/Documents/templates/TravelOrders/preview.php:12
-msgid "Travel Order Preview"
-msgstr "Predogled potnega naloga"
-
-#: plugins/Documents/templates/TravelOrders/preview.php:18
-msgid "Travel Order #%1$s"
-msgstr "Potni nalog #%1$s"
-
-#: plugins/Documents/templates/TravelOrders/process.php:17
-msgid "Process Travel Order #{0}"
-msgstr "Obračun potnega naloga #{0}"
-
-#: plugins/Documents/templates/TravelOrders/process.php:42
-msgid "Sign & Complete"
-msgstr "Podpiši in zaključi"
-
-#: plugins/Documents/templates/TravelOrders/sign.php:17
-msgid "Sign Travel Order #{0}"
-msgstr "Podpis potnega naloga #{0}"
-
-#: plugins/Documents/templates/TravelOrders/sign.php:42
-msgid "Sign & Submit for Approval"
-msgstr "Podpiši in pošlji v odobritev"
-
-#: plugins/Documents/templates/TravelOrders/templates.php:4
-msgid "Edit Templates for Travel Order #{0}"
-msgstr "Urejanje predlog potnega naloga #{0}"
-
-#: plugins/Documents/templates/TravelOrders/view.php:205
-msgid "Entered by"
-msgstr "Vnesel"
-
-#: plugins/Documents/templates/TravelOrders/view.php:210
-msgid "Approved by"
-msgstr "Odobril"
-
-#: plugins/Documents/templates/TravelOrders/view.php:215
-msgid "Processed by"
-msgstr "Obračunal"
-
-#: plugins/Documents/templates/TravelOrders/view.php:242
-msgid "Advance"
-msgstr "Akontacija"
-
-#: plugins/Documents/templates/TravelOrders/view.php:246
-msgid "Total Payout"
-msgstr "Skupaj za izplačilo"
-
-#: plugins/Documents/templates/TravelOrders/view.php:287
-msgid "Approve"
-msgstr "Odobri"
-
-#: plugins/Documents/templates/TravelOrders/view.php:292
-msgid "Decline"
-msgstr "Zavrni"
-
-#: plugins/Documents/templates/TravelOrders/view.php:296
-msgid "Decline this travel order?"
-msgstr "Zavrnem ta potni nalog?"
-
-#: plugins/Documents/templates/TravelOrders/view.php:302
-msgid "Submit for Processing"
-msgstr "Pošlji v obračun"
-
-#: plugins/Documents/templates/TravelOrders/view.php:304
-msgid "Submit this travel order for processing?"
-msgstr "Pošljem ta potni nalog v obračun?"
-
-#: plugins/Documents/templates/TravelOrders/view.php:309
-msgid "Finalize (Process)"
-msgstr "Zaključi (obračunaj)"
-
-#: plugins/Documents/templates/TravelOrders/view.php:364
-msgid "Delete this mileage entry?"
-msgstr "Izbrišem to kilometrino?"
-
-#: plugins/Documents/templates/TravelOrders/view.php:372
-msgid "Route"
-msgstr "Relacija"
-
-#: plugins/Documents/templates/TravelOrders/view.php:373
-#: plugins/Documents/templates/TravelOrdersMileages/edit.php:71
-msgid "Distance (km)"
-msgstr "Razdalja (km)"
-
-#: plugins/Documents/templates/TravelOrders/view.php:374
-#: plugins/Documents/templates/TravelOrdersMileages/edit.php:82
-msgid "Price / km"
-msgstr "Cena / km"
-
-#: plugins/Documents/templates/TravelOrders/view.php:397
-msgid "Mileage"
-msgstr "Kilometrina"
-
-#: plugins/Documents/templates/TravelOrders/view.php:402
-msgid "+ Add Mileage"
-msgstr "+ Dodaj kilometrino"
-
-#: plugins/Documents/templates/TravelOrders/view.php:441
-msgid "Delete this expense entry?"
-msgstr "Izbrišem ta strošek?"
-
-#: plugins/Documents/templates/TravelOrders/view.php:449
-msgid "Details"
-msgstr "Podrobnosti"
-
-#: plugins/Documents/templates/TravelOrders/view.php:453
-#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:103
-msgid "Currency"
-msgstr "Valuta"
-
-#: plugins/Documents/templates/TravelOrders/view.php:475
-msgid "Additional Costs"
-msgstr "Drugi stroški"
-
-#: plugins/Documents/templates/TravelOrders/view.php:480
-msgid "+ Add Expense"
-msgstr "+ Dodaj strošek"
-
-#: plugins/Documents/templates/TravelOrders/view.php:538
-msgid "Sign Travel Order"
-msgstr "Podpiši potni nalog"
-
-#: plugins/Documents/templates/TravelOrders/view.php:546
-msgid "Process Travel Order"
-msgstr "Obračunaj potni nalog"
-
-#: plugins/Documents/templates/TravelOrders/view.php:556
-#: plugins/Documents/templates/TravelOrders/view.php:558
-#: plugins/Documents/templates/TravelOrdersMileages/edit.php:10
-msgid "Add Mileage"
-msgstr "Dodaj kilometrino"
-
-#: plugins/Documents/templates/TravelOrders/view.php:557
-#: plugins/Documents/templates/TravelOrders/view.php:559
-#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:10
-msgid "Add Expense"
-msgstr "Dodaj strošek"
-
-#: plugins/Documents/templates/TravelOrders/view.php:562
-#: plugins/Documents/templates/TravelOrdersMileages/edit.php:9
-msgid "Edit Mileage"
-msgstr "Uredi kilometrino"
-
-#: plugins/Documents/templates/TravelOrders/view.php:565
-#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:9
-msgid "Edit Expense"
-msgstr "Uredi strošek"
-
-#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:113
-msgid "Approved Total"
-msgstr "Odobreni znesek"
-
-#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:37
-#: plugins/Documents/templates/TravelOrdersMileages/edit.php:37
-msgid "Start Time"
-msgstr "Začetek"
-
-#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:49
-#: plugins/Documents/templates/TravelOrdersMileages/edit.php:49
-msgid "End Time"
-msgstr "Konec"
-
-#: plugins/Documents/templates/TravelOrdersMileages/edit.php:61
-msgid "Road Description"
-msgstr "Opis poti"
-
-#: plugins/Documents/templates/TaxPremises/index.php:51
-msgid "Closed"
-msgstr "Zaprt"
-
-msgid "Reverse charge for all lines (Article 76.a ZDDV-1)"
-msgstr "Obrnjena davčna obveznost za vse postavke (76.a člen ZDDV-1)"
-
-msgid "Both seller and buyer need a Slovenian VAT ID (SI and 8 digits)."
-msgstr "Izdajatelj in kupec morata imeti slovenski ID za DDV (SI in 8 števk)."
-
-msgid "Select the applicable VAT rate for every reverse charge line."
-msgstr "Pri vsaki postavki z obrnjeno davčno obveznostjo izberite ustrezno stopnjo DDV."

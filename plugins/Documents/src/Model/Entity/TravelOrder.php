@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Documents\Model\Entity;
 
 use App\Lib\AISerializableInterface;
+use Cake\I18n\DateTime;
 use Cake\ORM\Entity;
 use Cake\ORM\TableRegistry;
 
@@ -66,6 +67,29 @@ class TravelOrder extends Entity implements AISerializableInterface
     public const STATUS_APPROVED = 'approved';
     public const STATUS_WAITING_PROCESSING = 'waiting_processing';
     public const STATUS_COMPLETED = 'completed';
+
+    public const WORKFLOW_STATUSES = [
+        'sign' => self::STATUS_WAITING_APPROVAL,
+        'approve' => self::STATUS_APPROVED,
+        'decline' => self::STATUS_DECLINED,
+        'submit' => self::STATUS_WAITING_PROCESSING,
+        'process' => self::STATUS_COMPLETED,
+    ];
+
+    /**
+     * Apply a transition after the policy has authorized it.
+     */
+    public function applyWorkflowAction(string $action, string $userId): void
+    {
+        $this->status = self::WORKFLOW_STATUSES[$action];
+        if ($action === 'approve') {
+            $this->approved_by_id = $userId;
+            $this->approved_at = new DateTime();
+        } elseif ($action === 'process') {
+            $this->processed_by_id = $userId;
+            $this->processed_at = new DateTime();
+        }
+    }
 
     /**
      * Returns human-readable status labels.
