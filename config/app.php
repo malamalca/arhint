@@ -563,6 +563,9 @@ return [
         'rateLimit' => (int)env('MCP_RATE_LIMIT', 120),
         'registerRateLimit' => (int)env('MCP_REGISTER_RATE_LIMIT', 20),
         'grantDays' => (int)env('MCP_GRANT_DAYS', 90),
+        // A used refresh token whose successor was never used is accepted again within this many hours (a client
+        // that lost the rotated token); 0 revokes the connection on every reuse.
+        'refreshReuseHours' => (int)env('MCP_REFRESH_REUSE_HOURS', 48),
         'accessTtl' => (int)env('MCP_ACCESS_TTL', 3600),
         'codeTtl' => (int)env('MCP_CODE_TTL', 60),
         'clientDays' => (int)env('MCP_CLIENT_DAYS', 30),

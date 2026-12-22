@@ -61,6 +61,14 @@ interface ToolInterface
     public function module(): ?AppPluginsEnum;
 
     /**
+     * Role a user needs for the tool (`root`, `admin`, `editor`, see `User::hasRole()`); the tool is offered only
+     * to users with it. Null for every user.
+     *
+     * @return string|null
+     */
+    public function requiredRole(): ?string;
+
+    /**
      * Run the tool under the authorization of the user of the context.
      *
      * @param array<string, mixed> $args Arguments.

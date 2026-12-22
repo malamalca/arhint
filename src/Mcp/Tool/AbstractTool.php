@@ -36,6 +36,14 @@ abstract class AbstractTool implements ToolInterface
     }
 
     /**
+     * @inheritDoc
+     */
+    public function requiredRole(): ?string
+    {
+        return null;
+    }
+
+    /**
      * A required string argument.
      *
      * @param array<string, mixed> $args Arguments.

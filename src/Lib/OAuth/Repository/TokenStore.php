@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace App\Lib\OAuth\Repository;
 
 use App\Model\Entity\McpGrant;
+use App\Model\Entity\McpToken;
 use App\Service\McpGrantService;
+use Cake\Core\Configure;
 use Cake\I18n\DateTime;
+use Cake\Log\Log;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use DateTimeImmutable;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -16,10 +19,16 @@ use League\OAuth2\Server\Exception\UniqueTokenIdentifierConstraintViolationExcep
  * the sha256 of the identifier, the grant (the subject of the token) and
  * whether it was used or revoked.
  *
- * A code and a refresh token are used once. A second use means the token was
- * stolen or the client is broken, so the whole grant is revoked. The check
- * claims the token (see `isRevoked()`), so two concurrent exchanges never
- * both get tokens.
+ * A code is used once; a second use means the code was stolen, so the whole
+ * grant is revoked. The check claims the token (see `isRevoked()`), so two
+ * concurrent exchanges never both get tokens.
+ *
+ * A refresh token is rotated on every use, leniently: a used refresh token is
+ * accepted again while it is the last one of its grant that was used (its
+ * successors were never used) and was used at most `Mcp.refreshReuseHours`
+ * (48) ago, because MCP clients lose rotated tokens (lost responses, several
+ * processes sharing one stored credential). Any other reuse is a stolen
+ * token: the grant is revoked. 0 hours turns the leniency off.
  */
 class TokenStore
 {
@@ -113,7 +122,24 @@ class TokenStore
             ->where(['McpTokens.token_hash' => $hash, 'McpTokens.kind' => $kind])
             ->first();
         $grant = $row?->mcp_grant;
-        if ($row === null || $grant === null || !$grant->isActive() || !$row->expires->greaterThan(new DateTime())) {
+        $refusal = match (true) {
+            $row === null => 'unknown',
+            $grant === null => 'no grant',
+            $grant->revoked !== null => 'grant revoked',
+            !$grant->isActive() => 'grant expired',
+            !$row->expires->greaterThan(new DateTime()) => 'expired',
+            default => null,
+        };
+        if ($refusal !== null) {
+            if ($singleUse) {
+                Log::info(sprintf(
+                    'MCP %s refused: %s%s.',
+                    $kind,
+                    $refusal,
+                    $row !== null ? ' (grant ' . $row->grant_id . ')' : '',
+                ));
+            }
+
             return true;
         }
         if (!$singleUse) {
@@ -124,6 +150,17 @@ class TokenStore
             ['id' => $row->id, 'used IS' => null],
         );
         if ($count !== 1) {
+            if ($kind === McpToken::KIND_REFRESH && $this->mayReuse($row)) {
+                // The client lost the rotated token (a lost response, or another process of it with an older copy):
+                // its successor was never used, so this is the same client, not a thief. Rotate again.
+                Log::info(sprintf(
+                    'MCP refresh reused before its successor was used; accepted (grant %s).',
+                    $grant->id,
+                ));
+                $this->claimed[$hash] = true;
+
+                return false;
+            }
             // A second use: the token was stolen or the client is broken; end the grant.
             $this->grants->revoke($grant, $kind . '_reuse');
 
@@ -132,6 +169,38 @@ class TokenStore
         $this->claimed[$hash] = true;
 
         return false;
+    }
+
+    /**
+     * Whether a used refresh token may be used again: it was used within the reuse window and it is the last one
+     * of its grant that was used (no refresh token of the grant was used after it, so every token issued after it
+     * is still unused).
+     *
+     * @param \App\Model\Entity\McpToken $row Used refresh token (`used` as read before the claim).
+     * @return bool
+     */
+    protected function mayReuse(McpToken $row): bool
+    {
+        $hours = max(0, (int)Configure::read('Mcp.refreshReuseHours', 48));
+        if ($hours === 0) {
+            return false;
+        }
+        if ($row->used === null) {
+            // Used by a concurrent request between the read and the claim: a parallel refresh of the same client.
+            return true;
+        }
+        if ($row->used->addHours($hours)->lessThan(new DateTime())) {
+            Log::info(sprintf('MCP refresh reused after the reuse window of %d h (grant %s).', $hours, $row->grant_id));
+
+            return false;
+        }
+
+        return !$this->fetchTable('McpTokens')->exists([
+            'grant_id' => $row->grant_id,
+            'kind' => McpToken::KIND_REFRESH,
+            'id !=' => $row->id,
+            'used >=' => $row->used,
+        ]);
     }
 
     /**

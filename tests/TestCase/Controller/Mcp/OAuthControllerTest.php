@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Mcp;
 
+use App\Service\McpGrantService;
 use App\Test\TestCase\Mcp\McpTestTrait;
+use Cake\Core\Configure;
+use Cake\I18n\DateTime;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\LogTestTrait;
@@ -49,6 +52,7 @@ class OAuthControllerTest extends TestCase
 
     public function testFullFlowAndRefreshRotation(): void
     {
+        $this->setupLog(['info']);
         $clientId = $this->registerClient();
 
         // The consent page needs a signed-in user.
@@ -81,24 +85,137 @@ class OAuthControllerTest extends TestCase
         $whoami = $this->callWhoAmI((string)$tokens['access_token']);
         $this->assertSame(USER_ADMIN, $whoami['id']);
 
-        // Refresh rotates the pair; a reused refresh token ends the grant.
-        $refreshed = $this->tokenRequest([
-            'grant_type' => 'refresh_token',
-            'client_id' => $clientId,
-            'refresh_token' => (string)$tokens['refresh_token'],
-        ]);
+        // Refresh rotates the pair.
+        $refreshed = $this->refresh($clientId, (string)$tokens['refresh_token'], '+1 hour');
         $this->assertResponseOk();
         $this->assertNotSame($tokens['refresh_token'], $refreshed['refresh_token']);
         $this->assertSame(USER_ADMIN, $this->callWhoAmI((string)$refreshed['access_token'])['id']);
 
-        $this->tokenRequest([
-            'grant_type' => 'refresh_token',
-            'client_id' => $clientId,
-            'refresh_token' => (string)$tokens['refresh_token'],
-        ]);
+        // The client lost the rotated token and sends the old one again: its successor was never used, so it is
+        // accepted and rotated again, and the connection stays.
+        $again = $this->refresh($clientId, (string)$tokens['refresh_token'], '+1 day');
+        $this->assertResponseOk();
+        $this->assertSame(USER_ADMIN, $this->callWhoAmI((string)$again['access_token'])['id']);
+
+        // A successor is used: from now on the first token is a stolen one, and it ends the grant.
+        $this->refresh($clientId, (string)$refreshed['refresh_token'], '+1 day +1 hour');
+        $this->assertResponseOk();
+        $this->refresh($clientId, (string)$tokens['refresh_token'], '+1 day +2 hours');
         $this->assertResponseCode(400);
-        $this->rpc(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'], (string)$refreshed['access_token']);
+        $this->rpc(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'], (string)$again['access_token']);
         $this->assertResponseCode(401);
+        $this->assertLogMessageContains('info', 'revoked (refresh_reuse)');
+    }
+
+    public function testReuseOutsideTheWindowEndsTheGrant(): void
+    {
+        $this->setupLog(['info']);
+        [$clientId, $tokens] = $this->connect();
+        $this->refresh($clientId, (string)$tokens['refresh_token'], '+1 hour');
+        $this->assertResponseOk();
+
+        // 49 hours after its use the old token is no longer a lost one: the connection ends.
+        $this->refresh($clientId, (string)$tokens['refresh_token'], '+50 hours');
+        $this->assertResponseCode(400);
+        $this->assertLogMessageContains('info', 'after the reuse window of 48 h');
+        $this->assertLogMessageContains('info', 'revoked (refresh_reuse)');
+    }
+
+    public function testReuseWindowCanBeTurnedOff(): void
+    {
+        Configure::write('Mcp.refreshReuseHours', 0);
+        [$clientId, $tokens] = $this->connect();
+        $this->refresh($clientId, (string)$tokens['refresh_token'], '+1 hour');
+        $this->assertResponseOk();
+        $this->refresh($clientId, (string)$tokens['refresh_token'], '+1 hour +1 minute');
+        $this->assertResponseCode(400);
+    }
+
+    /**
+     * A client with its first pair of tokens.
+     *
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    protected function connect(): array
+    {
+        $clientId = $this->registerClient();
+        $this->login(USER_ADMIN);
+        $this->get($this->authorizeUrl($clientId));
+        $this->consentPost($clientId, 'allow');
+        parse_str((string)parse_url($this->_response->getHeaderLine('Location'), PHP_URL_QUERY), $query);
+        $tokens = $this->tokenRequest([
+            'grant_type' => 'authorization_code',
+            'client_id' => $clientId,
+            'redirect_uri' => self::REDIRECT,
+            'code' => (string)$query['code'],
+            'code_verifier' => $this->verifier,
+        ]);
+
+        return [$clientId, $tokens];
+    }
+
+    public function testCleanupKeepsTheLastUsedRefreshToken(): void
+    {
+        $this->setupLog(['info']);
+        $clientId = $this->registerClient();
+        $this->login(USER_ADMIN);
+        $this->get($this->authorizeUrl($clientId));
+        $this->consentPost($clientId, 'allow');
+        parse_str((string)parse_url($this->_response->getHeaderLine('Location'), PHP_URL_QUERY), $query);
+        $tokens = $this->tokenRequest([
+            'grant_type' => 'authorization_code',
+            'client_id' => $clientId,
+            'redirect_uri' => self::REDIRECT,
+            'code' => (string)$query['code'],
+            'code_verifier' => $this->verifier,
+        ]);
+        $first = $this->refresh($clientId, (string)$tokens['refresh_token'], '+1 hour');
+        $this->refresh($clientId, (string)$first['refresh_token'], '+2 hours');
+
+        // Two days later the cleanup deletes the superseded refresh token, never the last used one.
+        DateTime::setTestNow(new DateTime('+2 days'));
+        (new McpGrantService())->cleanup();
+        $used = TableRegistry::getTableLocator()->get('McpTokens')->find()
+            ->where(['kind' => 'refresh', 'used IS NOT' => null])
+            ->count();
+        $this->assertSame(1, $used);
+
+        // The last used one is still accepted (its successor was never used); the superseded one is unknown.
+        $this->refresh($clientId, (string)$first['refresh_token'], '+2 days +1 hour');
+        $this->assertResponseOk();
+        $this->refresh($clientId, (string)$tokens['refresh_token'], '+2 days +2 hours');
+        $this->assertResponseCode(400);
+        $this->assertLogMessageContains('info', 'MCP refresh refused: unknown.');
+    }
+
+    /**
+     * A refresh request at a moment after now (the `used` column counts whole seconds).
+     *
+     * @param string $clientId Client.
+     * @param string $refreshToken Refresh token.
+     * @param string $at Relative time of the request.
+     * @return array<string, mixed>
+     */
+    protected function refresh(string $clientId, string $refreshToken, string $at): array
+    {
+        DateTime::setTestNow(null);
+        DateTime::setTestNow(new DateTime($at));
+        try {
+            return $this->tokenRequest([
+                'grant_type' => 'refresh_token',
+                'client_id' => $clientId,
+                'refresh_token' => $refreshToken,
+            ]);
+        } finally {
+            // The library dates the new access token by the real clock; check it by the same clock.
+            DateTime::setTestNow(null);
+        }
+    }
+
+    public function tearDown(): void
+    {
+        DateTime::setTestNow(null);
+        parent::tearDown();
     }
 
     public function testUserMayGrantReadOnly(): void

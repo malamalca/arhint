@@ -228,7 +228,27 @@ class McpGrantService
     {
         $now ??= new DateTime();
         $tokens = $this->fetchTable('McpTokens');
-        $deleted = $tokens->deleteAll(['OR' => ['expires <' => $now, 'used <' => $now->subDays(1)]]);
+        $deleted = $tokens->deleteAll(['expires <' => $now]);
+        $deleted += $tokens->deleteAll(['kind !=' => McpToken::KIND_REFRESH, 'used <' => $now->subDays(1)]);
+        // The last used refresh token of a grant stays until it expires: it is accepted again while its
+        // successors are unused (see TokenStore). Older used ones are superseded.
+        $kept = [];
+        $superseded = [];
+        $used = $tokens->find()
+            ->select(['id', 'grant_id', 'used'])
+            ->where(['kind' => McpToken::KIND_REFRESH, 'used IS NOT' => null])
+            ->orderBy(['grant_id' => 'ASC', 'used' => 'DESC'])
+            ->all();
+        foreach ($used as $token) {
+            if (!isset($kept[$token->grant_id])) {
+                $kept[$token->grant_id] = true;
+            } elseif ($token->used->lessThan($now->subDays(1))) {
+                $superseded[] = $token->id;
+            }
+        }
+        foreach (array_chunk($superseded, 500) as $ids) {
+            $deleted += $tokens->deleteAll(['id IN' => $ids]);
+        }
         $ended = $this->fetchTable('McpGrants')->find()
             ->select(['id'])
             ->where(['OR' => ['revoked IS NOT' => null, 'expires <' => $now]]);

@@ -5,6 +5,7 @@ namespace App\Mcp;
 
 use App\Mcp\Exception\ToolException;
 use App\Mcp\Tool\AiBackedTool;
+use App\Mcp\Tool\ReadLogsTool;
 use App\Mcp\Tool\ToolInterface;
 use App\Mcp\Tool\WhoAmITool;
 use ArrayObject;
@@ -39,7 +40,7 @@ class ToolRegistry
      */
     public static function defaultTools(): array
     {
-        $list = new ArrayObject([new WhoAmITool(), self::usersTool()]);
+        $list = new ArrayObject([new WhoAmITool(), self::usersTool(), new ReadLogsTool()]);
         EventManager::instance()->dispatch(new Event('App.Mcp.tools', null, [$list]));
 
         return array_values(array_filter(
@@ -70,7 +71,7 @@ class ToolRegistry
 
     /**
      * Whether the user of the context may use the module of a tool, as in the web application (the
-     * `AppController` of each plugin).
+     * `AppController` of each plugin), and has the role the tool needs.
      *
      * @param \App\Mcp\Tool\ToolInterface $tool Tool.
      * @param \App\Mcp\McpContext|null $context Context; null means no restriction.
@@ -78,9 +79,14 @@ class ToolRegistry
      */
     protected function allowed(ToolInterface $tool, ?McpContext $context): bool
     {
+        if ($context === null) {
+            return true;
+        }
         $module = $tool->module();
+        $role = $tool->requiredRole();
 
-        return $context === null || $module === null || $context->user()->hasAccess($module);
+        return ($module === null || $context->user()->hasAccess($module))
+            && ($role === null || $context->user()->hasRole($role));
     }
 
     /**

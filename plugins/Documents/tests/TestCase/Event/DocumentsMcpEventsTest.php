@@ -245,6 +245,28 @@ class DocumentsMcpEventsTest extends TestCase
         $this->assertArrayNotHasKey('result', $result['data']);
     }
 
+    public function testTravelOrderDoesNotExposeUserSecrets(): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $orderId = 'a1b23456-7890-4bcd-8f12-345678901234';
+        $locator->get('Users')->updateAll([
+            'properties' => '{"ai_assistant":{"api_key":"test-private-company-key"}}',
+            'reset_key' => 'test-private-reset-key',
+        ], ['id' => USER_ADMIN]);
+        $locator->get('Documents.TravelOrders')->updateAll([
+            'employee_id' => USER_ADMIN,
+            'entered_by_id' => USER_ADMIN,
+        ], ['id' => $orderId]);
+
+        $result = $this->callTool('get_travel_order', ['id' => $orderId]);
+
+        $this->assertFalse($result['error'], $result['text']);
+        $this->assertSame(USER_ADMIN, $result['data']['employee']['id']);
+        $this->assertArrayNotHasKey('properties', $result['data']['employee']);
+        $this->assertStringNotContainsString('test-private-company-key', $result['text']);
+        $this->assertStringNotContainsString('test-private-reset-key', $result['text']);
+    }
+
     public function testCreateTravelOrderDryRun(): void
     {
         $orders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');

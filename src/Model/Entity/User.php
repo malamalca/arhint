@@ -68,6 +68,9 @@ class User extends Entity implements AuthorizationIdentity, AuthenticationIdenti
      */
     protected array $_hidden = [
         'passwd',
+        'reset_key',
+        // User preferences include the AI provider's API key, also on nested MCP associations.
+        'properties',
     ];
 
     protected AuthorizationServiceInterface $authorization;
