@@ -121,7 +121,10 @@ class InvoicesExportEracuni
                 DataType::TYPE_STRING,
             );
 
-            if ($doc->inversed_tax || ($doc->documents_counter->direction == 'issued' && !empty($doc->invoices_items))) {
+            if (
+                $doc->inversed_tax
+                || ($doc->documents_counter->direction == 'issued' && !empty($doc->invoices_items))
+            ) {
                 $tax_spec = [];
                 if ($doc->inversed_tax) {
                     foreach ($doc->reverseChargeBreakdown() as $rate => $group) {

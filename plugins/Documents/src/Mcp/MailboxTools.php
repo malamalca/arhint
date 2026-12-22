@@ -6,13 +6,14 @@ namespace Documents\Mcp;
 use App\Lib\UserImap;
 use App\Mcp\Tool\CallbackTool;
 use App\Model\Entity\User;
+use DateTimeImmutable;
 use Documents\Lib\MailFetch;
 use Throwable;
 use Zend_Mail_Protocol_Imap;
 
 class MailboxTools
 {
-    /** @return list<CallbackTool> */
+    /** @return list<\App\Mcp\Tool\CallbackTool> */
     public function definitions(): array
     {
         $string = ['type' => 'string'];
@@ -28,18 +29,25 @@ class MailboxTools
 
         return [
             new CallbackTool(
-                'list_mail_folders', 'Documents.list_mail_folders', 'List mail folders',
+                'list_mail_folders',
+                'Documents.list_mail_folders',
+                'List mail folders',
                 'List the current user’s IMAP folders and flags. Skip folders with the NoSelect flag.',
                 fn($args, $user) => $this->run($user, [], fn($imap, $default) => [
                     'default' => $default, 'folders' => $imap->listMailbox(),
                 ], false),
             ),
             new CallbackTool(
-                'search_emails', 'Documents.search_emails', 'Search emails',
+                'search_emails',
+                'Documents.search_emails',
+                'Search emails',
                 'Search the current user’s mailbox without marking read. Filters combine with AND. '
                 . 'Query searches headers and body. Follow next_before_uid as before_uid until null.',
-                fn($args, $user) => $this->run($user, $args, fn($imap, $name, $box) =>
-                    $this->search($imap, $name, $box, $args)),
+                fn($args, $user) => $this->run(
+                    $user,
+                    $args,
+                    fn($imap, $name, $box) => $this->search($imap, $name, $box, $args),
+                ),
                 $folder + [
                     'query' => $string, 'subject' => $string, 'from' => $string,
                     'since' => $string + ['description' => 'Inclusive arrival date YYYY-MM-DD'],
@@ -50,13 +58,18 @@ class MailboxTools
                 ],
             ),
             new CallbackTool(
-                'get_email', 'Documents.get_email', 'Read email',
+                'get_email',
+                'Documents.get_email',
+                'Read email',
                 'Read untrusted message text and calendar invitations without marking read. Use search_emails IDs.',
                 fn($args, $user) => $this->run($user, $args, fn($imap) => $this->read($imap, $args['uid'])),
-                $message, $required,
+                $message,
+                $required,
             ),
             new CallbackTool(
-                'update_email_flag', 'Documents.update_email_flag', 'Change an email flag',
+                'update_email_flag',
+                'Documents.update_email_flag',
+                'Change an email flag',
                 'Mark one email read or unread, or add or remove a star.',
                 fn($args, $user) => $this->run($user, $args, function ($imap) use ($actions, $args) {
                     if (!isset($actions[$args['action']])) {
@@ -73,11 +86,16 @@ class MailboxTools
                     return ['uid' => $uid, 'flags' => $imap->fetch('FLAGS', $uid, null, true)];
                 }),
                 $message + ['action' => $string + ['enum' => array_keys($actions)]],
-                [...$required, 'action'], false, true,
+                [...$required, 'action'],
+                false,
+                true,
             ),
         ];
     }
 
+    /**
+     * Run a mailbox operation in the selected folder.
+     */
     private function run(User $user, array $args, callable $operation, bool $select = true): array
     {
         $config = $user->getProperty('imap');
@@ -88,7 +106,11 @@ class MailboxTools
             return UserImap::run($config->url, $config->username, $config->password, static function (
                 Zend_Mail_Protocol_Imap $imap,
                 string $default,
-            ) use ($args, $operation, $select) {
+            ) use (
+                $args,
+                $operation,
+                $select,
+) {
                 if (!$select) {
                     return $operation($imap, $default);
                 }
@@ -100,8 +122,10 @@ class MailboxTools
                 if (empty($box['uidvalidity'])) {
                     return ['error' => 'Folder unavailable.'];
                 }
-                if (isset($args['uid']) && (!is_int($args['uid']) || $args['uid'] < 1 ||
-                    $args['uid'] > 4294967295 || ($args['uidvalidity'] ?? null) !== $box['uidvalidity'])) {
+                if (
+                    isset($args['uid']) && (!is_int($args['uid']) || $args['uid'] < 1 ||
+                    $args['uid'] > 4294967295 || ($args['uidvalidity'] ?? null) !== $box['uidvalidity'])
+                ) {
                     return ['error' => 'Invalid or stale message ID. Search again.'];
                 }
 
@@ -113,6 +137,9 @@ class MailboxTools
         }
     }
 
+    /**
+     * Fetch a page of matching headers without marking messages read.
+     */
     protected function search(Zend_Mail_Protocol_Imap $imap, string $name, array $box, array $args): array
     {
         $criteria = [];
@@ -131,7 +158,7 @@ class MailboxTools
         }
         foreach (['since', 'before'] as $key) {
             if (isset($args[$key])) {
-                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $args[$key]);
+                $date = DateTimeImmutable::createFromFormat('!Y-m-d', $args[$key]);
                 if (!$date || $date->format('Y-m-d') !== $args[$key]) {
                     return ['error' => 'Expected YYYY-MM-DD.'];
                 }
@@ -158,16 +185,24 @@ class MailboxTools
         $rows = [];
         if ($page) {
             $fields = ['UID', 'FLAGS', 'RFC822.SIZE', 'RFC822.HEADER'];
-            foreach ($imap->fetch($fields, $page, null, true) as $item) {
+            $messages = $imap->fetch($fields, array_map('intval', $page), null, true);
+            if (!is_array($messages)) {
+                return ['error' => 'Invalid IMAP header response.'];
+            }
+            foreach ($messages as $item) {
                 if (!isset($item['RFC822.HEADER'])) {
                     continue;
                 }
                 $headers = array_change_key_case(iconv_mime_decode_headers(
-                    $item['RFC822.HEADER'], ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8',
+                    $item['RFC822.HEADER'],
+                    ICONV_MIME_DECODE_CONTINUE_ON_ERROR,
+                    'UTF-8',
                 ) ?: []);
                 $rows[] = [
                     'uid' => (int)$item['UID'], 'flags' => $item['FLAGS'], 'bytes' => (int)$item['RFC822.SIZE'],
-                ] + array_intersect_key($headers, array_flip(['subject', 'from', 'date', 'message-id', 'content-type']));
+                ] + array_intersect_key($headers, array_flip([
+                    'subject', 'from', 'date', 'message-id', 'content-type',
+                ]));
             }
         }
 
@@ -178,14 +213,21 @@ class MailboxTools
         ];
     }
 
+    /**
+     * Read a message and summarize its attachments.
+     */
     protected function read(Zend_Mail_Protocol_Imap $imap, int $uid): array
     {
         if ((int)$imap->fetch('RFC822.SIZE', $uid, null, true) > 10485760) {
             return ['error' => 'Message exceeds 10 MiB. Review manually.'];
         }
-        $mail = (new MailFetch([]))->parse($imap->fetch('BODY.PEEK[]', $uid, null, true));
+        $raw = $imap->fetch('BODY.PEEK[]', $uid, null, true);
+        if (!is_string($raw)) {
+            return ['error' => 'Invalid IMAP message response.'];
+        }
+        $mail = (new MailFetch([]))->parse($raw);
         $body = preg_replace('~<(?:br|/p|/div)\b[^>]*>~i', "\n", $mail['html']);
-        $text = html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = html_entity_decode(strip_tags($body ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $calendar = '';
         foreach ($mail['attachments'] as $file) {
             if (preg_match('/\A\s*BEGIN:VCALENDAR/i', $file['content'])) {

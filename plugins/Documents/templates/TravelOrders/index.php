@@ -161,6 +161,10 @@ $bulkActions = $counter->active ? [
         __d('documents', 'Sign & Complete'),
         __d('documents', 'Sign and complete the selected travel orders?'),
     ],
+    'cancel' => [
+        __d('documents', 'Cancel order'),
+        __d('documents', 'Review the orders to cancel?'),
+    ],
     'delete' => [
         __d('documents', 'Delete'),
         __d('documents', 'Delete the selected travel orders? This action cannot be undone.'),

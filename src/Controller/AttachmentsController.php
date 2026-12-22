@@ -106,7 +106,9 @@ class AttachmentsController extends AppController
                 $uploadedFiles[$uploadedFile->getClientFilename()] = $uploadedFile;
             }
 
-            $attachment = $this->Attachments->patchEntity($attachment, $this->getRequest()->getData());
+            $data = $this->getRequest()->getData();
+            unset($data['id'], $data['model'], $data['foreign_id']);
+            $attachment = $this->Attachments->patchEntity($attachment, $data);
             if ($this->Attachments->save($attachment, ['uploadedFilename' => $uploadedFiles])) {
                 $this->Flash->success(__('The attachment has been saved.'));
 

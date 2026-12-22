@@ -306,9 +306,9 @@ class DocumentsMcpEventsTest extends TestCase
         $this->assertFalse($real['error'], $real['text']);
         $after = $orders->get($id);
         $this->assertEquals($original->dat_task, $after->dat_issue);
-        $this->assertEquals($original->approved_at, $after->approved_at);
+        $this->assertNull($after->approved_at);
         $this->assertSame($original->no, $after->no);
-        $this->assertSame('approved', $after->status);
+        $this->assertSame('draft', $after->status);
     }
 
     public function testSubmitWithMileageIsAtomic(): void
@@ -320,6 +320,8 @@ class DocumentsMcpEventsTest extends TestCase
         $tool = 'submit_travel_order_with_mileage';
         $args = [
             'id' => $id,
+            'authorized' => true,
+            'revision' => 0,
             'road_description' => 'Trebnje - Ljubljana - Trebnje',
             'distance_km' => 92,
             'price_per_km' => 0.43,

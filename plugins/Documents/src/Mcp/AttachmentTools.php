@@ -7,9 +7,11 @@ use App\Lib\DryRun;
 use App\Mcp\Tool\CallbackTool;
 use App\Mcp\Tool\ToolInterface;
 use App\Model\Entity\User;
+use Cake\Core\Configure;
 use Cake\Event\Event;
 use Cake\Event\EventManager;
 use Cake\ORM\TableRegistry;
+use Documents\Model\Entity\TravelOrder;
 use finfo;
 use Laminas\Diactoros\Stream;
 use Laminas\Diactoros\UploadedFile;
@@ -125,7 +127,7 @@ class AttachmentTools
         $order = $locator->get('Documents.TravelOrders')->find()->where([
             'id' => $args['id'],
             'owner_id' => $user->company_id,
-            'status' => \Documents\Model\Entity\TravelOrder::STATUS_DRAFT,
+            'status' => TravelOrder::STATUS_DRAFT,
         ])->first();
         if (!$order || !$user->can('edit', $order)) {
             return ['error' => 'Editable draft not found.'];
@@ -141,7 +143,8 @@ class AttachmentTools
             return ['error' => 'Editable PDF not found on this draft.'];
         }
         $content = base64_decode((string)$args['content_base64'], true);
-        if (!$content || strlen($content) > self::MAX_BYTES || !str_starts_with($content, '%PDF-')
+        if (
+            !$content || strlen($content) > self::MAX_BYTES || !str_starts_with($content, '%PDF-')
             || !str_contains(substr($content, -1024), '%%EOF')
             || (new finfo(FILEINFO_MIME_TYPE))->buffer($content) !== 'application/pdf'
         ) {
@@ -158,9 +161,10 @@ class AttachmentTools
         }
 
         // Stage in the same directory. Replace atomically only after the row has been updated.
-        $folder = \Cake\Core\Configure::read('App.uploadFolder') . 'TravelOrder' . DS;
+        $folder = Configure::read('App.uploadFolder') . 'TravelOrder' . DS;
         $path = $folder . $file->filename;
-        if (basename($file->filename) !== $file->filename || !is_file($path) || is_link($path)
+        if (
+            basename($file->filename) !== $file->filename || !is_file($path) || is_link($path)
             || $table->exists(['model' => 'TravelOrder', 'filename' => $file->filename, 'id !=' => $file->id])
         ) {
             return ['error' => 'The PDF is missing or its path is not unique.'];
@@ -175,7 +179,7 @@ class AttachmentTools
             }
             $file->filesize = strlen($content);
             $saved = $table->getConnection()->transactional(
-                fn(): bool => (bool)$table->save($file) && rename($temp, $path),
+                fn(): bool => (bool)$table->save($file, ['actor' => $user->id]) && rename($temp, $path),
             );
 
             return $saved ? $info : ['error' => 'Could not replace PDF.'];
@@ -313,7 +317,9 @@ class AttachmentTools
         $uploaded = new UploadedFile($stream, strlen($content), UPLOAD_ERR_OK, $filename, $mimetype);
         // The file is written in `afterSave`; if that fails the row must not stay behind.
         $saved = $Attachments->getConnection()->transactional(
-            fn(): bool => (bool)$Attachments->save($attachment, ['uploadedFilename' => [$filename => $uploaded]]),
+            fn(): bool => (bool)$Attachments->save($attachment, [
+                'actor' => $user->id, 'uploadedFilename' => [$filename => $uploaded],
+            ]),
         );
         if (!$saved) {
             return ['error' => 'The attachment could not be saved.', 'errors' => $attachment->getErrors()];

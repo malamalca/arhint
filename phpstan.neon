@@ -19,6 +19,8 @@ parameters:
         -
             message: '#Unable to resolve the template type TEntity in call to method#'
             reportUnmatched: false
+    stubFiles:
+        - config/phpstan/ZendImap.stub
     bootstrapFiles:
         - config/paths.php
         - vendor/cakephp/cakephp/src/functions.php

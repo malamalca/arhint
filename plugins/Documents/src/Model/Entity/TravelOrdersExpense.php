@@ -19,6 +19,15 @@ use Cake\ORM\Entity;
  * @property float|null $price
  * @property string|null $currency
  * @property float|null $total
+ * @property string|null $category
+ * @property string|null $evidence
+ * @property string|null $destination
+ * @property bool $breakfast
+ * @property string|null $exchange_rate
+ * @property \Cake\I18n\Date|null $rate_date
+ * @property string|null $rate_source
+ * @property string|null $approved_by_id
+ * @property \Cake\I18n\DateTime|null $approved_at
  * @property float|null $approved_total
  * @property \Cake\I18n\DateTime|null $created
  * @property \Cake\I18n\DateTime|null $modified
@@ -42,7 +51,13 @@ class TravelOrdersExpense extends Entity implements AISerializableInterface
         'price' => true,
         'currency' => true,
         'total' => true,
-        'approved_total' => true,
+        'category' => true,
+        'evidence' => true,
+        'destination' => true,
+        'breakfast' => true,
+        'exchange_rate' => true,
+        'rate_date' => true,
+        'rate_source' => true,
         'created' => true,
         'modified' => true,
         'travel_order' => true,

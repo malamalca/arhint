@@ -1,0 +1,13 @@
+<?php
+// Zend 1 accepts a UID set via implode() when $from is an array.
+class Zend_Mail_Protocol_Imap
+{
+    /**
+     * @param string|string[] $items
+     * @param int|int[] $from
+     * @param int|float|null $to
+     * @param bool $uid
+     * @return string|array<array-key, mixed>
+     */
+    public function fetch($items, $from, $to = null, $uid = false) {}
+}

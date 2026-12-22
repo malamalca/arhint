@@ -155,7 +155,12 @@ class CrmEvents implements EventListenerInterface
             }
 
             // RFC822.HEADER does not set the \Seen flag.
-            return $protocol->fetch(['UID', 'RFC822.HEADER'], max(1, $total - $count + 1), $total);
+            $messages = $protocol->fetch(['UID', 'RFC822.HEADER'], max(1, $total - $count + 1), $total);
+            if (!is_array($messages)) {
+                throw new RuntimeException('Invalid IMAP header response.');
+            }
+
+            return $messages;
         });
 
         $result = [];

@@ -61,7 +61,7 @@ class TravelOrdersExpensePolicy
             ], true);
         }
 
-        return $user->hasRole('editor')
+        return $entity->approved_total === null && $user->hasRole('editor')
             && $order->entered_by_id !== null
             && $order->entered_by_id === $user->id
             && $order->status === TravelOrder::STATUS_APPROVED;

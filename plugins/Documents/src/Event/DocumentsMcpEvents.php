@@ -74,11 +74,13 @@ class DocumentsMcpEvents implements EventListenerInterface
      */
     public function mcpTools(Event $event, ArrayObject $tools): void
     {
-        foreach ([
+        foreach (
+            [
             ...$this->definitions(),
             ...(new AttachmentTools())->definitions(),
             ...(new MailboxTools())->definitions(),
-        ] as $tool) {
+            ] as $tool
+        ) {
             $tools->append($tool);
         }
     }
@@ -443,6 +445,7 @@ class DocumentsMcpEvents implements EventListenerInterface
                 [
                     'id' => $id('Travel order id.'),
                     'vehicle_id' => $id('Company vehicle id.'),
+                    'transport' => $id('Comma-separated private,company,public,air,taxi,rental,other.'),
                     'departure' => $id('Local departure YYYY-MM-DD HH:MM.'),
                     'arrival' => $id('Local return YYYY-MM-DD HH:MM.'),
                     'location' => $id('Updated destination.'),
@@ -479,6 +482,8 @@ class DocumentsMcpEvents implements EventListenerInterface
                     'id' => $id('Draft travel order id.'),
                     'road_description' => $id('Full route.'),
                     'distance_km' => ['type' => 'number', 'description' => 'Total distance in km, up to 1 decimal.'],
+                    'authorized' => ['type' => 'boolean', 'description' => 'Explicit approval authority confirmed.'],
+                    'revision' => ['type' => 'integer'],
                     'price_per_km' => ['type' => 'number', 'description' => 'EUR per km, up to 2 decimals.'],
                 ],
                 ['id', 'road_description', 'distance_km', 'price_per_km'],
@@ -490,6 +495,14 @@ class DocumentsMcpEvents implements EventListenerInterface
                 'Appends an expense to a travel order; its total is recalculated.',
                 [
                     'travel_order_id' => $id('Travel order id.'),
+                    'category' => $id('daily, lodging, transport, fuel, parking or other.'),
+                    'evidence' => $id('Receipt or archive reference.'),
+                    'start_time' => $id('Period start date and time.'),
+                    'destination' => $id('Destination for daily allowance.'),
+                    'breakfast' => ['type' => 'boolean'],
+                    'exchange_rate' => ['type' => 'number'],
+                    'rate_date' => $date('Exchange rate date'),
+                    'rate_source' => $id('Exchange rate source.'),
                     'type' => $id('Category, e.g. "accommodation", "fuel", "meal".'),
                     'quantity' => ['type' => 'number'],
                     'price' => ['type' => 'number', 'description' => 'Unit price.'],
@@ -507,6 +520,9 @@ class DocumentsMcpEvents implements EventListenerInterface
                 . 'needs the right). The status rules and the rights of the user are enforced.',
                 [
                     'id' => $id('Travel order id.'),
+                    'authorized' => ['type' => 'boolean', 'description' => 'Explicit approval authority confirmed.'],
+                    'revision' => ['type' => 'integer', 'description' => 'Reviewed revision for approve or process.'],
+                    'basis' => $id('Agreement or internal rules for processing.'),
                     'action' => ['type' => 'string', 'enum' => ['sign', 'approve', 'submit', 'process']],
                 ],
                 ['id', 'action'],

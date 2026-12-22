@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace Documents\Controller;
 
 use Cake\Core\Plugin;
-use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use Cake\I18n\DateTime;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validation;
 use Documents\Filter\TravelOrdersFilter;
+use Documents\Lib\TravelOrderHistory;
 use Documents\Lib\TravelOrdersExport;
+use Documents\Lib\TravelSettlement;
 use Documents\Model\Entity\TravelOrder;
 
 /**
@@ -25,22 +26,6 @@ class TravelOrdersController extends BaseDocumentsController
      * @var string $documentsScope
      */
     public string $documentsScope = 'TravelOrders';
-
-    /**
-     * BeforeFilter event handler
-     *
-     * @param \Cake\Event\EventInterface $event Event interface
-     * @return void
-     */
-    public function beforeFilter(EventInterface $event): void
-    {
-        parent::beforeFilter($event);
-
-        // process and sign use dynamic JS-added rows not tracked by FormProtection
-        if (in_array($this->getRequest()->getParam('action'), ['process', 'sign'])) {
-            $this->FormProtection->setConfig('validate', false);
-        }
-    }
 
     /**
      * Index method
@@ -79,7 +64,8 @@ class TravelOrdersController extends BaseDocumentsController
 
         $query = $this->Authorization->applyScope($this->TravelOrders->find())
             ->select([
-                'id', 'owner_id', 'entered_by_id', 'no', 'dat_task', 'title', 'descript',
+                'id', 'owner_id', 'entered_by_id', 'signed_at', 'attachments_count', 'no', 'dat_task',
+                'title', 'descript', 'was_issued',
                 'total', 'departure', 'arrival', 'status', 'Employees.name', 'employee_id',
             ])
             ->contain(['Employees'])
@@ -96,7 +82,9 @@ class TravelOrdersController extends BaseDocumentsController
         $statusCounts = $this->TravelOrders->statusCounts($baseParams['conditions']);
         $openCount = 0;
         $closedCount = 0;
-        $closedStatuses = [TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_DECLINED];
+        $closedStatuses = [
+                TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_DECLINED, TravelOrder::STATUS_CANCELLED,
+            ];
         foreach ($statusCounts as $s => $c) {
             if (in_array($s, $closedStatuses, true)) {
                 $closedCount += $c;
@@ -149,6 +137,9 @@ class TravelOrdersController extends BaseDocumentsController
         $permission = $action === 'print' ? 'view' : $action;
         $exporter = $action === 'print' ? new TravelOrdersExport() : null;
         $query = $exporter ? $exporter->find([]) : $this->TravelOrders->find();
+        if (in_array($action, ['approve', 'process', 'cancel'], true)) {
+            $query->contain(['Employees', 'TravelOrdersMileages', 'TravelOrdersExpenses', 'Attachments']);
+        }
         /** @var array<\Documents\Model\Entity\TravelOrder> $orders */
         $orders = $this->Authorization->applyScope($query, 'index')
             ->where(['TravelOrders.counter_id' => $counterId, 'TravelOrders.id IN' => $ids])
@@ -173,17 +164,56 @@ class TravelOrdersController extends BaseDocumentsController
             return $this->redirect($redirect);
         }
 
-        if ($action === 'delete') {
-            $result = $this->TravelOrders->deleteMany($orders);
-        } else {
-            foreach ($orders as $order) {
-                $order->applyWorkflowAction($action, $this->getCurrentUser()->id);
-            }
-            $result = $this->TravelOrders->saveMany($orders);
-        }
+        return $this->applySelection($orders, $action, $redirect);
+    }
 
-        if ($result === false) {
-            $this->Flash->error(__d('documents', 'Could not update the selected travel orders. Please, try again.'));
+    /**
+     * @param array<\Documents\Model\Entity\TravelOrder> $orders
+     */
+    private function applySelection(array $orders, string $action, array $redirect): ?Response
+    {
+        $request = $this->getRequest();
+        $review = in_array($action, ['approve', 'process', 'cancel'], true);
+        if ($review && (!$request->is('post') || !$request->getData('reviewed'))) {
+            $this->set(compact('orders', 'action'));
+            $this->viewBuilder()->setTemplate('review');
+
+            return null;
+        }
+        $request->allowMethod(['post']);
+        $user = $this->getCurrentUser();
+        $error = null;
+        $result = $this->TravelOrders->getConnection()->transactional(function () use (
+            $orders,
+            $action,
+            $user,
+            $request,
+            $review,
+            &$error,
+        ) {
+            if ($action === 'delete') {
+                return $this->TravelOrders->deleteMany($orders, ['actor' => $user->id]) !== false;
+            }
+            foreach ($orders as $order) {
+                if ($review && (string)$request->getData('versions.' . $order->id) !== (string)$order->revision) {
+                    $error = __d('documents', 'The order has changed. Reload and review it again.');
+
+                    return false;
+                }
+                $error = $this->TravelOrders->transition($order, $action, $user, $request->getData());
+                if ($error) {
+                    $error = h($order->no) . ' — ' . $error;
+
+                    return false;
+                }
+            }
+
+            return true;
+        });
+        if (!$result) {
+            $this->Flash->error(
+                $error ?: __d('documents', 'Could not update the selected travel orders. Please, try again.'),
+            );
         } else {
             $this->Flash->success(__d('documents', 'The action was applied to all selected travel orders.'));
         }
@@ -224,7 +254,23 @@ class TravelOrdersController extends BaseDocumentsController
     {
         $containTables = [];
 
-        $document = $this->TravelOrders->parseRequest($this->getRequest(), $id);
+        $request = $this->getRequest();
+        $document = $this->TravelOrders->parseRequest($request, $id);
+        if ($request->is(['post', 'put', 'patch'])) {
+            $data = array_intersect_key($request->getData(), array_flip([
+                'location', 'title', 'descript', 'dat_issue', 'dat_task', 'departure', 'arrival',
+                'vehicle_title', 'vehicle_registration', 'vehicle_owner', 'advance', 'dat_advance',
+                'project_id', 'employee_id', 'referer', 'transport', 'taskee',
+            ]));
+            $data['transport'] = implode(',', array_intersect(
+                array_keys(TravelSettlement::transports()),
+                (array)($data['transport'] ?? []),
+            ));
+            if (!$this->getCurrentUser()->hasRole('admin')) {
+                $data['employee_id'] = $this->getCurrentUser()->id;
+            }
+            $this->setRequest($request->withParsedBody($data));
+        }
 
         // for sidebar
         $this->set('currentCounter', $document->documents_counter->id);
@@ -252,141 +298,84 @@ class TravelOrdersController extends BaseDocumentsController
     }
 
     /**
-     * Approve method - admin confirms travel order
-     *
-     * @param string $id Travel Order id.
-     * @return \Cake\Http\Response|null
+     * Download the audit trail scoped to the current company.
+     */
+    public function history(string $id): Response
+    {
+        $order = $this->TravelOrders->get($id);
+        $this->Authorization->authorize($order, 'view');
+        $history = new TravelOrderHistory($this->TravelOrders->getConnection());
+
+        return $this->getResponse()->withType('json')->withDownload('travel-order-' . $id . '.json')
+            ->withStringBody(json_encode(
+                $history->entries($id, $this->getCurrentUser()->get('company_id')),
+                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE,
+            ));
+    }
+
+    /**
+     * Review and approve the selected journey.
      */
     public function approve(string $id): ?Response
     {
-        $document = $this->TravelOrders->get($id, contain: [
-            'DocumentsCounters', 'Employees', 'TravelOrdersMileages', 'TravelOrdersExpenses',
-        ]);
-        $this->Authorization->authorize($document);
-
-        if ($this->getRequest()->is(['post', 'put'])) {
-            $document->applyWorkflowAction('approve', $this->getCurrentUser()->id);
-
-            if ($this->TravelOrders->save($document)) {
-                $this->Flash->success(__d('documents', 'Travel order has been approved.'));
-
-                return $this->redirect(['action' => 'view', $id]);
-            }
-            $this->Flash->error(__d('documents', 'Could not approve travel order. Please, try again.'));
-        }
-
-        $this->set(compact('document'));
-
-        return null;
+        return $this->workflow($id, 'approve');
     }
 
     /**
-     * Submit method - user submits approved travel order for processing
-     *
-     * @param string $id Travel Order id.
-     * @return \Cake\Http\Response|null
-     */
-    public function submit(string $id): ?Response
-    {
-        $document = $this->TravelOrders->get($id);
-        $this->Authorization->authorize($document);
-
-        $document->applyWorkflowAction('submit', $this->getCurrentUser()->id);
-
-        if ($this->TravelOrders->save($document)) {
-            $this->Flash->success(__d('documents', 'Travel order has been submitted for processing.'));
-        } else {
-            $this->Flash->error(__d('documents', 'Could not submit travel order. Please, try again.'));
-        }
-
-        return $this->redirect(['action' => 'view', $id]);
-    }
-
-    /**
-     * Sign method - user signs draft travel order, moves it to waiting approval
-     *
-     * @param string $id Travel Order id.
-     * @return \Cake\Http\Response|null
-     */
-    public function sign(string $id): ?Response
-    {
-        $document = $this->TravelOrders->get($id, contain: [
-            'DocumentsCounters',
-            'Employees',
-            'TravelOrdersMileages',
-            'TravelOrdersExpenses',
-        ]);
-        $this->Authorization->authorize($document);
-
-        if ($this->getRequest()->is(['post', 'put'])) {
-            $document->applyWorkflowAction('sign', $this->getCurrentUser()->id);
-
-            if ($this->TravelOrders->save($document)) {
-                $this->Flash->success(__d('documents', 'Travel order has been signed and submitted for approval.'));
-
-                return $this->redirect(['action' => 'view', $id]);
-            }
-            $this->Flash->error(__d('documents', 'Could not sign travel order. Please, try again.'));
-        }
-
-        $this->set(compact('document'));
-
-        return null;
-    }
-
-    /**
-     * Decline method - admin declines a travel order that is waiting approval
-     *
-     * @param string $id Travel Order id.
-     * @return \Cake\Http\Response|null
-     */
-    public function decline(string $id): ?Response
-    {
-        $document = $this->TravelOrders->get($id);
-        $this->Authorization->authorize($document);
-
-        if ($this->getRequest()->is(['post', 'put'])) {
-            $document->applyWorkflowAction('decline', $this->getCurrentUser()->id);
-
-            if ($this->TravelOrders->save($document)) {
-                $this->Flash->success(__d('documents', 'Travel order has been declined.'));
-            } else {
-                $this->Flash->error(__d('documents', 'Could not decline travel order. Please, try again.'));
-            }
-        }
-
-        return $this->redirect(['action' => 'view', $id]);
-    }
-
-    /**
-     * Process method - admin adds mileages, expenses, approval date; sets status to completed
-     *
-     * @param string $id Travel Order id.
-     * @return \Cake\Http\Response|null
+     * Review the settlement and confirm the payment basis.
      */
     public function process(string $id): ?Response
     {
+        return $this->workflow($id, 'process');
+    }
+
+    /**
+     * Retain the order with a cancellation reason.
+     */
+    public function cancel(string $id): ?Response
+    {
+        return $this->workflow($id, 'cancel');
+    }
+
+    /**
+     * Return an order to the author.
+     */
+    public function decline(string $id): ?Response
+    {
+        return $this->workflow($id, 'decline');
+    }
+
+    /**
+     * Submit costs for final review.
+     */
+    public function submit(string $id): ?Response
+    {
+        return $this->workflow($id, 'submit');
+    }
+
+    /**
+     * Record the signature of the person submitting the order.
+     */
+    public function sign(string $id): ?Response
+    {
+        return $this->workflow($id, 'sign');
+    }
+
+    /**
+     * Apply the same checks for a single order as for a bulk request.
+     */
+    private function workflow(string $id, string $action): ?Response
+    {
         $document = $this->TravelOrders->get($id, contain: [
-            'DocumentsCounters',
-            'Employees',
-            'TravelOrdersMileages',
-            'TravelOrdersExpenses',
+            'DocumentsCounters', 'Employees', 'TravelOrdersMileages', 'TravelOrdersExpenses', 'Attachments',
         ]);
-        $this->Authorization->authorize($document);
+        $this->Authorization->authorize($document, $action);
+        if ($action === 'sign' && $this->getRequest()->is('get')) {
+            $this->set(compact('document'));
 
-        if ($this->getRequest()->is(['post', 'put'])) {
-            $document->applyWorkflowAction('process', $this->getCurrentUser()->id);
-
-            if ($this->TravelOrders->save($document)) {
-                $this->Flash->success(__d('documents', 'Travel order has been processed.'));
-
-                return $this->redirect(['action' => 'view', $id]);
-            }
-            $this->Flash->error(__d('documents', 'Could not save travel order processing data. Please, try again.'));
+            return null;
         }
 
-        $this->set(compact('document'));
-
-        return null;
+        return $this->applySelection([$document], $action, ['action' => 'view', $id]);
     }
 }

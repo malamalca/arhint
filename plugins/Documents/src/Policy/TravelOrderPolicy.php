@@ -41,7 +41,7 @@ class TravelOrderPolicy
     /**
      * Authorize edit action.
      *
-     * Admin: editable in any status except completed.
+     * Admin: editable until completed or cancelled.
      * Author: editable only when status is draft or declined.
      * Processing/waiting-processing phase locks out ordinal users.
      *
@@ -56,7 +56,7 @@ class TravelOrderPolicy
         }
 
         if ($user->hasRole('admin')) {
-            return $entity->status !== TravelOrder::STATUS_COMPLETED;
+            return !in_array($entity->status, [TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_CANCELLED], true);
         }
 
         return $user->hasRole('editor')
@@ -130,26 +130,22 @@ class TravelOrderPolicy
     /**
      * Authorize delete action.
      *
-     * Admin can delete at any non-completed status.
-     * Author can only delete their own order when it is still in draft.
-     *
-     * @param \App\Model\Entity\User $user User
-     * @param \Documents\Model\Entity\TravelOrder $entity Entity
-     * @return bool
+     * Only unissued drafts without evidence can be removed. The table checks dependencies under lock.
      */
     public function canDelete(User $user, TravelOrder $entity): bool
     {
-        if ($entity->owner_id !== $user->company_id) {
-            return false;
-        }
+        return $this->canSign($user, $entity) && !$entity->was_issued
+            && !$entity->signed_at && !$entity->attachments_count;
+    }
 
-        if ($user->hasRole('admin')) {
-            return $entity->status !== TravelOrder::STATUS_COMPLETED;
-        }
-
-        return $user->hasRole('editor')
-            && $this->isAuthor($user, $entity)
-            && $entity->status === TravelOrder::STATUS_DRAFT;
+    /**
+     * Allow administrators to cancel issued orders with a reason.
+     */
+    public function canCancel(User $user, TravelOrder $entity): bool
+    {
+        return $entity->owner_id === $user->company_id && $user->hasRole('admin')
+            && $entity->status !== TravelOrder::STATUS_CANCELLED
+            && ($entity->status !== TravelOrder::STATUS_DRAFT || $entity->was_issued);
     }
 
     /**

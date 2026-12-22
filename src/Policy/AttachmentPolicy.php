@@ -6,6 +6,7 @@ namespace App\Policy;
 use App\Model\Entity\Attachment;
 use App\Model\Entity\User;
 use Cake\ORM\TableRegistry;
+use Documents\Model\Entity\TravelOrder;
 
 /**
  * Attachment Policy Resolver
@@ -21,6 +22,18 @@ class AttachmentPolicy
      */
     public function canEdit(User $authUser, Attachment $attachment): bool
     {
+        if ($attachment->model === 'TravelOrder') {
+            $order = $this->travelOrder($authUser, $attachment);
+            if (!$order || (!$authUser->hasRole('editor') && !$authUser->hasRole('admin'))) {
+                return false;
+            }
+            if ($attachment->isNew()) {
+                return !in_array($order->status, [TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_CANCELLED], true);
+            }
+
+            return $order->status === TravelOrder::STATUS_DRAFT && !$order->was_issued && !$order->signed_at;
+        }
+
         return $authUser->hasRole('editor');
     }
 
@@ -33,6 +46,9 @@ class AttachmentPolicy
      */
     public function canView(User $authUser, Attachment $attachment): bool
     {
+        if ($attachment->model === 'TravelOrder') {
+            return $this->travelOrder($authUser, $attachment) !== null;
+        }
         /** @var \App\Model\Table\AttachmentsTable $AttachmentsTable */
         $AttachmentsTable = TableRegistry::getTableLocator()->get('Attachments');
 
@@ -48,10 +64,7 @@ class AttachmentPolicy
      */
     public function canDownload(User $authUser, Attachment $attachment): bool
     {
-        /** @var \App\Model\Table\AttachmentsTable $AttachmentsTable */
-        $AttachmentsTable = TableRegistry::getTableLocator()->get('Attachments');
-
-        return $AttachmentsTable->isOwnedBy($attachment, $authUser->company_id);
+        return $this->canView($authUser, $attachment);
     }
 
     /**
@@ -78,6 +91,17 @@ class AttachmentPolicy
      */
     public function canDelete(User $authUser, Attachment $attachment): bool
     {
-        return $authUser->hasRole('editor');
+        return $this->canEdit($authUser, $attachment);
+    }
+
+    /**
+     * Resolve the parent under the same company and author restrictions as the order itself.
+     */
+    private function travelOrder(User $user, Attachment $attachment): ?TravelOrder
+    {
+        $order = TableRegistry::getTableLocator()->get('Documents.TravelOrders')->find()
+            ->where(['id' => $attachment->foreign_id, 'owner_id' => $user->company_id])->first();
+
+        return $order instanceof TravelOrder && $user->can('view', $order) ? $order : null;
     }
 }

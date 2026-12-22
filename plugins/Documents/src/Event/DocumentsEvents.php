@@ -13,7 +13,9 @@ use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
 use Documents\Lib\DocumentsSidebar;
 use Documents\Lib\FursXml;
+use Documents\Lib\TravelOrderHistory;
 use Documents\Model\Entity\Invoice;
+use Documents\Model\Entity\TravelOrder;
 use Malamalca\FiscalPHP\FiscalQr;
 use Throwable;
 
@@ -33,6 +35,8 @@ class DocumentsEvents implements EventListenerInterface
             'App.Sidebar.beforeRender' => 'modifySidebar',
             'App.Panels.Crm.Contacts.view' => 'showDocumentsTable',
             'App.Panels.Projects.Projects.view' => 'showDocumentsTable',
+            'Model.beforeSave' => 'guardTravelEvidence',
+            'Model.beforeDelete' => 'guardTravelEvidence',
             'Model.afterSave' => 'updateAttachmentsCounter',
             'Model.afterDelete' => 'updateAttachmentsCounter',
             'Documents.Invoices.Export.Html' => 'showTaxBlock',
@@ -287,6 +291,32 @@ class DocumentsEvents implements EventListenerInterface
     }
 
     /**
+     * Preserve issued evidence even if the order changes while the upload form is open.
+     */
+    public function guardTravelEvidence(Event $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        $table = $event->getSubject();
+        if (!$table instanceof AttachmentsTable || $entity->model !== 'TravelOrder') {
+            return;
+        }
+        $history = new TravelOrderHistory($table->getConnection());
+        $order = $history->lock($entity->foreign_id);
+        if (
+            !$order || in_array($order['status'], [TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_CANCELLED], true)
+            || (!$entity->isNew() && (
+                $order['status'] !== TravelOrder::STATUS_DRAFT || $order['was_issued'] || $order['signed_at']
+                || $entity->isDirty('model') || $entity->isDirty('foreign_id')
+            ))
+        ) {
+            $event->stopPropagation();
+            $event->setResult(false);
+
+            return;
+        }
+        $history->record($entity->foreign_id, 'before-attachment', $options['actor'] ?? null);
+    }
+
+    /**
      * Update attachments count
      *
      * @param \Cake\Event\Event $event Event object
@@ -301,6 +331,17 @@ class DocumentsEvents implements EventListenerInterface
             $attachmentsTable = $event->getSubject();
 
             /** @var \App\Model\Entity\Attachment $entity */
+
+            if ($entity->model === 'TravelOrder' && $entity->foreign_id !== null) {
+                $db = $attachmentsTable->getConnection();
+                $db->execute(
+                    'UPDATE travel_orders SET revision = revision + 1, attachments_count =
+                    (SELECT COUNT(*) FROM attachments WHERE model = ? AND foreign_id = ?) WHERE id = ?',
+                    [$entity->model, $entity->foreign_id, $entity->foreign_id],
+                );
+                $history = new TravelOrderHistory($db);
+                $history->record($entity->foreign_id, 'attachment', $options['actor'] ?? null);
+            }
 
             if (in_array($entity->model, ['Invoice', 'Document'])) {
                 try {

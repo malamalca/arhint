@@ -1969,7 +1969,8 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 'owner_id' => $currentUser->get('company_id'),
                 'status IN' => [TravelOrder::STATUS_DRAFT, TravelOrder::STATUS_APPROVED],
             ])->epilog('FOR UPDATE')->first();
-            if (!$order || !$currentUser->can('edit', $order)
+            if (
+                !$order || !$currentUser->can('edit', $order)
                 || $order->status !== ($arguments['expected_status'] ?? null)
                 || !$order->dat_task || $order->dat_task->format('Y-m-d') !== ($arguments['expected_date'] ?? null)
                 || !$order->dat_issue || $order->dat_issue->format('Y-m-d') !== ($arguments['expected_issue'] ?? null)
@@ -1979,7 +1980,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
 
             $previous = $order->dat_issue->format('Y-m-d');
             $order->dat_issue = $order->dat_task;
-            if (!$orders->save($order, ['associated' => []])) {
+            if (!$orders->save($order, ['associated' => [], 'actor' => $currentUser->id])) {
                 return false;
             }
 
@@ -2015,7 +2016,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         $data = [];
-        foreach (['descript', 'location'] as $field) {
+        foreach (['descript', 'location', 'transport'] as $field) {
             if (isset($arguments[$field]) && is_string($arguments[$field])) {
                 $data[$field] = $arguments[$field];
             }
@@ -2044,7 +2045,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                     return;
                 }
                 $time = DateTime::createFromFormat('!Y-m-d H:i', $value);
-                if (!$time || $time->format('Y-m-d H:i') !== $value) {
+                if ($time->format('Y-m-d H:i') !== $value) {
                     $event->setResult(['error' => 'Invalid date or time.']);
 
                     return;
@@ -2064,7 +2065,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         $order = $orders->patchEntity($order, $data, ['associated' => []]);
-        if ($order->hasErrors() || !$orders->save($order, ['associated' => []])) {
+        if ($order->hasErrors() || !$orders->save($order, ['associated' => [], 'actor' => $currentUser->id])) {
             $event->setResult(['error' => 'Could not update draft.', 'errors' => $order->getErrors()]);
 
             return;
@@ -2460,7 +2461,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         $data = array_intersect_key(
             $arguments,
             array_flip(['counter_id', 'title', 'employee_id', 'dat_issue', 'dat_task', 'location', 'taskee',
-                'descript']),
+                'descript', 'transport']),
         );
         $data['owner_id'] = $currentUser->get('company_id');
         $data['entered_by_id'] = $currentUser->get('id');
@@ -2490,7 +2491,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         // @phpstan-ignore-next-line
         $travelOrder->getNextCounterNo();
 
-        if (!$travelOrder->getErrors() && $travelOrdersTable->save($travelOrder)) {
+        if (!$travelOrder->getErrors() && $travelOrdersTable->save($travelOrder, ['actor' => $currentUser->id])) {
             $event->setResult([
                 'id' => $travelOrder->id,
                 'no' => $travelOrder->get('no'),
@@ -2515,7 +2516,8 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         $km = $arguments['distance_km'] ?? null;
         $rate = $arguments['price_per_km'] ?? null;
         $road = trim((string)($arguments['road_description'] ?? ''));
-        if (!is_string($id) || $road === '' || !is_numeric($km) || !is_numeric($rate)
+        if (
+            !is_string($id) || $road === '' || !is_numeric($km) || !is_numeric($rate)
             || $km <= 0 || $rate <= 0 || $km > 999999 || $rate > 99999
             || round((float)$km, 1) !== (float)$km || round((float)$rate, 2) !== (float)$rate
         ) {
@@ -2529,14 +2531,24 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         $rows = $locator->get('Documents.TravelOrdersMileages');
         $expenses = $locator->get('Documents.TravelOrdersExpenses');
         $result = $orders->getConnection()->transactional(function () use (
-            $id, $currentUser, $orders, $rows, $expenses, $km, $rate, $road
+            $id,
+            $currentUser,
+            $orders,
+            $rows,
+            $expenses,
+            $km,
+            $rate,
+            $road,
+            $arguments,
         ) {
             $order = $orders->find()->where([
                 'id' => $id,
                 'owner_id' => $currentUser->get('company_id'),
                 'status' => TravelOrder::STATUS_DRAFT,
             ])->epilog('FOR UPDATE')->first();
-            if (!$order || !$currentUser->can('edit', $order) || !$currentUser->can('approve', $order)
+            if (
+                !$order || !$currentUser->can('edit', $order) || !$currentUser->hasRole('admin')
+                || ($arguments['authorized'] ?? false) !== true || ($arguments['revision'] ?? null) !== $order->revision
                 || !$order->departure || !$order->arrival || $order->arrival <= $order->departure
                 || (float)$order->total !== 0.0 || $rows->exists(['travel_order_id' => $id])
                 || $expenses->exists(['travel_order_id' => $id])
@@ -2559,14 +2571,17 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             }
             foreach (['sign', 'approve', 'submit'] as $action) {
                 if ($action === 'submit') {
-                    if (!$currentUser->can('edit', $mileage) || !$rows->save($mileage)
+                    if (
+                        !$currentUser->can('edit', $mileage) || !$rows->save($mileage, ['user' => $currentUser])
                         || (float)$orders->get($id)->total !== $total
                     ) {
                         return false;
                     }
                 }
                 $step = new Event('Documents.travelOrderStep', $this);
-                $this->executeSubmitTravelOrder($step, ['id' => $id, 'action' => $action], $currentUser);
+                $this->executeSubmitTravelOrder($step, [
+                    'id' => $id, 'action' => $action, 'authorized' => true, 'revision' => $orders->get($id)->revision,
+                ], $currentUser);
                 if (($step->getResult()['id'] ?? null) !== $id) {
                     return false;
                 }
@@ -2601,7 +2616,8 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             return;
         }
 
-        if (!$currentUser->can('edit', $travelOrder)) {
+        $allowed = [TravelOrder::STATUS_APPROVED, TravelOrder::STATUS_WAITING_PROCESSING];
+        if (!in_array($travelOrder->status, $allowed, true)) {
             $event->setResult(['error' => 'You are not authorized to edit this travel order.']);
 
             return;
@@ -2611,13 +2627,24 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         $expense = $expensesTable->newEntity([
             'travel_order_id' => $travelOrder->id,
             'type' => $arguments['type'] ?? '',
+            'category' => $arguments['category'] ?? null,
+            'evidence' => $arguments['evidence'] ?? null,
+            'destination' => $arguments['destination'] ?? null,
+            'breakfast' => $arguments['breakfast'] ?? false,
+            'start_time' => $arguments['start_time'] ?? null,
+            'exchange_rate' => $arguments['exchange_rate'] ?? null,
+            'rate_date' => $arguments['rate_date'] ?? null,
+            'rate_source' => $arguments['rate_source'] ?? null,
             'quantity' => $arguments['quantity'] ?? 1,
             'price' => $arguments['price'] ?? 0,
             'currency' => $arguments['currency'] ?? 'EUR',
             'description' => $arguments['description'] ?? null,
         ]);
 
-        if (!$expense->getErrors() && $expensesTable->save($expense)) {
+        if (
+            !$expense->getErrors() && $currentUser->can('edit', $expense)
+            && $expensesTable->save($expense, ['user' => $currentUser])
+        ) {
             $event->setResult(['id' => $expense->id]);
         } else {
             $event->setResult(['error' => 'Failed to add expense.', 'errors' => $expense->getErrors()]);
@@ -2641,7 +2668,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             ->where(['TravelOrders.id' => $arguments['id'] ?? ''])
             ->first();
 
-        if (!$travelOrder) {
+        if (!$travelOrder instanceof TravelOrder) {
             $event->setResult(['error' => 'Travel order not found.']);
 
             return;
@@ -2654,85 +2681,24 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         $action = $arguments['action'] ?? '';
-        $now = new DateTime();
+        if (!in_array($action, ['sign', 'approve', 'submit', 'process'], true)) {
+            $event->setResult(['error' => 'Unknown action.']);
 
-        switch ($action) {
-            case 'sign':
-                if ($travelOrder->status !== TravelOrder::STATUS_DRAFT) {
-                    $event->setResult(['error' => 'Travel order must be in draft status to sign.']);
-
-                    return;
-                }
-                if (!$currentUser->can('sign', $travelOrder)) {
-                    $event->setResult(['error' => 'You are not authorized to sign this travel order.']);
-
-                    return;
-                }
-                $travelOrder->status = TravelOrder::STATUS_WAITING_APPROVAL;
-                $travelOrder->entered_at = $now;
-                break;
-
-            case 'approve':
-                if ($travelOrder->status !== TravelOrder::STATUS_WAITING_APPROVAL) {
-                    $event->setResult(['error' => 'Travel order must be waiting approval to approve.']);
-
-                    return;
-                }
-                if (!$currentUser->can('approve', $travelOrder)) {
-                    $event->setResult(['error' => 'You are not authorized to approve travel orders.']);
-
-                    return;
-                }
-                $travelOrder->status = TravelOrder::STATUS_APPROVED;
-                $travelOrder->approved_by_id = $currentUser->get('id');
-                $travelOrder->approved_at = $now;
-                break;
-
-            case 'submit':
-                if ($travelOrder->status !== TravelOrder::STATUS_APPROVED) {
-                    $event->setResult(['error' => 'Travel order must be approved before submitting.']);
-
-                    return;
-                }
-                if (!$currentUser->can('submit', $travelOrder)) {
-                    $event->setResult(['error' => 'You are not authorized to submit this travel order.']);
-
-                    return;
-                }
-                $travelOrder->status = TravelOrder::STATUS_WAITING_PROCESSING;
-                break;
-
-            case 'process':
-                if ($travelOrder->status !== TravelOrder::STATUS_WAITING_PROCESSING) {
-                    $event->setResult(['error' => 'Travel order must be waiting processing to process.']);
-
-                    return;
-                }
-                if (!$currentUser->can('approve', $travelOrder)) {
-                    $event->setResult(['error' => 'You are not authorized to process travel orders.']);
-
-                    return;
-                }
-                $travelOrder->status = TravelOrder::STATUS_COMPLETED;
-                $travelOrder->processed_by_id = $currentUser->get('id');
-                $travelOrder->processed_at = $now;
-                break;
-
-            default:
-                $event->setResult([
-                    'error' => 'Unknown action. Use: sign, approve, submit, or process.',
-                ]);
-
-                return;
+            return;
         }
-        if ($travelOrdersTable->save($travelOrder)) {
-            $event->setResult(['id' => $travelOrder->id, 'status' => $travelOrder->get('status')]);
-        } else {
-            $event->setResult([
-                'error' => 'Failed to update travel order.',
-                'errors' => $travelOrder->getErrors(),
-            ]);
+        if (
+            in_array($action, ['approve', 'process'], true)
+            && (($arguments['authorized'] ?? false) !== true
+                || ($arguments['revision'] ?? null) !== $travelOrder->revision)
+        ) {
+            $event->setResult(['error' => 'Review the current revision and confirm approval authority.']);
+
+            return;
         }
+        $error = $travelOrdersTable->transition($travelOrder, $action, $currentUser, $arguments);
+        $event->setResult($error ? ['error' => $error] : [
+            'id' => $travelOrder->id, 'status' => $travelOrder->status, 'revision' => $travelOrder->revision,
+        ]);
     }
 
     /**

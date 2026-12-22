@@ -17,6 +17,14 @@ use Cake\ORM\TableRegistry;
  * @property string|null $employee_id
  * @property string|null $vehicle_id
  * @property string $counter_id
+ * @property string|null $transport
+ * @property int $revision
+ * @property bool $was_issued
+ * @property string|null $signed_by_id
+ * @property \Cake\I18n\DateTime|null $signed_at
+ * @property string|null $settlement_basis
+ * @property string|null $cancellation_reason
+ * @property float|string|null $taxable_total
  * @property string $status
  * @property string|null $entered_by_id
  * @property \Cake\I18n\DateTime|null $entered_at
@@ -68,7 +76,10 @@ class TravelOrder extends Entity implements AISerializableInterface
     public const STATUS_WAITING_PROCESSING = 'waiting_processing';
     public const STATUS_COMPLETED = 'completed';
 
+    public const STATUS_CANCELLED = 'cancelled';
+
     public const WORKFLOW_STATUSES = [
+        'cancel' => self::STATUS_CANCELLED,
         'sign' => self::STATUS_WAITING_APPROVAL,
         'approve' => self::STATUS_APPROVED,
         'decline' => self::STATUS_DECLINED,
@@ -82,7 +93,11 @@ class TravelOrder extends Entity implements AISerializableInterface
     public function applyWorkflowAction(string $action, string $userId): void
     {
         $this->status = self::WORKFLOW_STATUSES[$action];
-        if ($action === 'approve') {
+        if ($action === 'sign') {
+            $this->was_issued = true;
+            $this->signed_by_id = $userId;
+            $this->signed_at = new DateTime();
+        } elseif ($action === 'approve') {
             $this->approved_by_id = $userId;
             $this->approved_at = new DateTime();
         } elseif ($action === 'process') {
@@ -104,6 +119,7 @@ class TravelOrder extends Entity implements AISerializableInterface
             self::STATUS_DECLINED => __d('documents', 'Declined'),
             self::STATUS_APPROVED => __d('documents', 'Approved'),
             self::STATUS_WAITING_PROCESSING => __d('documents', 'Waiting Processing'),
+            self::STATUS_CANCELLED => __d('documents', 'Cancelled'),
             self::STATUS_COMPLETED => __d('documents', 'Completed'),
         ];
     }
@@ -140,6 +156,7 @@ class TravelOrder extends Entity implements AISerializableInterface
         'arrival' => true,
         'vehicle_registration' => true,
         'vehicle_owner' => true,
+        'transport' => true,
         'vehicle_title' => true,
         'advance' => true,
         'dat_advance' => true,
@@ -200,6 +217,9 @@ class TravelOrder extends Entity implements AISerializableInterface
             'no' => $this->no,
             'title' => $this->title,
             'status' => $this->status,
+            'transport' => $this->transport,
+            'revision' => $this->revision,
+            'taxable_total' => $this->taxable_total,
             'dat_issue' => $this->dat_issue ? (string)$this->dat_issue : null,
             'departure' => $this->departure ? (string)$this->departure : null,
             'arrival' => $this->arrival ? (string)$this->arrival : null,

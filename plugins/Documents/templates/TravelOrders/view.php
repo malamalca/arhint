@@ -2,6 +2,7 @@
 use Cake\Core\Plugin;
 use Cake\Routing\Router;
 use Cake\Utility\Text;
+use Documents\Lib\TravelSettlement;
 use Documents\Model\Entity\TravelOrder;
 
 $statusLabels = TravelOrder::statusLabels();
@@ -24,7 +25,7 @@ $invoiceView = [
         'edit' => [
             'title' => __d('documents', 'Edit'),
             'visible' => $document->documents_counter->active
-                && ($isAdmin || ($isAuthor && $isEditable)),
+                && $this->getCurrentUser()->can('edit', $document),
             'url' => [
                 'action' => 'edit',
                 $document->id,
@@ -44,7 +45,8 @@ $invoiceView = [
             'submenu' => [
                 'attachment' => [
                     'title' => __d('documents', 'File'),
-                    'visible' => $isAdmin || $isAuthor,
+                    'visible' => ($isAdmin || $isAuthor)
+                        && !in_array($document->status, [TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_CANCELLED], true),
                     'url' => [
                         'plugin' => false,
                         'controller' => 'Attachments',
@@ -78,7 +80,7 @@ $invoiceView = [
         'delete' => [
             'title' => __d('documents', 'Delete'),
             'visible' => $document->documents_counter->active
-                && ($isAdmin || ($isAuthor && $document->status === TravelOrder::STATUS_DRAFT)),
+                && $this->getCurrentUser()->can('delete', $document),
             'url' => [
                 'action' => 'delete',
                 $document->id,
@@ -86,6 +88,11 @@ $invoiceView = [
             'params' => [
                 'confirm' => __d('documents', 'Are you sure you want to delete this document?'),
             ],
+        ],
+        'history' => [
+            'title' => __d('documents', 'Change history (JSON)'),
+            'url' => ['action' => 'history', $document->id],
+            'visible' => true,
         ],
         'print' => [
             'title' => __d('documents', 'Print'),
@@ -238,6 +245,10 @@ $invoiceView = [
                     'label' => __d('documents', 'Total') . ':',
                     'text' => $this->Number->currency((float)$document->total),
                 ],
+                $document->taxable_total === null ? null : [
+                    'label' => __d('documents', 'Excess and other costs for payroll review'),
+                    'text' => $this->Number->currency((float)$document->taxable_total, 'EUR'),
+                ],
                 !empty($document->advance) ? [
                     'label' => __d('documents', 'Advance') . ':',
                     'text' => $this->Number->currency((float)$document->advance),
@@ -273,6 +284,16 @@ if (!empty($document->descript)) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
+$invoiceView['panels']['transport'] = '<p>' . h(implode(', ', array_intersect_key(
+    TravelSettlement::transports(),
+    array_flip(explode(',', (string)$document->transport)),
+))) . '</p>';
+if ($document->status === TravelOrder::STATUS_WAITING_PROCESSING || $document->status === TravelOrder::STATUS_APPROVED) {
+    foreach (TravelSettlement::review($document)['errors'] as $issue) {
+        $invoiceView['panels'][] = '<p class="red-text">' . h($issue) . '</p>';
+    }
+}
+
 // WORKFLOW ACTION BUTTONS
 $workflowButtons = '';
 if (($document->status === TravelOrder::STATUS_DRAFT) && ($isAdmin || $isAuthor)) {
@@ -298,7 +319,7 @@ if (($document->status === TravelOrder::STATUS_WAITING_APPROVAL) && $this->getCu
     );
 }
 if (($document->status === TravelOrder::STATUS_APPROVED) && ($isAdmin || $isAuthor)) {
-    $workflowButtons .= $this->Html->link(
+    $workflowButtons .= $this->Form->postLink(
         __d('documents', 'Submit for Processing'),
         ['action' => 'submit', $document->id],
         ['class' => 'btn filled', 'confirm' => __d('documents', 'Submit this travel order for processing?')],
@@ -310,6 +331,16 @@ if (($document->status === TravelOrder::STATUS_WAITING_PROCESSING) && $this->get
         ['action' => 'process', $document->id],
         ['class' => 'btn filled', 'id' => 'ProcessTravelOrder'],
     );
+}
+if ($this->getCurrentUser()->can('cancel', $document)) {
+    $workflowButtons .= $this->Html->link(
+        __d('documents', 'Cancel order'),
+        ['action' => 'cancel', $document->id],
+        ['class' => 'btn text'],
+    );
+}
+if ($document->cancellation_reason) {
+    $workflowButtons .= '<p>' . h($document->cancellation_reason) . '</p>';
 }
 if (!empty($workflowButtons)) {
     $invoiceView['panels']['workflow_actions'] = '<div class="workflow-actions">' . $workflowButtons . '</div>';
@@ -324,7 +355,10 @@ if (!empty($document->attachments)) {
         $document->attachments,
         'TravelOrder',
         $document->id,
-        ['redirectUrl' => Router::url(null, true), 'showAddButton' => false],
+        [
+            'redirectUrl' => Router::url(null, true), 'showAddButton' => false,
+            'allowDelete' => $document->status === TravelOrder::STATUS_DRAFT && !$document->was_issued,
+        ],
     );
 }
 
@@ -412,11 +446,12 @@ if (!empty($document->travel_orders_expenses) || $canEditRows) {
     $expensesBody = [];
     $expenseTotal = 0;
     foreach ($document->travel_orders_expenses as $e) {
-        $effectiveTotal = !empty($e->approved_total) ? (float)$e->approved_total : (float)($e->total ?? 0);
+        $original = TravelSettlement::amount($e);
+        $effectiveTotal = (float)($e->approved_total ?? $original);
         $expenseTotal += $effectiveTotal;
-        $totalHtml = !empty($e->approved_total)
-            ? '<s>' . $this->Number->currency((float)$e->total) . '</s><br>' . $this->Number->currency((float)$e->approved_total)
-            : $this->Number->currency((float)($e->total ?? 0));
+        $totalHtml = $original === null ? '—' : ($e->approved_total !== null
+            ? '<s>' . $this->Number->currency($original, 'EUR') . '</s><br>' : '')
+            . $this->Number->currency($effectiveTotal, 'EUR');
         $row = ['columns' => [
             'details' => ['html' =>
                 '<small>' . h((string)$e->start_time) . ' &ndash; ' . h((string)$e->end_time) . '</small><br>'
@@ -538,15 +573,6 @@ echo $this->Lil->panels($invoiceView, 'Documents.TravelOrders.view');
             title: "<?= __d('documents', 'Sign Travel Order') ?>",
             onOpen: travelOrderPopupOpen,
         });
-        $("#ApproveTravelOrder").modalPopup({
-            title: "<?= __d('documents', 'Approve Travel Order') ?>",
-            onOpen: travelOrderPopupOpen,
-        });
-        $("#ProcessTravelOrder").modalPopup({
-            title: "<?= __d('documents', 'Process Travel Order') ?>",
-            onOpen: travelOrderPopupOpen,
-        });
-
         $("#EditTemplates").modalPopup({title: "<?= __d('documents', 'Edit Templates') ?>"});
         $("#EmailDocument").modalPopup({title: "<?= __d('documents', 'Email Document') ?>"});
 

@@ -38,6 +38,7 @@ final class UserImap
             if (!$protocol->login($username, $password)) {
                 throw new RuntimeException('IMAP login failed.');
             }
+
             return $operation($protocol, $m[4] !== '' ? $m[4] : 'INBOX');
         } finally {
             try {

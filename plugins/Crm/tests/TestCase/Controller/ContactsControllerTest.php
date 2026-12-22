@@ -426,7 +426,7 @@ class ContactsControllerTest extends TestCase
         // a trigger makes delete of contact fail with a multiline database error
         $connection = ConnectionManager::get('test');
         $connection->execute('DROP TRIGGER IF EXISTS tmp_merge_fail');
-        $connection->execute("CREATE TRIGGER tmp_merge_fail BEFORE DELETE ON contacts FOR EACH ROW " .
+        $connection->execute('CREATE TRIGGER tmp_merge_fail BEFORE DELETE ON contacts FOR EACH ROW ' .
             "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Line \"one\"\nline two'");
         try {
             $this->login(USER_ADMIN);
@@ -443,7 +443,7 @@ class ContactsControllerTest extends TestCase
             $this->assertResponseOk();
             $this->assertResponseContains('new M.Toast({text: "');
             $this->assertResponseContains('Line &quot;one&quot;');
-            $this->assertResponseNotContains("line two");
+            $this->assertResponseNotContains('line two');
             $this->assertTrue(TableRegistry::getTableLocator()->get('Crm.Contacts')->exists(['id' => $remove]));
         } finally {
             $connection->execute('DROP TRIGGER IF EXISTS tmp_merge_fail');

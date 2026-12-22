@@ -156,6 +156,7 @@
 										<xsl:when test="Status = 'declined'">Zavrnjen</xsl:when>
 										<xsl:when test="Status = 'approved'">Odobren</xsl:when>
 										<xsl:when test="Status = 'waiting_processing'">Čaka na obračun</xsl:when>
+										<xsl:when test="Status = 'cancelled'">Storniran</xsl:when>
 										<xsl:when test="Status = 'completed'">Zaključen</xsl:when>
 										<xsl:otherwise><xsl:value-of select="Status"/></xsl:otherwise>
 									</xsl:choose>
@@ -165,7 +166,7 @@
 								<td class="label">Zaposleni:</td>
 								<td class="value"><xsl:value-of select="Employee"/></td>
 								<td class="label">Namen:</td>
-								<td class="value"><xsl:value-of select="Taskee"/></td>
+								<td class="value"><xsl:value-of select="Purpose"/></td>
 							</tr>
 							<tr>
 								<td class="label">Odhod:</td>
@@ -212,6 +213,9 @@
 							</xsl:if>
 						</table>
 
+						<p>Prevoz: <xsl:value-of select="Transport"/></p>
+						<xsl:if test="Cancellation != ''"><p>Razlog storna: <xsl:value-of select="Cancellation"/></p></xsl:if>
+						<xsl:if test="SignedById != ''"><p>Potrdil: <xsl:value-of select="SignedById"/> · <xsl:value-of select="SignedAt"/></p></xsl:if>
 						<!-- DESCRIPTION -->
 					<xsl:if test="string-length(Title) &gt; 0">
 						<h2 class="section-title">Opis naloge</h2>
@@ -275,7 +279,7 @@
 							</table>
 						</xsl:if>
 
-						<!-- MILEAGES (completed only) -->
+						<!-- MILEAGES -->
 						<xsl:if test="Mileages/Mileage">
 							<h2 class="section-title">Kilometrina</h2>
 							<table class="items">
@@ -312,7 +316,7 @@
 							</table>
 						</xsl:if>
 
-						<!-- EXPENSES (completed only) -->
+						<!-- EXPENSES -->
 						<xsl:if test="Expenses/Expense">
 							<h2 class="section-title">Drugi stroški</h2>
 							<table class="items">
@@ -326,13 +330,18 @@
 										<th class="right" style="width:8%">Cena</th>
 										<th style="width:8%">Valuta</th>
 										<th class="right" style="width:11%">Skupaj</th>
-										<th class="right" style="width:11%">Odobreno</th>
+										<th class="right" style="width:11%">Za izplačilo (EUR)</th>
 									</tr>
 								</thead>
 								<tbody>
 									<xsl:for-each select="Expenses/Expense">
 										<tr>
-											<td><xsl:value-of select="Description"/></td>
+											<td><xsl:value-of select="Description"/>
+												<xsl:if test="Evidence != ''"><br/>Dokazilo: <xsl:value-of select="Evidence"/></xsl:if>
+												<xsl:if test="Destination != ''"><br/><xsl:value-of select="Destination"/></xsl:if>
+												<xsl:if test="Breakfast = 1"><br/>Zajtrk vključen</xsl:if>
+												<xsl:if test="Rate != ''"><br/>Tečaj: <xsl:value-of select="Rate"/> EUR · <xsl:value-of select="RateDate"/> · <xsl:value-of select="RateSource"/></xsl:if>
+											</td>
 											<td><xsl:value-of select="Type"/></td>
 											<td>
 												<xsl:call-template name="format_datetime">
@@ -349,12 +358,7 @@
 											<td><xsl:value-of select="Currency"/></td>
 											<td class="right"><xsl:value-of select="Total"/></td>
 											<td class="right">
-												<xsl:choose>
-													<xsl:when test="string-length(ApprovedTotal) &gt; 0">
-														<xsl:value-of select="ApprovedTotal"/>
-													</xsl:when>
-													<xsl:otherwise>–</xsl:otherwise>
-												</xsl:choose>
+												<xsl:value-of select="ReimbursementEUR"/>
 											</td>
 										</tr>
 									</xsl:for-each>
@@ -362,7 +366,9 @@
 							</table>
 						</xsl:if>
 
-						<!-- TOTALS (completed only) -->
+						<xsl:if test="Basis != ''"><p>Podlaga: <xsl:value-of select="Basis"/></p></xsl:if>
+						<xsl:if test="PayrollReviewEUR != ''"><p>Presežki in drugi stroški za pregled pri obračunu plač: <xsl:value-of select="PayrollReviewEUR"/> EUR</p></xsl:if>
+						<!-- TOTALS -->
 						<xsl:if test="string-length(Total) &gt; 0">
 							<h2 class="section-title">Skupaj</h2>
 							<table class="basics">

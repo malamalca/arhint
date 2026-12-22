@@ -4,6 +4,8 @@
  * @var \Documents\Model\Entity\TravelOrdersExpense $expense
  * @var string|null $redirect
  */
+use Documents\Lib\TravelSettlement;
+
 $expenseEdit = [
     'title_for_layout' => $expense->id
         ? __d('documents', 'Edit Expense')
@@ -53,6 +55,13 @@ $expenseEdit = [
                     ],
                 ],
             ],
+            'category' => [
+                'method' => 'control',
+                'parameters' => ['category', [
+                    'label' => __d('documents', 'Expense category'),
+                    'options' => TravelSettlement::categories(), 'empty' => true, 'required' => true,
+                ]],
+            ],
             'type' => [
                 'method' => 'control',
                 'parameters' => [
@@ -101,16 +110,50 @@ $expenseEdit = [
                     'field' => 'currency',
                     'options' => [
                         'label' => __d('documents', 'Currency') . ':',
+                        'default' => 'EUR', 'maxlength' => 3,
                         'type' => 'text',
                     ],
                 ],
             ],
+            'evidence' => [
+                'method' => 'control',
+                'parameters' => ['evidence', ['label' => __d('documents', 'Receipt or archive reference')]],
+            ],
+            'foreign' => '<fieldset><legend>' . __d('documents', 'Foreign currency only') . '</legend>',
+            'rate' => [
+                'method' => 'control',
+                'parameters' => ['exchange_rate', [
+                    'label' => __d('documents', 'EUR per unit of foreign currency'), 'step' => '0.000000001',
+                ]],
+            ],
+            'rate_date' => [
+                'method' => 'control',
+                'parameters' => ['rate_date', ['label' => __d('documents', 'Exchange rate date'), 'type' => 'date']],
+            ],
+            'rate_source' => [
+                'method' => 'control',
+                'parameters' => ['rate_source', ['label' => __d('documents', 'Exchange rate source')]],
+            ],
+            'daily' => '</fieldset><fieldset><legend>' . __d('documents', 'Daily allowance') . '</legend><p>' .
+                __d('documents', 'One entry per 24 hours or remainder. Start at departure, then every 24 hours. Use USD for dollar rates.') . '</p>',
+            'destination' => [
+                'method' => 'control',
+                'parameters' => ['destination', [
+                    'label' => __d('documents', 'Destination'), 'options' => TravelSettlement::destinations(),
+                    'empty' => true,
+                ]],
+            ],
+            'breakfast' => [
+                'method' => 'control',
+                'parameters' => ['breakfast', ['label' => __d('documents', 'Breakfast included')]],
+            ],
+            'end_daily' => '</fieldset>',
             'approved_total' => [
                 'method' => 'control',
                 'parameters' => [
                     'field' => 'approved_total',
                     'options' => [
-                        'label' => __d('documents', 'Approved Total') . ':',
+                        'label' => __d('documents', 'Approved Total') . ' (EUR)',
                         'type' => 'number',
                         'step' => '0.01',
                     ],
@@ -129,5 +172,9 @@ $expenseEdit = [
         ],
     ],
 ];
+
+if (!$this->getCurrentUser()->hasRole('admin')) {
+    unset($expenseEdit['form']['lines']['approved_total']);
+}
 
 echo $this->Lil->form($expenseEdit, 'Documents.TravelOrdersExpenses.edit');

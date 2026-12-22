@@ -2,15 +2,14 @@
 /**
  * TravelOrders XML export template.
  *
- * For travel orders that are not yet completed, only the primary (first-input)
- * document data is exported. When the status is 'completed', the full dataset
- * including mileage entries and expense entries is included.
+ * Include the actual costs in the review before processing.
  *
  * @var \App\View\AppView $this
  * @var array<\Documents\Model\Entity\TravelOrder> $travelOrders
  */
 
 use Cake\Utility\Xml;
+use Documents\Lib\TravelSettlement;
 use Documents\Model\Entity\TravelOrder;
 
 $transformed = ['TravelOrders' => [
@@ -19,7 +18,9 @@ $transformed = ['TravelOrders' => [
 
 $i = 0;
 foreach ((array)$travelOrders as $travelOrder) {
-    $isCompleted = $travelOrder->status === TravelOrder::STATUS_COMPLETED;
+    $showCosts = in_array($travelOrder->status, [
+        TravelOrder::STATUS_WAITING_PROCESSING, TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_CANCELLED,
+    ], true);
 
     ////////////////////////////////////////////////////////////////////
     // HEADER – always exported
@@ -29,7 +30,18 @@ foreach ((array)$travelOrders as $travelOrder) {
         'DatIssue' => $travelOrder->dat_issue ? $travelOrder->dat_issue->format('Y-m-d') : '',
         'DatTask' => $travelOrder->dat_task ? $travelOrder->dat_task->format('Y-m-d') : '',
         'Location' => h($travelOrder->location ?? ''),
-        'Taskee' => h($travelOrder->taskee ?? ''),
+        'Taskee' => h($travelOrder->taskee ?: $travelOrder->title),
+        'Purpose' => h($travelOrder->title),
+        'Transport' => h(implode(', ', array_intersect_key(
+            TravelSettlement::transports(),
+            array_flip(explode(',', (string)$travelOrder->transport)),
+        ))),
+        'SignedById' => h($travelOrder->signed_by_id ?? ''),
+        'SignedAt' => $travelOrder->signed_at?->format('c') ?? '',
+        'Cancellation' => h($travelOrder->cancellation_reason ?? ''),
+        'Basis' => h($travelOrder->settlement_basis ?? ''),
+        'PayrollReviewEUR' => (string)$travelOrder->taxable_total,
+        'Revision' => (string)$travelOrder->revision,
         'Departure' => $travelOrder->departure ? $travelOrder->departure->format('c') : '',
         'Arrival' => $travelOrder->arrival ? $travelOrder->arrival->format('c') : '',
         'Descript' => h($travelOrder->descript ?? ''),
@@ -49,8 +61,8 @@ foreach ((array)$travelOrders as $travelOrder) {
     ];
 
     ////////////////////////////////////////////////////////////////////
-    // FULL DATASET – only when completed
-    if ($isCompleted) {
+    // Settlement review and final record
+    if ($showCosts) {
         // Processed workflow info
         $record['ProcessedBy'] = h($travelOrder->processed_by->name ?? '');
         $record['ProcessedAt'] = $travelOrder->processed_at ? $travelOrder->processed_at->format('c') : '';
@@ -89,6 +101,14 @@ foreach ((array)$travelOrders as $travelOrder) {
                         ? $this->Number->format($e->quantity, $fmt) : '',
                     'Price' => $e->price !== null
                         ? $this->Number->format($e->price, $fmt) : '',
+                    'Evidence' => h($e->evidence ?? ''),
+                    'Category' => h($e->category ?? ''),
+                    'Destination' => h($e->destination ?? ''),
+                    'Breakfast' => (int)$e->breakfast,
+                    'Rate' => (string)$e->exchange_rate,
+                    'RateDate' => $e->rate_date?->format('Y-m-d') ?? '',
+                    'RateSource' => h($e->rate_source ?? ''),
+                    'ReimbursementEUR' => (string)($e->approved_total ?? TravelSettlement::amount($e)),
                     'Currency' => h($e->currency ?? ''),
                     'Total' => $e->total !== null
                         ? $this->Number->format($e->total, $fmt) : '',

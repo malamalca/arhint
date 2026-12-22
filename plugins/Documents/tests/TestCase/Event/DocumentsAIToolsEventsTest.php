@@ -1313,7 +1313,7 @@ class DocumentsAIToolsEventsTest extends TestCase
 
         $result = $event->getResult();
         $this->assertIsArray($result);
-        $this->assertArrayHasKey('id', $result);
+        $this->assertArrayHasKey('id', $result, json_encode($result));
     }
 
     // -------------------------------------------------------------------------
@@ -1334,7 +1334,9 @@ class DocumentsAIToolsEventsTest extends TestCase
     public function testSubmitTravelOrderProcess(): void
     {
         // waiting_processing → completed (admin action)
-        $args = ['id' => self::TRAVEL_ORDER_WAITING, 'action' => 'process'];
+        $args = ['id' => self::TRAVEL_ORDER_WAITING, 'action' => 'process',
+            'authorized' => true, 'revision' => 0, 'basis' => 'Policy',
+        ];
         $event = $this->makeEvent('Documents.submit_travel_order', $args);
         $this->listener->aiAssistantExecuteTool($event, 'Documents.submit_travel_order', $args);
 

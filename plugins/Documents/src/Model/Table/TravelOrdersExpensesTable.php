@@ -3,12 +3,8 @@ declare(strict_types=1);
 
 namespace Documents\Model\Table;
 
-use ArrayObject;
-use Cake\Event\EventInterface;
 use Cake\ORM\Table;
-use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
-use Documents\Model\Entity\TravelOrdersExpense;
 
 /**
  * TravelOrdersExpenses Model
@@ -25,6 +21,8 @@ use Documents\Model\Entity\TravelOrdersExpense;
  */
 class TravelOrdersExpensesTable extends Table
 {
+    use TravelCostTrait;
+
     /**
      * Initialize method
      *
@@ -103,68 +101,13 @@ class TravelOrdersExpensesTable extends Table
             ->decimal('approved_total')
             ->allowEmptyString('approved_total');
 
+        $validator->decimal('exchange_rate')->allowEmptyString('exchange_rate')
+            ->date('rate_date')->allowEmptyDate('rate_date')
+            ->maxLength('rate_source', 255)->allowEmptyString('rate_source')
+            ->maxLength('evidence', 255)->allowEmptyString('evidence')
+            ->maxLength('destination', 255)->allowEmptyString('destination')
+            ->maxLength('category', 255)->allowEmptyString('category');
+
         return $validator;
-    }
-
-    /**
-     * After save: recalculate parent travel order total.
-     *
-     * @param \Cake\Event\EventInterface $event Event
-     * @param \Documents\Model\Entity\TravelOrdersExpense $entity Entity
-     * @param \ArrayObject $options Options
-     * @return void
-     */
-    public function afterSave(EventInterface $event, TravelOrdersExpense $entity, ArrayObject $options): void
-    {
-        $this->updateTravelOrderTotal($entity->travel_order_id);
-    }
-
-    /**
-     * After delete: recalculate parent travel order total.
-     *
-     * @param \Cake\Event\EventInterface $event Event
-     * @param \Documents\Model\Entity\TravelOrdersExpense $entity Entity
-     * @param \ArrayObject $options Options
-     * @return void
-     */
-    public function afterDelete(EventInterface $event, TravelOrdersExpense $entity, ArrayObject $options): void
-    {
-        $this->updateTravelOrderTotal($entity->travel_order_id);
-    }
-
-    /**
-     * Recalculate and persist the total on a TravelOrder from its mileages + expenses.
-     *
-     * @param string $travelOrderId Travel order id
-     * @return void
-     */
-    private function updateTravelOrderTotal(string $travelOrderId): void
-    {
-        /** @var \Documents\Model\Table\TravelOrdersMileagesTable $MileagesTable */
-        $MileagesTable = TableRegistry::getTableLocator()->get('Documents.TravelOrdersMileages');
-        $mileageRow = $MileagesTable->find()
-            ->where(['travel_order_id' => $travelOrderId])
-            ->select(['s' => $MileagesTable->find()->func()->sum('total')])
-            ->disableHydration()
-            ->first();
-        $mileageSum = (float)($mileageRow['s'] ?? 0);
-
-        $expenses = $this->find()
-            ->where(['travel_order_id' => $travelOrderId])
-            ->select(['total', 'approved_total'])
-            ->disableHydration()
-            ->all();
-        $expenseSum = 0;
-        foreach ($expenses as $expense) {
-            $expenseSum += !empty($expense['approved_total'])
-                ? (float)$expense['approved_total']
-                : (float)($expense['total'] ?? 0);
-        }
-
-        /** @var \Documents\Model\Table\TravelOrdersTable $TravelOrdersTable */
-        $TravelOrdersTable = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
-        $travelOrder = $TravelOrdersTable->get($travelOrderId);
-        $travelOrder->total = round($mileageSum + $expenseSum, 2);
-        $TravelOrdersTable->save($travelOrder);
     }
 }

@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace Documents\Model\Table;
 
+use App\Model\Entity\User;
 use ArrayObject;
 use Cake\Core\Plugin;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
+use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\ServerRequest;
 use Cake\I18n\Date;
 use Cake\I18n\DateTime;
@@ -14,6 +16,8 @@ use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use Documents\Lib\TravelOrderHistory;
+use Documents\Lib\TravelSettlement;
 use Documents\Model\Entity\TravelOrder;
 
 /**
@@ -21,7 +25,7 @@ use Documents\Model\Entity\TravelOrder;
  *
  * @property \Documents\Model\Table\OwnersTable&\Cake\ORM\Association\BelongsTo $Owners
  * @property \Documents\Model\Table\PayersTable&\Cake\ORM\Association\BelongsTo $Payers
- * @property \Documents\Model\Table\EmployeesTable&\Cake\ORM\Association\BelongsTo $Employees
+ * @property \App\Model\Table\UsersTable&\Cake\ORM\Association\BelongsTo $Employees
  * @property \Documents\Model\Table\VehiclesTable&\Cake\ORM\Association\BelongsTo $Vehicles
  * @property \Documents\Model\Table\CountersTable&\Cake\ORM\Association\BelongsTo $Counters
  * @property \Documents\Model\Table\TplHeadersTable&\Cake\ORM\Association\BelongsTo $TplHeaders
@@ -151,8 +155,8 @@ class TravelOrdersTable extends Table
             ->allowEmptyString('doc_type');
 
         $validator
-            ->integer('attachment_count')
-            ->notEmptyString('attachment_count');
+            ->integer('attachments_count')
+            ->notEmptyString('attachments_count');
 
         $validator
             ->scalar('no')
@@ -256,6 +260,46 @@ class TravelOrdersTable extends Table
      */
     public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
+        $history = new TravelOrderHistory($this->getConnection());
+        if (!$entity->isNew()) {
+            $old = $history->lock($entity->id);
+            if (
+                !$old || (int)$old['revision'] !== (int)$entity->revision
+                || $old['owner_id'] !== $entity->owner_id || $old['counter_id'] !== $entity->counter_id
+                || ($entity->isDirty('status') && empty($options['transition']))
+            ) {
+                $entity->setError('status', __d('documents', 'The order has changed. Reload and review it again.'));
+                $event->stopPropagation();
+                $event->setResult(false);
+
+                return;
+            }
+            $history->record($entity->id, 'before', $options['actor'] ?? null);
+            $entity->revision = (int)$old['revision'] + 1;
+            $changed = array_diff($entity->getDirty(), [
+                'revision', 'modified', 'tpl_header_id', 'tpl_body_id', 'tpl_footer_id', 'attachments_count',
+            ]);
+            if ($changed && empty($options['transition']) && empty($options['recalculate'])) {
+                if (in_array($old['status'], [TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_CANCELLED], true)) {
+                    $event->stopPropagation();
+                    $event->setResult(false);
+
+                    return;
+                }
+                if ($old['status'] !== TravelOrder::STATUS_DRAFT) {
+                    $entity->was_issued = true;
+                }
+                $entity->signed_at = $entity->signed_by_id = null;
+                $entity->status = TravelOrder::STATUS_DRAFT;
+                $entity->approved_at = $entity->approved_by_id = null;
+                $entity->taxable_total = null;
+            }
+
+            return;
+        }
+
+        $entity->status = TravelOrder::STATUS_DRAFT;
+        $entity->revision = 1;
         $fields = ['tpl_header_id', 'tpl_body_id', 'tpl_footer_id'];
         if (!$entity->isNew() || empty($entity->get('counter_id'))) {
             return;
@@ -275,6 +319,105 @@ class TravelOrdersTable extends Table
                 $entity->set($field, $counter->get($field));
             }
         }
+    }
+
+    /**
+     * Record the revised settlement after saving.
+     */
+    public function afterSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        (new TravelOrderHistory($this->getConnection()))->record(
+            $entity->id,
+            $options['transition'] ?? ($options['recalculate'] ?? ($entity->isNew() ? 'create' : 'edit')),
+            $options['actor'] ?? null,
+        );
+    }
+
+    /**
+     * Protect issued records and preserve the previous values.
+     */
+    public function beforeDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        $history = new TravelOrderHistory($this->getConnection());
+        $row = $history->lock($entity->id);
+        if (
+            !$row || $row['status'] !== TravelOrder::STATUS_DRAFT || $row['was_issued']
+            || $row['signed_at'] || $row['approved_at']
+            || $this->Attachments->exists(['foreign_id' => $entity->id, 'model' => 'TravelOrder'])
+            || $this->Logs->exists(['foreign_id' => $entity->id, 'model' => 'TravelOrder'])
+            || $this->TravelOrdersExpenses->exists(['travel_order_id' => $entity->id])
+            || $this->TravelOrdersMileages->exists(['travel_order_id' => $entity->id])
+        ) {
+            $event->stopPropagation();
+            $event->setResult(false);
+
+            return;
+        }
+        $history->record($entity->id, 'delete-draft', $options['actor'] ?? null);
+    }
+
+    /**
+     * Return a user-facing error, or null on success. A bulk caller wraps all transitions in one transaction.
+     */
+    public function transition(TravelOrder $order, string $action, User $user, array $confirmation = []): ?string
+    {
+        $history = new TravelOrderHistory($this->getConnection());
+
+        return $this->getConnection()->transactional(function () use ($order, $action, $user, $confirmation, $history) {
+            $locked = $history->lock($order->id);
+            if (
+                !$locked || (int)$locked['revision'] !== (int)$order->revision || $locked['status'] !== $order->status
+                || !isset(TravelOrder::WORKFLOW_STATUSES[$action]) || !$user->can($action, $order)
+            ) {
+                return __d('documents', 'The order has changed. Reload and review it again.');
+            }
+            if ($action === 'cancel') {
+                $reason = trim((string)($confirmation['reason'] ?? ''));
+                if ($reason === '') {
+                    return __d('documents', 'Provide a cancellation reason.');
+                }
+                $order->cancellation_reason = $reason;
+            } elseif ($action !== 'decline') {
+                $error = TravelSettlement::headerError($order);
+                if ($error) {
+                    return $error;
+                }
+                if (!$this->Employees->exists(['id' => $order->employee_id, 'company_id' => $user->company_id])) {
+                    return __d('documents', 'Check the traveller.');
+                }
+                if (
+                    in_array($action, ['approve', 'process'], true)
+                    && !in_array($confirmation['authorized'] ?? null, [1, '1', true], true)
+                ) {
+                    return __d('documents', 'Confirm your authority to approve this order.');
+                }
+            }
+            if (in_array($action, ['submit', 'process'], true)) {
+                if (!$order->approved_by_id || !$order->approved_at) {
+                    return __d('documents', 'The order must be approved again.');
+                }
+                $this->loadInto($order, ['TravelOrdersMileages', 'TravelOrdersExpenses']);
+                $review = TravelSettlement::review($order);
+                if ($review['errors']) {
+                    return implode(' ', $review['errors']);
+                }
+                $order->total = $review['total'];
+                $order->taxable_total = $review['taxable'];
+                if ($action === 'process') {
+                    $basis = trim((string)($confirmation['basis'] ?? ''));
+                    if (!$basis || mb_strlen($basis) > 255) {
+                        return __d('documents', 'Specify the reimbursement agreement or internal rules.');
+                    }
+                    $order->settlement_basis = $basis;
+                }
+            }
+            $order->applyWorkflowAction($action, $user->id);
+            if (!$this->save($order, ['associated' => [], 'actor' => $user->id, 'transition' => $action])) {
+                return __d('documents', 'Could not update the selected travel orders. Please, try again.');
+            }
+
+            return null;
+        });
     }
 
     /**
@@ -350,7 +493,9 @@ class TravelOrdersTable extends Table
 
         // status filter – supports individual statuses or virtual 'open'/'closed'
         if (!empty($filter['status'])) {
-            $closedStatuses = [TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_DECLINED];
+            $closedStatuses = [
+                TravelOrder::STATUS_COMPLETED, TravelOrder::STATUS_DECLINED, TravelOrder::STATUS_CANCELLED,
+            ];
             if ($filter['status'] === 'open') {
                 $ret['conditions']['TravelOrders.status NOT IN'] = $closedStatuses;
             } elseif ($filter['status'] === 'closed') {
@@ -462,17 +607,17 @@ class TravelOrdersTable extends Table
 
             $sourceId = $request->getQuery('duplicate');
             if (!empty($sourceId)) {
-                // clone
-                $document = $this->get($sourceId, contain: ['DocumentsCounters']);
-
-                $document->setNew(true);
-                unset($document->id);
-
-                $document->payer->setNew(true);
-                unset($document->payer->id);
-                unset($document->payer->document_id);
-
-                $counterId = $request->getQuery('counter', $document->counter_id);
+                $source = $this->get($sourceId);
+                if (!$request->getAttribute('identity')->can('view', $source)) {
+                    throw new ForbiddenException();
+                }
+                $document = $this->newEmptyEntity();
+                $document->set($source->extract([
+                    'owner_id', 'employee_id', 'title', 'descript', 'location', 'vehicle_title',
+                    'vehicle_registration', 'vehicle_owner', 'transport', 'doc_type', 'project_id',
+                ]));
+                $document->status = TravelOrder::STATUS_DRAFT;
+                $counterId = $request->getQuery('counter', $source->counter_id);
             } else {
                 // new entity
                 $document = $this->newEmptyEntity();
@@ -485,6 +630,12 @@ class TravelOrdersTable extends Table
             }
 
             $document->documents_counter = $DocumentsCounters->get($counterId);
+            if (
+                $document->documents_counter->owner_id !== $document->owner_id
+                || !$document->documents_counter->active
+            ) {
+                throw new ForbiddenException();
+            }
             $document->counter_id = $document->documents_counter->id;
             $document->no = (string)$DocumentsCounters->generateNo($document->counter_id);
         }

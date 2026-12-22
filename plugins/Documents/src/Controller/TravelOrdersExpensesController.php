@@ -33,10 +33,20 @@ class TravelOrdersExpensesController extends AppController
         $redirect = $this->getRequest()->getQuery('redirect');
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $expense = $this->TravelOrdersExpenses->patchEntity($expense, $this->getRequest()->getData());
-            $expense->total = round((float)($expense->quantity ?? 0) * (float)($expense->price ?? 0), 2);
+            $fields = [
+                'type', 'category', 'start_time', 'end_time', 'description', 'quantity', 'price', 'currency',
+                'evidence', 'destination', 'breakfast', 'exchange_rate', 'rate_date', 'rate_source',
+            ];
+            $admin = $this->getCurrentUser()->hasRole('admin');
+            if ($admin) {
+                $fields[] = 'approved_total';
+            }
+            $expense = $this->TravelOrdersExpenses->patchEntity($expense, $this->getRequest()->getData(), [
+                'fields' => $fields,
+                'accessibleFields' => ['approved_total' => $admin],
+            ]);
 
-            if ($this->TravelOrdersExpenses->save($expense)) {
+            if ($this->TravelOrdersExpenses->save($expense, ['user' => $this->getCurrentUser()])) {
                 $this->Flash->success(__d('documents', 'The expense entry has been saved.'));
 
                 $redirect = $this->getRequest()->getData('redirect') ?: $redirect;
@@ -73,7 +83,7 @@ class TravelOrdersExpensesController extends AppController
 
         $redirect = $this->getRequest()->getQuery('redirect');
 
-        if ($this->TravelOrdersExpenses->delete($expense)) {
+        if ($this->TravelOrdersExpenses->delete($expense, ['user' => $this->getCurrentUser()])) {
             $this->Flash->success(__d('documents', 'The expense entry has been deleted.'));
         } else {
             $this->Flash->error(__d('documents', 'The expense entry could not be deleted. Please, try again.'));

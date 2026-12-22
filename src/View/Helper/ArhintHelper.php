@@ -518,14 +518,14 @@ class ArhintHelper extends Helper
                                 ['escape' => false, 'class' => 'btn-small filled'],
                             ) . ' ' .
                             $this->attachmentReanalyzeLink($attachment, $_options['redirectUrl']) .
-                            $this->Lil->deleteLink([
+                            (($_options['allowDelete'] ?? true) ? $this->Lil->deleteLink([
                                 'prefix' => false,
                                 'plugin' => false,
                                 'controller' => 'Attachments',
                                 'action' => 'delete',
                                 $attachment->id,
                                 '?' => ['redirect' => $_options['redirectUrl']],
-                            ]),
+                            ]) : ''),
                     ],
                 ]];
                 if (!$showAi) {

@@ -97,7 +97,7 @@ class TravelOrdersControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('id="panel-actions"');
         $this->assertResponseContains('name="ids[]" value="' . self::DRAFT_ORDER_ID . '"');
-        $this->assertResponseContains('data-actions="approve decline delete"');
+        $this->assertResponseContains('data-actions="approve decline cancel"');
     }
 
     public function testBulkApproveFromIndexForm(): void
@@ -127,6 +127,19 @@ class TravelOrdersControllerTest extends TestCase
         $this->assertNotEmpty($token);
         $this->enableCsrfToken();
         $this->post($form->getAttribute('action'), ['_Token' => $token, 'action' => 'approve', 'ids' => $ids]);
+        $this->assertResponseOk();
+        $this->assertResponseContains('name="authorized"');
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($html);
+        $review = $xpath->query('//form[.//input[@name="reviewed"]]')->item(0);
+        $this->assertNotNull($review);
+        $fields = [];
+        foreach ($xpath->query('.//input[@type="hidden"]', $review) as $input) {
+            $fields[] = urlencode($input->getAttribute('name')) . '=' . urlencode($input->getAttribute('value'));
+        }
+        parse_str(implode('&', $fields), $payload);
+        $payload['authorized'] = '1';
+        $this->post($review->getAttribute('action'), $payload);
         $this->assertRedirect([
             'action' => 'index',
             '?' => ['counter' => self::COUNTER_ID, 'q' => 'status:waiting_approval'],
@@ -146,7 +159,9 @@ class TravelOrdersControllerTest extends TestCase
     {
         $this->enableSecurityToken();
         $this->enableCsrfToken();
-        $this->post('/documents/travel-orders/bulk?counter=' . self::COUNTER_ID, compact('action', 'ids'));
+        $this->post('/documents/travel-orders/bulk?counter=' . self::COUNTER_ID, compact('action', 'ids') + [
+            'reviewed' => 1, 'authorized' => 1, 'versions' => array_fill_keys($ids, 0), 'basis' => 'Test policy',
+        ]);
     }
 
     public static function bulkTransitions(): array
@@ -171,7 +186,11 @@ class TravelOrdersControllerTest extends TestCase
         $this->login($user);
         $orders = $this->fetchTable('Documents.TravelOrders');
         $ids = [self::DRAFT_ORDER_ID, self::WAITING_APPROVAL_ORDER_ID];
-        $orders->updateAll(['entered_by_id' => USER_COMMON, 'status' => $before], ['id IN' => $ids]);
+        $values = ['entered_by_id' => USER_COMMON, 'status' => $before];
+        if ($before === TravelOrder::STATUS_APPROVED) {
+            $values += ['approved_by_id' => USER_ADMIN, 'approved_at' => '2015-03-01 09:00:00'];
+        }
+        $orders->updateAll($values, ['id IN' => $ids]);
         $this->postBulk($action, $ids);
         $this->assertRedirect();
         foreach ($ids as $id) {
@@ -190,10 +209,54 @@ class TravelOrdersControllerTest extends TestCase
         $this->assertNotNull($order->processed_at);
     }
 
+    public function testReviewRequiresAuthorityAndCurrentRevision(): void
+    {
+        $this->login(USER_ADMIN);
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $id = self::WAITING_APPROVAL_ORDER_ID;
+        $orders->updateAll(['employee_id' => USER_ADMIN], ['id' => $id]);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        foreach ([[0, 0], [1, 2], ['false', 0]] as [$authorized, $revision]) {
+            $this->post('/documents/travel-orders/approve/' . $id, [
+                'reviewed' => 1, 'authorized' => $authorized, 'versions' => [$id => $revision],
+            ]);
+            $this->assertRedirect();
+            $this->assertSame(TravelOrder::STATUS_WAITING_APPROVAL, $orders->get($id)->status);
+        }
+        $this->postBulk('approve', [$id]);
+        $this->assertSame(TravelOrder::STATUS_APPROVED, $orders->get($id)->status);
+    }
+
+    public function testCancellationPreservesOriginal(): void
+    {
+        $this->login(USER_ADMIN);
+        $id = self::TRAVEL_ORDER_ID;
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/travel-orders/cancel/' . $id, [
+            'reviewed' => 1, 'reason' => 'Duplicate', 'versions' => [$id => 0],
+        ]);
+        $this->assertRedirect();
+        $orders = $this->fetchTable('Documents.TravelOrders');
+        $order = $orders->get($id);
+        $this->assertSame(TravelOrder::STATUS_CANCELLED, $order->status);
+        $this->assertSame('Duplicate', $order->cancellation_reason);
+        $this->assertFalse($orders->delete($order));
+        $this->get('/documents/travel-orders/history/' . $id);
+        $this->assertResponseOk();
+        $rows = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        $last = array_pop($rows);
+        $this->assertSame('cancel', $last['event']);
+        $this->assertSame(USER_ADMIN, $last['actor_id']);
+        $this->assertSame(TravelOrder::STATUS_WAITING_PROCESSING, array_pop($rows)['snapshot']['order']['status']);
+    }
+
     public function testBulkDeleteOnlySelected(): void
     {
         $this->login(USER_ADMIN);
         $ids = [self::DRAFT_ORDER_ID, self::WAITING_APPROVAL_ORDER_ID];
+        $this->fetchTable('Documents.TravelOrders')->updateAll(['status' => 'draft'], ['id IN' => $ids]);
         $this->postBulk('delete', $ids);
         $this->assertRedirect();
         $orders = $this->fetchTable('Documents.TravelOrders');
@@ -397,7 +460,9 @@ class TravelOrdersControllerTest extends TestCase
 
         $this->assertEquals('Updated Business Trip', $order->title);
         $this->assertEquals('Jane Doe', $order->taskee);
-        $this->assertEquals(55.00, $order->total);
+        $this->assertSame(TravelOrder::STATUS_DRAFT, $order->status);
+        $this->assertNull($order->approved_by_id);
+        $this->assertEquals(45.50, $order->total);
     }
 
     /**
@@ -410,10 +475,8 @@ class TravelOrdersControllerTest extends TestCase
         $this->login(USER_ADMIN);
 
         $this->get('/documents/travel-orders/delete/' . self::TRAVEL_ORDER_ID);
-        $this->assertRedirect(['action' => 'index', '?' => ['counter' => self::COUNTER_ID]]);
-
-        $TravelOrders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
-        $this->assertFalse($TravelOrders->exists(['id' => self::TRAVEL_ORDER_ID]));
+        $this->assertResponseCode(403);
+        $this->assertTrue($this->fetchTable('Documents.TravelOrders')->exists(['id' => self::TRAVEL_ORDER_ID]));
     }
 
     /**
@@ -478,8 +541,7 @@ class TravelOrdersControllerTest extends TestCase
     {
         $table = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
         $order = $table->get(self::TRAVEL_ORDER_ID);
-        $order->status = TravelOrder::STATUS_COMPLETED;
-        $table->saveOrFail($order);
+        $table->updateAll(['status' => TravelOrder::STATUS_COMPLETED], ['id' => self::TRAVEL_ORDER_ID]);
 
         $this->login(USER_ADMIN);
         $this->get('/documents/travel-orders/templates/' . self::TRAVEL_ORDER_ID);
