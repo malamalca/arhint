@@ -455,6 +455,21 @@ class DocumentsMcpEvents implements EventListenerInterface
                 ['counter_id', 'title', 'dat_task'],
             ),
             $this->write(
+                'submit_travel_order_with_mileage',
+                'Documents.submit_travel_order_with_mileage',
+                'Sign, approve and submit a draft with mileage',
+                'For an editable draft with no costs: sign, approve, record one mileage entry using the trip '
+                . 'times and submit for processing. Requires all permissions, including approval. '
+                . 'Preview and obtain explicit approval for all steps. Does not process or pay.',
+                [
+                    'id' => $id('Draft travel order id.'),
+                    'road_description' => $id('Full route.'),
+                    'distance_km' => ['type' => 'number', 'description' => 'Total distance in km, up to 1 decimal.'],
+                    'price_per_km' => ['type' => 'number', 'description' => 'EUR per km, up to 2 decimals.'],
+                ],
+                ['id', 'road_description', 'distance_km', 'price_per_km'],
+            ),
+            $this->write(
                 'add_travel_expense',
                 'Documents.add_travel_expense',
                 'Add a travel expense',

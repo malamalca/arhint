@@ -677,6 +677,11 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 $arguments,
                 $currentUser,
             ),
+            'Documents.submit_travel_order_with_mileage' => $this->submitWithMileage(
+                $event,
+                $arguments,
+                $currentUser,
+            ),
             'Documents.add_travel_expense' => $this->executeAddTravelExpense($event, $arguments, $currentUser),
             'Documents.submit_travel_order' => $this->executeSubmitTravelOrder(
                 $event,
@@ -2455,6 +2460,86 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 'errors' => $travelOrder->getErrors(),
             ]);
         }
+    }
+
+    /**
+     * Record a single mileage entry and advance an empty draft through the normal permission checks.
+     *
+     * @param array<mixed> $arguments Tool arguments.
+     */
+    private function submitWithMileage(Event $event, array $arguments, mixed $currentUser): void
+    {
+        $id = $arguments['id'] ?? '';
+        $km = $arguments['distance_km'] ?? null;
+        $rate = $arguments['price_per_km'] ?? null;
+        $road = trim((string)($arguments['road_description'] ?? ''));
+        if (!is_string($id) || $road === '' || !is_numeric($km) || !is_numeric($rate)
+            || $km <= 0 || $rate <= 0 || $km > 999999 || $rate > 99999
+            || round((float)$km, 1) !== (float)$km || round((float)$rate, 2) !== (float)$rate
+        ) {
+            $event->setResult(['error' => 'Invalid route, distance or rate.']);
+
+            return;
+        }
+
+        $locator = TableRegistry::getTableLocator();
+        $orders = $locator->get('Documents.TravelOrders');
+        $rows = $locator->get('Documents.TravelOrdersMileages');
+        $expenses = $locator->get('Documents.TravelOrdersExpenses');
+        $result = $orders->getConnection()->transactional(function () use (
+            $id, $currentUser, $orders, $rows, $expenses, $km, $rate, $road
+        ) {
+            $order = $orders->find()->where([
+                'id' => $id,
+                'owner_id' => $currentUser->get('company_id'),
+                'status' => TravelOrder::STATUS_DRAFT,
+            ])->epilog('FOR UPDATE')->first();
+            if (!$order || !$currentUser->can('edit', $order) || !$currentUser->can('approve', $order)
+                || !$order->departure || !$order->arrival || $order->arrival <= $order->departure
+                || (float)$order->total !== 0.0 || $rows->exists(['travel_order_id' => $id])
+                || $expenses->exists(['travel_order_id' => $id])
+            ) {
+                return false;
+            }
+
+            $total = round((float)$km * (float)$rate, 2);
+            $mileage = $rows->newEntity([
+                'travel_order_id' => $id,
+                'start_time' => $order->departure,
+                'end_time' => $order->arrival,
+                'road_description' => $road,
+                'distance_km' => $km,
+                'price_per_km' => $rate,
+                'total' => $total,
+            ]);
+            if ($mileage->hasErrors()) {
+                return false;
+            }
+            foreach (['sign', 'approve', 'submit'] as $action) {
+                if ($action === 'submit') {
+                    if (!$currentUser->can('edit', $mileage) || !$rows->save($mileage)
+                        || (float)$orders->get($id)->total !== $total
+                    ) {
+                        return false;
+                    }
+                }
+                $step = new Event('Documents.travelOrderStep', $this);
+                $this->executeSubmitTravelOrder($step, ['id' => $id, 'action' => $action], $currentUser);
+                if (($step->getResult()['id'] ?? null) !== $id) {
+                    return false;
+                }
+            }
+
+            return [
+                'id' => $id,
+                'no' => $order->no,
+                'status' => TravelOrder::STATUS_WAITING_PROCESSING,
+                'mileage' => $mileage->extract(['road_description', 'distance_km', 'price_per_km', 'total']),
+            ];
+        });
+        $event->setResult($result ?: [
+            'error' => 'Cannot submit. Check draft status, rights, times, existing expenses and mileage.',
+        ]);
     }
 
     /**

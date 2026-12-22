@@ -285,6 +285,40 @@ class DocumentsMcpEventsTest extends TestCase
         $this->assertTrue($this->callTool('update_invoice', ['id' => $id, 'title' => 'x'], McpGrant::SCOPE_READ)['error']);
     }
 
+    public function testSubmitWithMileageIsAtomic(): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $orders = $locator->get('Documents.TravelOrders');
+        $rows = $locator->get('Documents.TravelOrdersMileages');
+        $id = 'a2b23456-7890-4bcd-8f12-345678901234';
+        $tool = 'submit_travel_order_with_mileage';
+        $args = [
+            'id' => $id,
+            'road_description' => 'Trebnje - Ljubljana - Trebnje',
+            'distance_km' => 92,
+            'price_per_km' => 0.43,
+        ];
+        $orders->updateAll(['status' => 'draft', 'total' => 0], ['id' => $id]);
+        $this->assertTrue($this->callTool($tool, $args, McpGrant::SCOPE_READ)['error']);
+        $this->assertTrue($this->callTool($tool, ['distance_km' => -5] + $args)['error']);
+        $preview = $this->callTool($tool, $args);
+        $this->assertFalse($preview['error'], $preview['text']);
+        $this->assertSame('draft', $orders->get($id)->status);
+        $this->assertFalse($rows->exists(['travel_order_id' => $id]));
+        $write = ['dry_run' => false] + $args;
+        $real = $this->callTool($tool, $write);
+        $this->assertFalse($real['error'], $real['text']);
+        $order = $orders->get($id);
+        $this->assertSame('waiting_processing', $order->status);
+        $this->assertSame(USER_ADMIN, $order->approved_by_id);
+        $this->assertSame(39.56, (float)$order->total);
+        $this->assertTrue($this->callTool($tool, $write)['error']);
+        $orders->updateAll(['status' => 'draft', 'total' => 0], ['id' => $id]);
+        $this->assertTrue($this->callTool($tool, $write)['error']);
+        $this->assertSame(1, $rows->find()->where(['travel_order_id' => $id])->count());
+        $rows->deleteAll(['travel_order_id' => $id]);
+    }
+
     public function testUpdateTravelOrderDraft(): void
     {
         $locator = TableRegistry::getTableLocator();

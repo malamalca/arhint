@@ -199,7 +199,7 @@ $tableIndex = [
                     ],
                 ) .
                 $this->Html->link(
-                    h(__d('documents', 'Closed')) .
+                    h(__dx('documents', 'travel orders', 'Closed')) .
                         sprintf('<span class="badge">%d</span>', $closedCount),
                     ['?' => array_merge($this->getRequest()->getQuery(), [
                         'q' => $docFilter->buildQuery(

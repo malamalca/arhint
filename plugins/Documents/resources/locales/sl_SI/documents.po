@@ -1624,12 +1624,6 @@ msgstr "SKUPAJ"
 #~ msgid "Select Source"
 #~ msgstr "Izbira vira"
 
-#~ msgid "Travel's Payer"
-#~ msgstr "Plačnik"
-
-#~ msgid "Please choose a payer"
-#~ msgstr "Izberite plačnika"
-
 #~ msgid "Descript"
 #~ msgstr "Opis"
 
@@ -2394,3 +2388,371 @@ msgstr "AI obdeluje dokumente tega števca"
 #: plugins/Documents/templates/DocumentsCounters/edit.php
 msgid "Applies to documents (not invoices). Documents and their attachments are analysed by AI only when this is checked."
 msgstr "Velja za dokumente (ne za račune). AI analizira dokumente in njihove priponke samo, če je to označeno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:198
+msgid "Travel order has been approved."
+msgstr "Potni nalog je odobren."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:202
+msgid "Could not approve travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče odobriti. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:224
+msgid "Travel order has been submitted for processing."
+msgstr "Potni nalog je poslan v obračun."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:226
+msgid "Could not submit travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče poslati. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:252
+msgid "Travel order has been signed and submitted for approval."
+msgstr "Potni nalog je podpisan in poslan v odobritev."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:256
+msgid "Could not sign travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče podpisati. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:279
+msgid "Travel order has been declined."
+msgstr "Potni nalog je zavrnjen."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:281
+msgid "Could not decline travel order. Please, try again."
+msgstr "Potnega naloga ni bilo mogoče zavrniti. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:310
+msgid "Travel order has been processed."
+msgstr "Potni nalog je obračunan."
+
+#: plugins/Documents/src/Controller/TravelOrdersController.php:314
+msgid "Could not save travel order processing data. Please, try again."
+msgstr "Podatkov obračuna potnega naloga ni bilo mogoče shraniti. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:40
+msgid "The expense entry has been saved."
+msgstr "Strošek je shranjen."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:54
+msgid "The expense entry could not be saved. Please, try again."
+msgstr "Stroška ni bilo mogoče shraniti. Preverite polja in poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:77
+msgid "The expense entry has been deleted."
+msgstr "Strošek je izbrisan."
+
+#: plugins/Documents/src/Controller/TravelOrdersExpensesController.php:79
+msgid "The expense entry could not be deleted. Please, try again."
+msgstr "Stroška ni bilo mogoče izbrisati. Poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:40
+msgid "The mileage entry has been saved."
+msgstr "Kilometrina je shranjena."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:54
+msgid "The mileage entry could not be saved. Please, try again."
+msgstr "Kilometrine ni bilo mogoče shraniti. Preverite polja in poskusite ponovno."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:77
+msgid "The mileage entry has been deleted."
+msgstr "Kilometrina je izbrisana."
+
+#: plugins/Documents/src/Controller/TravelOrdersMileagesController.php:79
+msgid "The mileage entry could not be deleted. Please, try again."
+msgstr "Kilometrine ni bilo mogoče izbrisati. Poskusite ponovno."
+
+#: plugins/Documents/src/Filter/TravelOrdersFilter.php:43
+msgid "Invalid status value."
+msgstr "Neveljavno stanje."
+
+#: plugins/Documents/src/Filter/TravelOrdersFilter.php:52
+msgid "Invalid sort value."
+msgstr "Neveljaven način razvrščanja."
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:78
+msgid "Draft"
+msgstr "Osnutek"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:79
+msgid "Waiting Approval"
+msgstr "Čaka na odobritev"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:80
+msgid "Declined"
+msgstr "Zavrnjen"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:81
+msgid "Approved"
+msgstr "Odobren"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:82
+msgid "Waiting Processing"
+msgstr "Čaka na obračun"
+
+#: plugins/Documents/src/Model/Entity/TravelOrder.php:83
+msgid "Completed"
+msgstr "Zaključen"
+
+#: plugins/Documents/templates/TravelOrders/approve.php:17
+msgid "Approve Travel Order #{0}"
+msgstr "Odobritev potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/approve.php:42
+#: plugins/Documents/templates/TravelOrders/view.php:542
+msgid "Approve Travel Order"
+msgstr "Odobri potni nalog"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:169
+msgid "Travel ordered by"
+msgstr "Potovanje odredil"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:268
+msgid "Select from list"
+msgstr "Izberite s seznama"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:281
+msgid "Travel's Payer"
+msgstr "Plačnik potovanja"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:288
+#: plugins/Documents/templates/TravelOrders/edit.php:292
+msgid "Please choose a payer"
+msgstr "Izberite plačnika"
+
+#: plugins/Documents/templates/TravelOrders/edit.php:343
+msgid "Select Vehicle"
+msgstr "Izberite vozilo"
+
+#: plugins/Documents/templates/TravelOrders/index.php:178
+msgid "New"
+msgstr "Nov"
+
+#: plugins/Documents/templates/TravelOrders/index.php:191
+msgid "Open"
+msgstr "Odprti"
+
+#: plugins/Documents/templates/TravelOrders/index.php:202
+msgctxt "travel orders"
+msgid "Closed"
+msgstr "Zaključeni"
+
+#: plugins/Documents/templates/TravelOrders/index.php:25
+msgid "All Employees"
+msgstr "Vsi zaposleni"
+
+#: plugins/Documents/templates/TravelOrders/index.php:256
+msgid "No travel orders found."
+msgstr "Ni najdenih potnih nalogov."
+
+#: plugins/Documents/templates/TravelOrders/index.php:257
+msgid "Try adjusting your search filters."
+msgstr "Poskusite spremeniti pogoje iskanja."
+
+#: plugins/Documents/templates/TravelOrders/index.php:285
+msgid "New Travel Order"
+msgstr "Nov potni nalog"
+
+#: plugins/Documents/templates/TravelOrders/index.php:53
+#: plugins/Documents/templates/TravelOrders/view.php:201
+msgid "Status"
+msgstr "Stanje"
+
+#: plugins/Documents/templates/TravelOrders/index.php:55
+msgid "All Statuses"
+msgstr "Vsa stanja"
+
+#: plugins/Documents/templates/TravelOrders/index.php:79
+#: plugins/Documents/templates/TravelOrders/index.php:95
+msgid "Oldest"
+msgstr "Najstarejši"
+
+#: plugins/Documents/templates/TravelOrders/index.php:80
+#: plugins/Documents/templates/TravelOrders/index.php:104
+msgid "Newest by Date"
+msgstr "Najnovejši po datumu"
+
+#: plugins/Documents/templates/TravelOrders/index.php:81
+#: plugins/Documents/templates/TravelOrders/index.php:112
+msgid "Oldest by Date"
+msgstr "Najstarejši po datumu"
+
+#: plugins/Documents/templates/TravelOrders/index.php:82
+#: plugins/Documents/templates/TravelOrders/index.php:121
+msgid "By Employee"
+msgstr "Po zaposlenem"
+
+#: plugins/Documents/templates/TravelOrders/index.php:83
+#: plugins/Documents/templates/TravelOrders/index.php:87
+msgid "Newest"
+msgstr "Najnovejši"
+
+#: plugins/Documents/templates/TravelOrders/preview.php:12
+msgid "Travel Order Preview"
+msgstr "Predogled potnega naloga"
+
+#: plugins/Documents/templates/TravelOrders/preview.php:18
+msgid "Travel Order #%1$s"
+msgstr "Potni nalog #%1$s"
+
+#: plugins/Documents/templates/TravelOrders/process.php:17
+msgid "Process Travel Order #{0}"
+msgstr "Obračun potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/process.php:42
+msgid "Sign & Complete"
+msgstr "Podpiši in zaključi"
+
+#: plugins/Documents/templates/TravelOrders/sign.php:17
+msgid "Sign Travel Order #{0}"
+msgstr "Podpis potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/sign.php:42
+msgid "Sign & Submit for Approval"
+msgstr "Podpiši in pošlji v odobritev"
+
+#: plugins/Documents/templates/TravelOrders/templates.php:4
+msgid "Edit Templates for Travel Order #{0}"
+msgstr "Urejanje predlog potnega naloga #{0}"
+
+#: plugins/Documents/templates/TravelOrders/view.php:205
+msgid "Entered by"
+msgstr "Vnesel"
+
+#: plugins/Documents/templates/TravelOrders/view.php:210
+msgid "Approved by"
+msgstr "Odobril"
+
+#: plugins/Documents/templates/TravelOrders/view.php:215
+msgid "Processed by"
+msgstr "Obračunal"
+
+#: plugins/Documents/templates/TravelOrders/view.php:242
+msgid "Advance"
+msgstr "Akontacija"
+
+#: plugins/Documents/templates/TravelOrders/view.php:246
+msgid "Total Payout"
+msgstr "Skupaj za izplačilo"
+
+#: plugins/Documents/templates/TravelOrders/view.php:287
+msgid "Approve"
+msgstr "Odobri"
+
+#: plugins/Documents/templates/TravelOrders/view.php:292
+msgid "Decline"
+msgstr "Zavrni"
+
+#: plugins/Documents/templates/TravelOrders/view.php:296
+msgid "Decline this travel order?"
+msgstr "Zavrnem ta potni nalog?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:302
+msgid "Submit for Processing"
+msgstr "Pošlji v obračun"
+
+#: plugins/Documents/templates/TravelOrders/view.php:304
+msgid "Submit this travel order for processing?"
+msgstr "Pošljem ta potni nalog v obračun?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:309
+msgid "Finalize (Process)"
+msgstr "Zaključi (obračunaj)"
+
+#: plugins/Documents/templates/TravelOrders/view.php:364
+msgid "Delete this mileage entry?"
+msgstr "Izbrišem to kilometrino?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:372
+msgid "Route"
+msgstr "Relacija"
+
+#: plugins/Documents/templates/TravelOrders/view.php:373
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:71
+msgid "Distance (km)"
+msgstr "Razdalja (km)"
+
+#: plugins/Documents/templates/TravelOrders/view.php:374
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:82
+msgid "Price / km"
+msgstr "Cena / km"
+
+#: plugins/Documents/templates/TravelOrders/view.php:397
+msgid "Mileage"
+msgstr "Kilometrina"
+
+#: plugins/Documents/templates/TravelOrders/view.php:402
+msgid "+ Add Mileage"
+msgstr "+ Dodaj kilometrino"
+
+#: plugins/Documents/templates/TravelOrders/view.php:441
+msgid "Delete this expense entry?"
+msgstr "Izbrišem ta strošek?"
+
+#: plugins/Documents/templates/TravelOrders/view.php:449
+msgid "Details"
+msgstr "Podrobnosti"
+
+#: plugins/Documents/templates/TravelOrders/view.php:453
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:103
+msgid "Currency"
+msgstr "Valuta"
+
+#: plugins/Documents/templates/TravelOrders/view.php:475
+msgid "Additional Costs"
+msgstr "Drugi stroški"
+
+#: plugins/Documents/templates/TravelOrders/view.php:480
+msgid "+ Add Expense"
+msgstr "+ Dodaj strošek"
+
+#: plugins/Documents/templates/TravelOrders/view.php:538
+msgid "Sign Travel Order"
+msgstr "Podpiši potni nalog"
+
+#: plugins/Documents/templates/TravelOrders/view.php:546
+msgid "Process Travel Order"
+msgstr "Obračunaj potni nalog"
+
+#: plugins/Documents/templates/TravelOrders/view.php:556
+#: plugins/Documents/templates/TravelOrders/view.php:558
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:10
+msgid "Add Mileage"
+msgstr "Dodaj kilometrino"
+
+#: plugins/Documents/templates/TravelOrders/view.php:557
+#: plugins/Documents/templates/TravelOrders/view.php:559
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:10
+msgid "Add Expense"
+msgstr "Dodaj strošek"
+
+#: plugins/Documents/templates/TravelOrders/view.php:562
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:9
+msgid "Edit Mileage"
+msgstr "Uredi kilometrino"
+
+#: plugins/Documents/templates/TravelOrders/view.php:565
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:9
+msgid "Edit Expense"
+msgstr "Uredi strošek"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:113
+msgid "Approved Total"
+msgstr "Odobreni znesek"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:37
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:37
+msgid "Start Time"
+msgstr "Začetek"
+
+#: plugins/Documents/templates/TravelOrdersExpenses/edit.php:49
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:49
+msgid "End Time"
+msgstr "Konec"
+
+#: plugins/Documents/templates/TravelOrdersMileages/edit.php:61
+msgid "Road Description"
+msgstr "Opis poti"
+
+#: plugins/Documents/templates/TaxPremises/index.php:51
+msgid "Closed"
+msgstr "Zaprt"
