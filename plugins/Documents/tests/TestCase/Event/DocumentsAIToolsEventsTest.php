@@ -29,6 +29,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         'plugin.Documents.Invoices',
         'plugin.Documents.InvoicesItems',
         'plugin.Documents.InvoicesTaxes',
+        'plugin.Documents.InvoicesTaxConfirmations',
         'plugin.Documents.Vats',
         'plugin.Documents.Documents',
         'app.Attachments',
@@ -104,13 +105,13 @@ class DocumentsAIToolsEventsTest extends TestCase
     // aiAssistantTools — tool registration
     // -------------------------------------------------------------------------
 
-    public function testAiAssistantToolsRegisters22Tools(): void
+    public function testAiAssistantToolsRegisters23Tools(): void
     {
         $event = new Event('App.AIAssistant.tools');
         $toolsList = new ArrayObject();
         $this->listener->aiAssistantTools($event, $toolsList);
 
-        $this->assertCount(22, $toolsList);
+        $this->assertCount(23, $toolsList);
 
         $names = array_map(fn($t) => $t->name, iterator_to_array($toolsList));
         $this->assertContains('Documents.navigate_to_document', $names);
@@ -127,6 +128,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertContains('Documents.search_documents', $names);
         $this->assertContains('Documents.get_document', $names);
         $this->assertContains('Documents.update_document', $names);
+        $this->assertContains('Documents.update_invoice', $names);
         $this->assertContains('Documents.create_document', $names);
         $this->assertContains('Documents.read_counter_documents', $names);
         $this->assertContains('Documents.search_travel_orders', $names);
@@ -1071,6 +1073,139 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
 
         $this->assertArrayHasKey('error', $event->getResult());
+    }
+
+    public function testUpdateDocumentChangesOnlySuppliedHeaderFields(): void
+    {
+        $documents = TableRegistry::getTableLocator()->get('Documents.Documents');
+        $before = $documents->get(self::DOCUMENT_ID);
+        $args = ['id' => self::DOCUMENT_ID, 'title' => 'New title', 'dat_issue' => '2026-12-01', 'location' => 'Celje'];
+        $event = $this->makeEvent('Documents.update_document', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
+
+        $result = $event->getResult();
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertSame('2026-12-01', $result['dat_issue']);
+        $after = $documents->get(self::DOCUMENT_ID);
+        $this->assertSame('New title', $after->title);
+        $this->assertSame('Celje', $after->location);
+        $this->assertSame('2026-12-01', $after->dat_issue->format('Y-m-d'));
+        $this->assertSame($before->no, $after->no);
+        $this->assertSame($before->descript, $after->descript);
+    }
+
+    public function testUpdateDocumentRejectsBadDateAndEmptyTitle(): void
+    {
+        foreach ([['dat_issue' => '2026-02-30'], ['title' => '  ']] as $change) {
+            $args = ['id' => self::DOCUMENT_ID] + $change;
+            $event = $this->makeEvent('Documents.update_document', $args);
+            $this->listener->aiAssistantExecuteTool($event, 'Documents.update_document', $args);
+            $this->assertArrayHasKey('error', $event->getResult());
+        }
+        $this->assertSame(
+            'First issued document',
+            TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID)->title,
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // update_invoice
+    // -------------------------------------------------------------------------
+
+    /**
+     * Run update_invoice.
+     *
+     * @param array<string, mixed> $args Arguments.
+     * @return array<string, mixed>
+     */
+    private function updateInvoice(array $args): array
+    {
+        $event = $this->makeEvent('Documents.update_invoice', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Documents.update_invoice', $args);
+
+        return $event->getResult();
+    }
+
+    public function testUpdateInvoiceChangesOnlySuppliedFields(): void
+    {
+        $invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $before = $invoices->get(self::INVOICE_ISSUED);
+        $result = $this->updateInvoice([
+            'id' => self::INVOICE_ISSUED,
+            'title' => 'Corrected title',
+            'dat_expire' => '2015-03-01',
+            'pmt_type' => 'si',
+            'pmt_module' => '00',
+            'pmt_ref' => '2015-1',
+            'descript' => 'Note',
+            'mode' => 'append',
+        ]);
+        $this->assertArrayNotHasKey('error', $result, (string)json_encode($result));
+        $this->assertSame('2015-03-01', $result['dat_expire']);
+        $this->assertStringContainsString('/documents/invoices/view/', $result['view_url']);
+
+        $after = $invoices->get(self::INVOICE_ISSUED);
+        $this->assertSame('Corrected title', $after->title);
+        $this->assertSame('2015-03-01', $after->dat_expire->format('Y-m-d'));
+        $this->assertSame('SI', $after->pmt_type);
+        $this->assertSame('2015-1', $after->pmt_ref);
+        $this->assertStringEndsWith('Note', (string)$after->descript);
+        $this->assertSame($before->no, $after->no);
+        $this->assertSame($before->counter_id, $after->counter_id);
+        $this->assertSame($before->dat_issue->format('Y-m-d'), $after->dat_issue->format('Y-m-d'));
+        $this->assertEquals($before->total, $after->total);
+    }
+
+    public function testUpdateInvoiceRejectsInvalidValues(): void
+    {
+        foreach (
+            [
+                ['dat_issue' => '15.2.2015'],
+                ['dat_expire' => '2015-01-01'],
+                ['title' => ''],
+                ['pmt_kind' => 99],
+                ['pmt_type' => 'XX'],
+                ['mode' => 'merge', 'descript' => 'x'],
+                ['project_id' => 'no-such-project'],
+                [],
+            ] as $change
+        ) {
+            $result = $this->updateInvoice(['id' => self::INVOICE_ISSUED] + $change);
+            $this->assertArrayHasKey('error', $result, json_encode($change));
+        }
+        $this->assertArrayHasKey('error', $this->updateInvoice(['id' => 'no-such-invoice', 'title' => 'x']));
+        $this->assertSame(
+            'First issued document',
+            TableRegistry::getTableLocator()->get('Documents.Invoices')->get(self::INVOICE_ISSUED)->title,
+        );
+    }
+
+    public function testConfirmedOrSignedInvoiceAcceptsOnlyNotesAndProject(): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $confirmations = $locator->get('Documents.InvoicesTaxConfirmations');
+        $confirmations->saveOrFail($confirmations->newEntity(
+            ['invoice_id' => self::INVOICE_ISSUED, 'eor' => 'abcd-1234'],
+            ['accessibleFields' => ['*' => true]],
+        ));
+
+        $refused = $this->updateInvoice(['id' => self::INVOICE_ISSUED, 'dat_issue' => '2015-02-09', 'descript' => 'x']);
+        $this->assertStringContainsString('confirmed by the tax authority', $refused['error']);
+        $this->assertStringContainsString('dat_issue', $refused['error']);
+        $this->assertSame('2015-02-08', $locator->get('Documents.Invoices')->get(self::INVOICE_ISSUED)
+            ->dat_issue->format('Y-m-d'));
+
+        $allowed = $this->updateInvoice([
+            'id' => self::INVOICE_ISSUED,
+            'descript' => 'Paid in cash',
+            'project_id' => self::PROJECT_ID,
+        ]);
+        $this->assertArrayNotHasKey('error', $allowed);
+        $this->assertSame(self::PROJECT_ID, $allowed['project_id']);
+
+        $locator->get('Documents.Invoices')->updateAll(['signed' => '<sig/>'], ['id' => self::INVOICE_RECEIVED]);
+        $signed = $this->updateInvoice(['id' => self::INVOICE_RECEIVED, 'title' => 'x']);
+        $this->assertStringContainsString('signed', $signed['error']);
     }
 
     // -------------------------------------------------------------------------

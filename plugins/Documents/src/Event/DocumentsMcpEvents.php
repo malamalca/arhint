@@ -236,6 +236,40 @@ class DocumentsMcpEvents implements EventListenerInterface
                 ['id'],
             ),
             $this->write(
+                'update_invoice',
+                'Documents.update_invoice',
+                'Update an invoice',
+                'Changes only the supplied header fields of an invoice. The number, counter, items and parties '
+                . 'stay: use add_/update_/delete_invoice_item and set_invoice_clients for those. A signed invoice '
+                . 'or one confirmed by the tax authority (FURS) accepts only descript and project_id. Read the '
+                . 'invoice first with get_invoice.',
+                [
+                    'id' => $id('Invoice id.'),
+                    'title' => $id('Title or subject.'),
+                    'dat_issue' => $date('Issue date'),
+                    'dat_service' => $date('Date of the service or delivery'),
+                    'dat_expire' => $date('Payment due date, not before the issue date'),
+                    'pmt_kind' => [
+                        'type' => 'integer',
+                        'enum' => array_keys(DocumentsAIToolsEvents::PMT_KINDS),
+                        'description' => DocumentsAIToolsEvents::PMT_KIND_DESCRIPTION,
+                    ],
+                    'pmt_type' => [
+                        'type' => 'string',
+                        'enum' => ['', 'SI', 'RF'],
+                        'description' => DocumentsAIToolsEvents::PMT_TYPE_DESCRIPTION,
+                    ],
+                    'pmt_module' => $id(DocumentsAIToolsEvents::PMT_MODULE_DESCRIPTION),
+                    'pmt_ref' => $id(DocumentsAIToolsEvents::PMT_REF_DESCRIPTION),
+                    'pmt_descript' => $id('Purpose of the payment.'),
+                    'location' => $id('Place of issue.'),
+                    'descript' => $id('Internal notes.'),
+                    'mode' => ['type' => 'string', 'enum' => ['replace', 'append'], 'default' => 'replace'],
+                    'project_id' => $id('Project to link the invoice to (search_projects).'),
+                ],
+                ['id'],
+            ),
+            $this->write(
                 'add_invoice_item',
                 'Documents.add_invoice_item',
                 'Add an invoice item',
@@ -338,12 +372,15 @@ class DocumentsMcpEvents implements EventListenerInterface
                 'update_document',
                 'Documents.update_document',
                 'Update a document',
-                'Writes text into the description field of a generic document, e.g. requirements found in an '
-                . 'attachment, links the document to a project and/or sets its client from a CRM contact. Pass '
-                . 'at least one of descript, project_id, contact_id. Read the document first: mode "replace" '
-                . 'overwrites the old text.',
+                'Changes only the supplied fields of a generic document: title, issue date, place, the '
+                . 'description (e.g. requirements found in an attachment), the project and/or the client from a '
+                . 'CRM contact. The number and counter stay. Read the document first: mode "replace" overwrites '
+                . 'the old text.',
                 [
                     'id' => $id('Document id.'),
+                    'title' => $id('New title.'),
+                    'dat_issue' => $date('New issue date'),
+                    'location' => $id('New place of issue.'),
                     'descript' => $id('Text (HTML or plain).'),
                     'mode' => ['type' => 'string', 'enum' => ['replace', 'append'], 'default' => 'replace'],
                     'project_id' => $id('Project to link the document to (search_projects).'),
@@ -394,6 +431,7 @@ class DocumentsMcpEvents implements EventListenerInterface
                     'vehicle_id' => $id('Company vehicle id.'),
                     'departure' => $id('Local departure YYYY-MM-DD HH:MM.'),
                     'arrival' => $id('Local return YYYY-MM-DD HH:MM.'),
+                    'location' => $id('Updated destination.'),
                     'descript' => $id('Replacement notes.'),
                 ],
                 ['id'],

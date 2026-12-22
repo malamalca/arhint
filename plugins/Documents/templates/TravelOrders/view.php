@@ -266,7 +266,10 @@ foreach ($counters as $cntr) {
 
 if (!empty($document->descript)) {
     $invoiceView['panels']['text_title'] = sprintf('<h3>%s</h3>', __d('documents', 'Description'));
-    $invoiceView['panels']['text_data'] = sprintf('<div id="travelorder-descript-preview">%s</div>', $document->descript);
+    $invoiceView['panels']['text_data'] = sprintf(
+        '<div id="travelorder-descript-preview" style="white-space: pre-line; overflow-wrap: anywhere">%s</div>',
+        $document->descript,
+    );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////

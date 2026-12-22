@@ -22,6 +22,7 @@ use Documents\Lib\DocumentsExport;
 use Documents\Lib\InvoicesExport;
 use Documents\Lib\TravelOrdersExport;
 use Documents\Model\Entity\DocumentsClient;
+use Documents\Model\Entity\Invoice;
 use Documents\Model\Entity\InvoicesItem;
 use Documents\Model\Entity\TravelOrder;
 
@@ -427,6 +428,9 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             name: 'Documents.update_document',
             arguments: [
                 'id' => ['type' => 'string', 'description' => 'UUID of the document to update.'],
+                'title' => ['type' => 'string', 'description' => 'New title.'],
+                'dat_issue' => ['type' => 'string', 'description' => 'New issue date (YYYY-MM-DD).'],
+                'location' => ['type' => 'string', 'description' => 'New place of issue.'],
                 'descript' => [
                     'type' => 'string',
                     'description' => 'Text for the document description field (supports HTML or plain text).',
@@ -446,11 +450,41 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                         . 'numbers, primary address, account, email and phone replace the old client data.',
                 ],
             ],
-            description: 'Writes text into the description field of a generic document, e.g. requirements and '
-                . 'findings from an analysed attachment, links the document to a project (project_id) and/or '
-                . 'sets its client from a CRM contact (contact_id). Pass at least one of descript, project_id, '
-                . 'contact_id. Documents with attachments: use App.read_attachment first.',
-            summary: 'Writes the description of a generic document, links it to a project or sets its client.',
+            description: 'Changes only the supplied fields of a generic document: title, issue date, place, '
+                . 'the description (e.g. requirements and findings from an analysed attachment), the project '
+                . '(project_id) and/or the client from a CRM contact (contact_id). The number and counter stay. '
+                . 'Documents with attachments: use App.read_attachment first.',
+            summary: 'Changes the title, date, place, description, project or client of a generic document.',
+        ));
+
+        $toolsList->append(new AITool(
+            name: 'Documents.update_invoice',
+            arguments: [
+                'id' => ['type' => 'string', 'description' => 'UUID of the invoice to update.'],
+                'title' => ['type' => 'string', 'description' => 'New title or subject.'],
+                'dat_issue' => ['type' => 'string', 'description' => 'Issue date (YYYY-MM-DD).'],
+                'dat_service' => ['type' => 'string', 'description' => 'Date of the service (YYYY-MM-DD).'],
+                'dat_expire' => ['type' => 'string', 'description' => 'Payment due date (YYYY-MM-DD).'],
+                'pmt_kind' => ['type' => 'integer', 'description' => self::PMT_KIND_DESCRIPTION],
+                'pmt_type' => ['type' => 'string', 'description' => self::PMT_TYPE_DESCRIPTION],
+                'pmt_module' => ['type' => 'string', 'description' => self::PMT_MODULE_DESCRIPTION],
+                'pmt_ref' => ['type' => 'string', 'description' => self::PMT_REF_DESCRIPTION],
+                'pmt_descript' => ['type' => 'string', 'description' => 'Purpose of the payment.'],
+                'location' => ['type' => 'string', 'description' => 'Place of issue.'],
+                'descript' => ['type' => 'string', 'description' => 'Internal notes.'],
+                'mode' => [
+                    'type' => 'string',
+                    'description' => '"replace" overwrites the notes (default), "append" adds after them.',
+                ],
+                'project_id' => [
+                    'type' => 'string',
+                    'description' => 'UUID of the project to link the invoice to (from Projects.search_projects).',
+                ],
+            ],
+            description: 'Changes only the supplied header fields of an invoice. The number, counter, items and '
+                . 'parties stay (use the item tools and Documents.set_invoice_clients for those). A signed '
+                . 'invoice or one confirmed by the tax authority accepts only descript and project_id.',
+            summary: 'Changes the title, dates, payment data, notes or project of an invoice.',
         ));
 
         $toolsList->append(new AITool(
@@ -619,6 +653,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             'Documents.set_invoice_clients' => $this->executeSetInvoiceClients($event, $arguments, $currentUser),
             'Documents.add_invoice_item' => $this->executeAddInvoiceItem($event, $arguments, $currentUser),
             'Documents.update_invoice_item' => $this->executeUpdateInvoiceItem($event, $arguments, $currentUser),
+            'Documents.update_invoice' => $this->executeUpdateInvoice($event, $arguments, $currentUser),
             'Documents.delete_invoice_item' => $this->executeDeleteInvoiceItem($event, $arguments, $currentUser),
             'Documents.get_invoice_report' => $this->executeGetInvoiceReport($event, $arguments, $currentUser),
             'Documents.search_documents' => $this->executeSearchDocuments($event, $arguments, $currentUser),
@@ -1153,6 +1188,208 @@ class DocumentsAIToolsEvents implements EventListenerInterface
     }
 
     /**
+     * Execute Documents.update_invoice tool: only the supplied header fields; a signed or tax-confirmed invoice
+     * accepts only its internal notes and project.
+     *
+     * @param \Cake\Event\Event $event Event object.
+     * @param array<mixed> $arguments Tool arguments.
+     * @param mixed $currentUser Current user.
+     * @return void
+     */
+    private function executeUpdateInvoice(Event $event, array $arguments, mixed $currentUser): void
+    {
+        /** @var \Documents\Model\Table\InvoicesTable $invoicesTable */
+        $invoicesTable = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $invoice = $this->loadAccessibleInvoice($currentUser, (string)($arguments['id'] ?? ''));
+        if (!$invoice instanceof Invoice || $invoice->owner_id !== $currentUser->get('company_id')) {
+            $event->setResult(['error' => 'Invoice not found or access denied.']);
+
+            return;
+        }
+        if (!$currentUser->can('edit', $invoice)) {
+            $event->setResult(['error' => 'You are not authorized to edit this invoice.']);
+
+            return;
+        }
+
+        $data = [];
+        $error = $this->headerFields(
+            $arguments,
+            ['title', 'location', 'pmt_module', 'pmt_ref', 'pmt_descript'],
+            ['dat_issue', 'dat_service', 'dat_expire'],
+            $data,
+        );
+        if ($error === null && array_key_exists('pmt_kind', $arguments)) {
+            if (!is_numeric($arguments['pmt_kind']) || !isset(self::PMT_KINDS[(int)$arguments['pmt_kind']])) {
+                $error = 'Invalid pmt_kind. ' . self::PMT_KIND_DESCRIPTION;
+            } else {
+                $data['pmt_kind'] = (int)$arguments['pmt_kind'];
+            }
+        }
+        if ($error === null && array_key_exists('pmt_type', $arguments)) {
+            $type = strtoupper(trim((string)$arguments['pmt_type']));
+            if (!in_array($type, ['', 'SI', 'RF'], true)) {
+                $error = 'Invalid pmt_type. ' . self::PMT_TYPE_DESCRIPTION;
+            } else {
+                $data['pmt_type'] = $type;
+            }
+        }
+        $error ??= $this->descriptField($arguments, (string)$invoice->descript, $data);
+        if ($error === null) {
+            $projectId = trim((string)($arguments['project_id'] ?? ''));
+            if ($projectId !== '') {
+                $project = $this->findOwnProject($currentUser, $projectId, (string)$invoice->owner_id);
+                if ($project === null) {
+                    $error = 'Project not found or access denied.';
+                } else {
+                    $data['project_id'] = $project->id;
+                }
+            }
+        }
+        if ($error !== null) {
+            $event->setResult(['error' => $error . ' Nothing was saved.']);
+
+            return;
+        }
+        if ($data === []) {
+            $event->setResult(['error' => 'No changes supplied. Pass at least one field to change.']);
+
+            return;
+        }
+
+        $locks = [];
+        if (!empty($invoice->signed) || !empty($invoice->signed_eslog20)) {
+            $locks[] = 'signed';
+        }
+        /** @var \Documents\Model\Table\InvoicesTaxConfirmationsTable $confirmations */
+        $confirmations = TableRegistry::getTableLocator()->get('Documents.InvoicesTaxConfirmations');
+        if ($confirmations->findForInvoice((string)$invoice->id)?->isConfirmed()) {
+            $locks[] = 'confirmed by the tax authority';
+        }
+        $refused = array_diff(array_keys($data), ['descript', 'project_id']);
+        if ($locks !== [] && $refused !== []) {
+            $event->setResult(['error' => sprintf(
+                'The invoice is %s: only descript and project_id may change, not %s. Nothing was saved.',
+                implode(' and ', $locks),
+                implode(', ', $refused),
+            )]);
+
+            return;
+        }
+
+        $issue = $data['dat_issue'] ?? $invoice->dat_issue?->format('Y-m-d');
+        $expire = $data['dat_expire'] ?? $invoice->dat_expire?->format('Y-m-d');
+        if ($issue !== null && $expire !== null && strcmp($expire, $issue) < 0) {
+            $event->setResult(['error' => 'The due date (dat_expire) is before the issue date. Nothing was saved.']);
+
+            return;
+        }
+
+        $invoicesTable->patchEntity($invoice, $data, ['associated' => []]);
+        if ($invoice->getErrors() || !$invoicesTable->save($invoice, ['associated' => []])) {
+            $event->setResult(['error' => 'Failed to update invoice.', 'errors' => $invoice->getErrors()]);
+
+            return;
+        }
+        $result = array_map(
+            fn($value) => $value instanceof Date ? $value->format('Y-m-d') : $value,
+            $invoice->extract(['id', 'no', ...array_diff(array_keys($data), ['descript'])]),
+        );
+        if (isset($data['descript'])) {
+            $result['descript_length'] = mb_strlen((string)$invoice->descript);
+        }
+        $result['view_url'] = Router::url([
+            'plugin' => 'Documents', 'controller' => 'Invoices', 'action' => 'view', $invoice->id,
+        ], true);
+        $event->setResult($result);
+    }
+
+    /**
+     * Supplied text and date fields of a document header, into `$data`. A title must not be empty; dates are
+     * YYYY-MM-DD.
+     *
+     * @param array<mixed> $arguments Tool arguments.
+     * @param array<int, string> $texts Text fields.
+     * @param array<int, string> $dates Date fields.
+     * @param array<string, mixed> $data Changes.
+     * @return string|null Error.
+     */
+    private function headerFields(array $arguments, array $texts, array $dates, array &$data): ?string
+    {
+        foreach ($texts as $field) {
+            if (!array_key_exists($field, $arguments) || $arguments[$field] === null) {
+                continue;
+            }
+            if (!is_string($arguments[$field])) {
+                return sprintf('%s must be a string.', $field);
+            }
+            $value = trim($arguments[$field]);
+            if ($field === 'title' && $value === '') {
+                return 'title must not be empty.';
+            }
+            $data[$field] = $value;
+        }
+        foreach ($dates as $field) {
+            if (!array_key_exists($field, $arguments) || $arguments[$field] === null || $arguments[$field] === '') {
+                continue;
+            }
+            $date = $this->parseIsoDate($arguments[$field]);
+            if ($date === null) {
+                return sprintf('%s must be a date in YYYY-MM-DD format.', $field);
+            }
+            $data[$field] = $date->format('Y-m-d');
+        }
+
+        return null;
+    }
+
+    /**
+     * The supplied description (`descript`, with `mode` replace or append), into `$data`.
+     *
+     * @param array<mixed> $arguments Tool arguments.
+     * @param string $current Current description.
+     * @param array<string, mixed> $data Changes.
+     * @return string|null Error.
+     */
+    private function descriptField(array $arguments, string $current, array &$data): ?string
+    {
+        $descript = trim((string)($arguments['descript'] ?? ''));
+        if ($descript === '') {
+            return null;
+        }
+        $mode = strtolower((string)($arguments['mode'] ?? 'replace'));
+        if (!in_array($mode, ['replace', 'append'], true)) {
+            return 'mode must be "replace" or "append".';
+        }
+        $current = trim($current);
+        $data['descript'] = $mode === 'append' && $current !== '' ? $current . "\n\n" . $descript : $descript;
+
+        return null;
+    }
+
+    /**
+     * A project of the company that the user may see.
+     *
+     * @param mixed $currentUser Current user.
+     * @param string $projectId Project.
+     * @param string $ownerId Company.
+     * @return \Cake\Datasource\EntityInterface|null
+     */
+    private function findOwnProject(mixed $currentUser, string $projectId, string $ownerId): ?EntityInterface
+    {
+        if (!Plugin::isLoaded('Projects')) {
+            return null;
+        }
+        $projectsTable = TableRegistry::getTableLocator()->get('Projects.Projects');
+
+        /** @var \Cake\Datasource\EntityInterface|null */
+        return $currentUser->applyScope('index', $projectsTable->find())
+            ->select(['Projects.id', 'Projects.no', 'Projects.title'])
+            ->where(['Projects.id' => $projectId, 'Projects.owner_id' => $ownerId])
+            ->first();
+    }
+
+    /**
      * Execute Documents.delete_invoice_item tool.
      *
      * @param \Cake\Event\Event $event Event object.
@@ -1569,24 +1806,24 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             $data['project_id'] = $project->id;
         }
 
-        $descript = trim((string)($arguments['descript'] ?? ''));
-        if ($descript !== '') {
-            $mode = strtolower((string)($arguments['mode'] ?? 'replace'));
-            if (!in_array($mode, ['replace', 'append'], true)) {
-                $event->setResult(['error' => 'mode must be "replace" or "append".']);
+        $fieldsError = $this->headerFields($arguments, ['title', 'location'], ['dat_issue'], $data);
+        if ($fieldsError !== null) {
+            $event->setResult(['error' => $fieldsError . ' Nothing was saved.']);
 
-                return;
-            }
+            return;
+        }
 
-            $current = trim((string)$document->descript);
-            if ($mode === 'append' && $current !== '') {
-                $descript = $current . "\n\n" . $descript;
-            }
-            $data['descript'] = $descript;
+        $descriptError = $this->descriptField($arguments, (string)$document->descript, $data);
+        if ($descriptError !== null) {
+            $event->setResult(['error' => $descriptError]);
+
+            return;
         }
 
         if ($data === [] && $clientSide === null) {
-            $event->setResult(['error' => 'Pass descript, project_id, contact_id or a combination.']);
+            $event->setResult([
+                'error' => 'Pass at least one of title, dat_issue, location, descript, project_id, contact_id.',
+            ]);
 
             return;
         }
@@ -1601,7 +1838,12 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 'no' => $document->no,
                 'project_id' => $document->project_id,
                 'descript_length' => mb_strlen((string)$document->descript),
-            ];
+            ] + array_map(
+                fn($value) => $value instanceof Date ? $value->format('Y-m-d') : $value,
+                $document->extract(
+                    array_values(array_intersect(['title', 'dat_issue', 'location'], array_keys($data))),
+                ),
+            );
             if ($clientSide !== null) {
                 /** @var \Documents\Model\Entity\DocumentsClient $client */
                 $client = $document->get($clientSide);
@@ -1726,8 +1968,10 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         $data = [];
-        if (isset($arguments['descript']) && is_string($arguments['descript'])) {
-            $data['descript'] = $arguments['descript'];
+        foreach (['descript', 'location'] as $field) {
+            if (isset($arguments[$field]) && is_string($arguments[$field])) {
+                $data[$field] = $arguments[$field];
+            }
         }
         if (isset($arguments['vehicle_id'])) {
             $vehicle = $locator->get('Documents.Vehicles')->find()->where([

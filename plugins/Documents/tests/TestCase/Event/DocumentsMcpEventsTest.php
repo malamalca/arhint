@@ -109,7 +109,7 @@ class DocumentsMcpEventsTest extends TestCase
         foreach (
             [
                 'list_document_counters', 'get_vat_rates', 'search_invoices', 'get_invoice', 'get_invoice_report',
-                'create_invoice', 'set_invoice_clients', 'add_invoice_item', 'update_invoice_item',
+                'create_invoice', 'update_invoice', 'set_invoice_clients', 'add_invoice_item', 'update_invoice_item',
                 'delete_invoice_item',
                 'search_documents', 'get_document', 'read_counter_documents', 'create_document', 'update_document',
                 'search_travel_orders', 'get_travel_order', 'create_travel_order', 'add_travel_expense',
@@ -267,6 +267,24 @@ class DocumentsMcpEventsTest extends TestCase
         $this->assertStringNotContainsString('test-private-reset-key', $result['text']);
     }
 
+    public function testUpdateInvoiceIsADryRunByDefault(): void
+    {
+        $invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $id = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
+        $before = $invoices->get($id);
+
+        $preview = $this->callTool('update_invoice', ['id' => $id, 'title' => 'Preview title']);
+        $this->assertFalse($preview['error'], $preview['text']);
+        $this->assertSame($before->title, $invoices->get($id)->title);
+
+        $real = $this->callTool('update_invoice', ['id' => $id, 'title' => 'Stored title', 'dry_run' => false]);
+        $this->assertFalse($real['error'], $real['text']);
+        $this->assertSame('Stored title', $invoices->get($id)->title);
+        $this->assertSame($before->no, $invoices->get($id)->no);
+
+        $this->assertTrue($this->callTool('update_invoice', ['id' => $id, 'title' => 'x'], McpGrant::SCOPE_READ)['error']);
+    }
+
     public function testUpdateTravelOrderDraft(): void
     {
         $locator = TableRegistry::getTableLocator();
@@ -287,6 +305,7 @@ class DocumentsMcpEventsTest extends TestCase
                 'departure' => '2026-01-06 08:00',
                 'arrival' => '2026-01-06 11:00',
                 'descript' => 'Changed notes',
+                'location' => 'Ljubljana',
             ];
             $this->assertTrue($this->callTool('update_travel_order', $args)['error']);
             $orders->updateAll(['status' => 'draft'], ['id' => $id]);
@@ -302,6 +321,7 @@ class DocumentsMcpEventsTest extends TestCase
             $this->assertSame($before->no, $updated->no);
             $this->assertSame('draft', $updated->status);
             $this->assertSame('Changed notes', $updated->descript);
+            $this->assertSame('Ljubljana', $updated->location);
             $this->assertSame('TEST123', $updated->vehicle_registration);
             $this->assertSame($vehicle->id, $updated->vehicle_id);
             $this->assertSame($args['departure'], $updated->departure->format('Y-m-d H:i'));
