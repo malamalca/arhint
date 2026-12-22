@@ -636,6 +636,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 $currentUser,
             ),
             'Documents.get_travel_order' => $this->executeGetTravelOrder($event, $arguments, $currentUser),
+            'Documents.update_travel_order' => $this->executeUpdateTravelOrder($event, $arguments, $currentUser),
             'Documents.create_travel_order' => $this->executeCreateTravelOrder(
                 $event,
                 $arguments,
@@ -1702,6 +1703,82 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         ], true);
 
         $event->setResult($travelOrder);
+    }
+
+    /**
+     * Update travel details without modifying the workflow or counter.
+     *
+     * @param array<mixed> $arguments Tool arguments.
+     */
+    private function executeUpdateTravelOrder(Event $event, array $arguments, mixed $currentUser): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $orders = $locator->get('Documents.TravelOrders');
+        $order = $orders->find()->where([
+            'id' => $arguments['id'] ?? '',
+            'owner_id' => $currentUser->get('company_id'),
+            'status' => TravelOrder::STATUS_DRAFT,
+        ])->first();
+        if (!$order || !$currentUser->can('edit', $order)) {
+            $event->setResult(['error' => 'Editable draft not found.']);
+
+            return;
+        }
+
+        $data = [];
+        if (isset($arguments['descript']) && is_string($arguments['descript'])) {
+            $data['descript'] = $arguments['descript'];
+        }
+        if (isset($arguments['vehicle_id'])) {
+            $vehicle = $locator->get('Documents.Vehicles')->find()->where([
+                'id' => $arguments['vehicle_id'],
+                'owner_id' => $currentUser->get('company_id'),
+            ])->first();
+            if (!$vehicle) {
+                $event->setResult(['error' => 'Vehicle not found.']);
+
+                return;
+            }
+            $data['vehicle_id'] = $vehicle->id;
+            $data['vehicle_title'] = $vehicle->title;
+            $data['vehicle_registration'] = $vehicle->registration;
+            $data['vehicle_owner'] = $vehicle->owner;
+        }
+        if (isset($arguments['departure']) || isset($arguments['arrival'])) {
+            foreach (['departure', 'arrival'] as $field) {
+                $value = $arguments[$field] ?? '';
+                if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/D', $value)) {
+                    $event->setResult(['error' => 'Supply both times as YYYY-MM-DD HH:MM.']);
+
+                    return;
+                }
+                $time = DateTime::createFromFormat('!Y-m-d H:i', $value);
+                if (!$time || $time->format('Y-m-d H:i') !== $value) {
+                    $event->setResult(['error' => 'Invalid date or time.']);
+
+                    return;
+                }
+                $data[$field] = $time;
+            }
+            if ($data['arrival'] <= $data['departure']) {
+                $event->setResult(['error' => 'Return must be after departure.']);
+
+                return;
+            }
+        }
+        if (!$data) {
+            $event->setResult(['error' => 'No changes supplied.']);
+
+            return;
+        }
+
+        $order = $orders->patchEntity($order, $data, ['associated' => []]);
+        if ($order->hasErrors() || !$orders->save($order, ['associated' => []])) {
+            $event->setResult(['error' => 'Could not update draft.', 'errors' => $order->getErrors()]);
+
+            return;
+        }
+        $event->setResult($order->extract(['id', 'no', 'status', ...array_keys($data)]));
     }
 
     /**

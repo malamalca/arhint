@@ -384,6 +384,21 @@ class DocumentsMcpEvents implements EventListenerInterface
                 ['id'],
             ),
             $this->write(
+                'update_travel_order',
+                'Documents.update_travel_order',
+                'Update a draft travel order',
+                'Change only supplied draft fields. Vehicle details are copied from the company vehicle. '
+                . 'Local departure and return must be supplied together. No submission or renumbering.',
+                [
+                    'id' => $id('Travel order id.'),
+                    'vehicle_id' => $id('Company vehicle id.'),
+                    'departure' => $id('Local departure YYYY-MM-DD HH:MM.'),
+                    'arrival' => $id('Local return YYYY-MM-DD HH:MM.'),
+                    'descript' => $id('Replacement notes.'),
+                ],
+                ['id'],
+            ),
+            $this->write(
                 'create_travel_order',
                 'Documents.create_travel_order',
                 'Create a travel order',

@@ -86,6 +86,19 @@ class AttachmentTools
                 ],
             ),
             $this->tool(
+                'replace_travel_order_pdf',
+                'Replace a PDF on a draft travel order',
+                'Replace one existing PDF on an editable draft. Keeps the attachment id and description.',
+                fn(array $args, User $user): array => $this->replaceTravelOrderPdf($args, $user),
+                [
+                    'id' => ['type' => 'string', 'description' => 'Travel order id.'],
+                    'attachment_id' => ['type' => 'string', 'description' => 'Existing PDF id on this order.'],
+                    'content_base64' => ['type' => 'string', 'description' => 'New PDF, base64, at most 10 MB.'],
+                ],
+                ['id', 'attachment_id', 'content_base64'],
+                false,
+            ),
+            $this->tool(
                 'add_attachment',
                 'Attach a file',
                 'Attaches a file to an invoice, document or travel order. Send the file as base64 (at most 10 MB). '
@@ -100,6 +113,77 @@ class AttachmentTools
                 false,
             ),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $args Tool arguments.
+     * @return array<string, mixed>
+     */
+    protected function replaceTravelOrderPdf(array $args, User $user): array
+    {
+        $locator = TableRegistry::getTableLocator();
+        $order = $locator->get('Documents.TravelOrders')->find()->where([
+            'id' => $args['id'],
+            'owner_id' => $user->company_id,
+            'status' => \Documents\Model\Entity\TravelOrder::STATUS_DRAFT,
+        ])->first();
+        if (!$order || !$user->can('edit', $order)) {
+            return ['error' => 'Editable draft not found.'];
+        }
+        $table = $locator->get('Attachments');
+        $file = $table->find()->where([
+            'id' => $args['attachment_id'],
+            'foreign_id' => $order->id,
+            'model' => 'TravelOrder',
+            'mimetype' => 'application/pdf',
+        ])->first();
+        if (!$file || !$user->can('edit', $file)) {
+            return ['error' => 'Editable PDF not found on this draft.'];
+        }
+        $content = base64_decode((string)$args['content_base64'], true);
+        if (!$content || strlen($content) > self::MAX_BYTES || !str_starts_with($content, '%PDF-')
+            || !str_contains(substr($content, -1024), '%%EOF')
+            || (new finfo(FILEINFO_MIME_TYPE))->buffer($content) !== 'application/pdf'
+        ) {
+            return ['error' => 'Expected a base64 PDF of at most 10 MB.'];
+        }
+        $info = [
+            'id' => $file->id,
+            'foreign_id' => $order->id,
+            'filename' => $file->filename,
+            'filesize' => strlen($content),
+        ];
+        if (DryRun::active()) {
+            return $info;
+        }
+
+        // Stage in the same directory. Replace atomically only after the row has been updated.
+        $folder = \Cake\Core\Configure::read('App.uploadFolder') . 'TravelOrder' . DS;
+        $path = $folder . $file->filename;
+        if (basename($file->filename) !== $file->filename || !is_file($path) || is_link($path)
+            || $table->exists(['model' => 'TravelOrder', 'filename' => $file->filename, 'id !=' => $file->id])
+        ) {
+            return ['error' => 'The PDF is missing or its path is not unique.'];
+        }
+        $temp = tempnam($folder, 'mcp');
+        if (!$temp) {
+            return ['error' => 'Could not stage PDF.'];
+        }
+        try {
+            if (file_put_contents($temp, $content) !== strlen($content)) {
+                return ['error' => 'Could not write PDF.'];
+            }
+            $file->filesize = strlen($content);
+            $saved = $table->getConnection()->transactional(
+                fn(): bool => (bool)$table->save($file) && rename($temp, $path),
+            );
+
+            return $saved ? $info : ['error' => 'Could not replace PDF.'];
+        } finally {
+            if (is_file($temp)) {
+                unlink($temp);
+            }
+        }
     }
 
     /**

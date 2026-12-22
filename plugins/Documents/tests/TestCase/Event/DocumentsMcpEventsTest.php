@@ -267,6 +267,94 @@ class DocumentsMcpEventsTest extends TestCase
         $this->assertStringNotContainsString('test-private-reset-key', $result['text']);
     }
 
+    public function testUpdateTravelOrderDraft(): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $orders = $locator->get('Documents.TravelOrders');
+        $id = 'a1b23456-7890-4bcd-8f12-345678901234';
+        $vehicles = $locator->get('Documents.Vehicles');
+        $vehicle = $vehicles->newEntity([
+            'owner_id' => COMPANY_FIRST,
+            'title' => 'Test car',
+            'registration' => 'TEST123',
+            'owner' => 'Test',
+        ]);
+        $vehicles->saveOrFail($vehicle);
+        try {
+            $args = [
+                'id' => $id,
+                'vehicle_id' => $vehicle->id,
+                'departure' => '2026-01-06 08:00',
+                'arrival' => '2026-01-06 11:00',
+                'descript' => 'Changed notes',
+            ];
+            $this->assertTrue($this->callTool('update_travel_order', $args)['error']);
+            $orders->updateAll(['status' => 'draft'], ['id' => $id]);
+            $before = $orders->get($id);
+            $preview = $this->callTool('update_travel_order', $args);
+            $this->assertFalse($preview['error'], $preview['text']);
+            $this->assertSame($before->descript, $orders->get($id)->descript);
+            $invalid = ['arrival' => '2026-01-06 07:00'] + $args;
+            $this->assertTrue($this->callTool('update_travel_order', $invalid)['error']);
+            $real = $this->callTool('update_travel_order', ['dry_run' => false] + $args);
+            $this->assertFalse($real['error'], $real['text']);
+            $updated = $orders->get($id);
+            $this->assertSame($before->no, $updated->no);
+            $this->assertSame('draft', $updated->status);
+            $this->assertSame('Changed notes', $updated->descript);
+            $this->assertSame('TEST123', $updated->vehicle_registration);
+            $this->assertSame($vehicle->id, $updated->vehicle_id);
+            $this->assertSame($args['departure'], $updated->departure->format('Y-m-d H:i'));
+            $this->assertSame($args['arrival'], $updated->arrival->format('Y-m-d H:i'));
+        } finally {
+            $vehicles->deleteOrFail($vehicle);
+        }
+    }
+
+    public function testReplaceDraftPdf(): void
+    {
+        $orders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
+        $id = 'a1b23456-7890-4bcd-8f12-345678901234';
+        $orders->updateAll(['status' => 'draft'], ['id' => $id]);
+        $oldFolder = Configure::read('App.uploadFolder');
+        $folder = TMP . 'mcp-' . bin2hex(random_bytes(6)) . DS;
+        mkdir($folder);
+        Configure::write('App.uploadFolder', $folder);
+        $path = $folder . 'TravelOrder' . DS . 'trip.pdf';
+        try {
+            $original = "%PDF-1.4\noriginal\n%%EOF";
+            $replacement = "%PDF-1.4\nformatted text\n%%EOF";
+            $add = $this->callTool('add_attachment', [
+                'kind' => 'travel_order', 'id' => $id, 'filename' => 'trip.pdf',
+                'content_base64' => base64_encode($original), 'dry_run' => false,
+            ]);
+            $this->assertFalse($add['error'], $add['text']);
+            $args = [
+                'attachment_id' => $add['data']['result']['id'],
+                'id' => $id,
+                'content_base64' => base64_encode($replacement),
+            ];
+            $tool = 'replace_travel_order_pdf';
+            $this->assertTrue($this->callTool($tool, ['id' => USER_ADMIN] + $args)['error']);
+            $this->assertTrue($this->callTool($tool, ['content_base64' => 'bad'] + $args)['error']);
+            $preview = $this->callTool($tool, $args);
+            $this->assertFalse($preview['error'], $preview['text']);
+            $this->assertSame($original, file_get_contents($path));
+            $real = $this->callTool($tool, ['dry_run' => false] + $args);
+            $this->assertFalse($real['error'], $real['text']);
+            $this->assertSame($replacement, file_get_contents($path));
+            $file = TableRegistry::getTableLocator()->get('Attachments')->get($args['attachment_id']);
+            $this->assertSame(strlen($replacement), $file->filesize);
+        } finally {
+            Configure::write('App.uploadFolder', $oldFolder);
+            if (is_file($path)) {
+                unlink($path);
+                rmdir(dirname($path));
+                rmdir($folder);
+            }
+        }
+    }
+
     public function testCreateTravelOrderDryRun(): void
     {
         $orders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
