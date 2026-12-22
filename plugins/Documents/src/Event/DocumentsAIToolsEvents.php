@@ -1080,6 +1080,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             return;
         }
 
+        /** @var \Documents\Model\Table\InvoicesItemsTable $itemsTable */
         $itemsTable = TableRegistry::getTableLocator()->get('Documents.InvoicesItems');
         $item = $itemsTable->newEntity([
             'invoice_id' => $invoice->id,
@@ -1116,7 +1117,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             ->where(['InvoicesItems.id' => $arguments['id'] ?? ''])
             ->first();
 
-        if (!$item) {
+        if (!$item instanceof InvoicesItem) {
             $event->setResult(['error' => 'Invoice item not found.']);
 
             return;

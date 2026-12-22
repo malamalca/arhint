@@ -37,13 +37,17 @@ echo $this->Lil->form([
         'form_start' => ['method' => 'create', 'parameters' => [null, [
             'url' => $this->request->getRequestTarget(),
         ]]],
+        // The label is printed apart: the radio template puts it after the options, where the absolute
+        // positioned label of an input-field covers them.
+        'scope_label' => sprintf('<p>%s</p>', h(__('The application may') . ':')),
         'scope' => ['method' => 'control', 'parameters' => ['scope', [
             'type' => 'radio',
             'options' => $scopeOptions,
             'default' => $requestedScope,
-            'label' => __('The application may') . ':',
+            'label' => false,
         ]]],
         'unlock' => ['method' => 'unlockField', 'parameters' => ['decision']],
+        'buttons_start' => '<div style="display: flex; gap: 12px; margin-top: 16px;">',
         'allow' => ['method' => 'button', 'parameters' => [__('Allow'), [
             'type' => 'submit',
             'name' => 'decision',
@@ -55,6 +59,7 @@ echo $this->Lil->form([
             'value' => 'deny',
             'class' => 'btn-flat',
         ]]],
+        'buttons_end' => '</div>',
         'form_end' => ['method' => 'end'],
     ]],
 ], 'OAuthConsent.consent');

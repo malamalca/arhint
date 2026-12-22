@@ -15,6 +15,7 @@ use Cake\Validation\Validator;
  * @property \Documents\Model\Table\VatsTable&\Cake\ORM\Association\BelongsTo $Vats
  * @method \Documents\Model\Entity\InvoicesItem get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
  * @method \Documents\Model\Entity\InvoicesItem newEmptyEntity()
+ * @method \Documents\Model\Entity\InvoicesItem newEntity(array $data, array $options = [])
  * @method \Documents\Model\Entity\InvoicesItem patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
  */
 class InvoicesItemsTable extends Table

@@ -73,6 +73,9 @@ echo $this->Lil->form([
                 'default' => 'Claude Code',
                 'label' => __('Connection name') . ':',
             ]]],
+            // The label is printed apart: the radio template puts it after the options, where the absolute
+            // positioned label of an input-field covers them.
+            'scope_label' => sprintf('<p>%s</p>', h(__('The assistant may') . ':')),
             'scope' => ['method' => 'control', 'parameters' => ['scope', [
                 'type' => 'radio',
                 'options' => [
@@ -80,7 +83,7 @@ echo $this->Lil->form([
                     McpGrant::SCOPE_WRITE => __('Read and change'),
                 ],
                 'default' => McpGrant::SCOPE_WRITE,
-                'label' => __('The assistant may') . ':',
+                'label' => false,
             ]]],
             'submit' => ['method' => 'button', 'parameters' => [__('Create token'), ['type' => 'submit']]],
             'form_end' => ['method' => 'end'],
