@@ -114,6 +114,7 @@ class DocumentsMcpEventsTest extends TestCase
                 'search_documents', 'get_document', 'read_counter_documents', 'create_document', 'update_document',
                 'search_travel_orders', 'get_travel_order', 'create_travel_order', 'add_travel_expense',
                 'submit_travel_order', 'send_document_email',
+                'list_mail_folders', 'search_emails', 'get_email', 'update_email_flag',
             ] as $name
         ) {
             $this->assertArrayHasKey($name, $tools, $name);

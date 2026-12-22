@@ -599,7 +599,7 @@ echo $this->Lil->form($documentEdit, 'Documents.Invoices.edit');
             convert_urls: false,
             toolbar: 'undo redo | styleselect | bold italic underline subscript superscript | bullist numlist | indent outdent | pagebreak | pasteword table image',
             plugins: "autoresize table paste pagebreak image",
-            table_toolbar: "tablecellprops | tableprops tabledelete | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol",
+            table_toolbar: "tablecellprops tablemergecells | tableprops tabledelete | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol",
             paste_auto_cleanup_on_paste : true,
             autoresize_max_height: 500,
             width: "750px"

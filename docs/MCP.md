@@ -18,6 +18,7 @@ the consent page and when creating a personal token. A client that asks only for
 | Module | Tools |
 |---|---|
 | core | `whoami`, `list_users` |
+| Documents (personal IMAP) | `list_mail_folders`, `search_emails`, `get_email`, `update_email_flag` |
 | Documents | `list_document_counters`, `get_vat_rates`, `search_invoices`, `get_invoice`, `get_invoice_report`, `create_invoice` (parties from `*_contact_id`), `set_invoice_clients`, `add_invoice_item`, `update_invoice_item`, `delete_invoice_item`, `search_documents`, `get_document`, `read_counter_documents`, `create_document`, `update_document` (description, `project_id` and/or client from `contact_id`), `search_travel_orders`, `get_travel_order`, `create_travel_order`, `add_travel_expense`, `submit_travel_order`, `send_document_email` |
 | Documents — attachments | `list_attachments`, `read_attachment` (text of PDF/text/CSV, paging, OCR), `add_attachment` (base64, at most 10 MB, editor role) |
 | Expenses | `list_bank_accounts`, `search_bank_statements`, `get_bank_statement`, `search_bank_transactions`, `import_bank_statement` (camt.053 XML, editor role), `search_expenses` |
@@ -118,3 +119,18 @@ refresh token revokes its grant.
 `tests/TestCase/Mcp`, `tests/TestCase/Controller/Mcp` (endpoint, OAuth flow), `tests/TestCase/Controller/McpGrantsControllerTest.php`,
 `plugins/Documents/tests/TestCase/Event/DocumentsMcpEventsTest.php`,
 `plugins/Expenses/tests/TestCase/Event/ExpensesMcpEventsTest.php`.
+
+## Personal IMAP and travel orders
+
+Existing Documents grants can read the owner's mail using the same user property
+`imap` (url, username, password) as CRM. Review existing grants before deployment.
+No mailbox credentials are accepted as tool arguments. A write grant and explicit
+`dry_run=false` are needed to mark a message read/unread or star/unstar it.
+
+Example prompt — “Poišči vse emaile, ki se nanašajo na sklic sestanka, in jih vnesi kot potne naloge.”
+
+The MCP client follows the server instructions to page through folders, read relevant
+messages with folder, uidvalidity and uid, reconcile calendar revisions, check existing
+orders and preview one draft per trip for approval. Duplicate checking is client-side.
+Mail stays unread if it was unread before. Messages over 10 MiB require manual review.
+Text and calendar data are each limited to 30,000 characters. Check the truncated flag.
