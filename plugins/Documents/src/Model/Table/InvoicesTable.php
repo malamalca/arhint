@@ -326,10 +326,8 @@ class InvoicesTable extends Table
         //$rules->add($rules->existsIn(['contact_id'], 'Clients'), 'exists', ['errorField' => 'contact_id']);
         $rules->add($rules->existsIn(['counter_id'], 'DocumentsCounters'));
         $rules->add(function (Invoice $invoice) {
-            if (!$invoice->inversed_tax || !$invoice->isDirty('inversed_tax') &&
-                !$invoice->isDirty('buyer') && !$invoice->isDirty('issuer') &&
-                !$invoice->isDirty('invoices_items') && !$invoice->isDirty('invoices_taxes')
-            ) {
+            $fields = ['inversed_tax', 'buyer', 'issuer', 'invoices_items', 'invoices_taxes'];
+            if (!$invoice->inversed_tax || !array_intersect($fields, $invoice->getDirty())) {
                 return true;
             }
             foreach ([$invoice->issuer, $invoice->buyer] as $party) {
@@ -359,13 +357,19 @@ class InvoicesTable extends Table
     public function beforeSave(Event $event, Entity $invoice, ArrayObject $options): void
     {
         $toggle = $invoice->isDirty('inversed_tax') && !$invoice->isNew();
-        if ($invoice->isDirty('invoices_taxes') || ($toggle && !empty($invoice->invoices_taxes))) {
+        $received = ($invoice->documents_counter->direction ?? null) === 'received';
+        if ($invoice->isDirty('invoices_taxes') || ($toggle && $received)) {
             $invoice->net_total = 0;
+            $vat = 0;
             foreach ((array)$invoice->invoices_taxes as $tax) {
                 $invoice->net_total += $tax->base;
+                $vat += round($tax->base * $tax->vat_percent / 100, 2);
+            }
+            if ($toggle && !$invoice->inversed_tax && !$invoice->isDirty('total')) {
+                $invoice->total = round($invoice->net_total + $vat, 2);
             }
         }
-        if ($invoice->isDirty('invoices_items') || ($toggle && !empty($invoice->invoices_items))) {
+        if (!$received && ($invoice->isDirty('invoices_items') || ($toggle && !empty($invoice->invoices_items)))) {
             $invoice->net_total = 0;
             $invoice->total = 0;
             foreach ($invoice->invoices_items as $item) {
@@ -373,8 +377,8 @@ class InvoicesTable extends Table
                 $invoice->total += $item->total;
             }
         }
-        if ($invoice->inversed_tax) {
-            $invoice->total = $invoice->net_total;
+        if ($invoice->inversed_tax && $invoice->net_total !== null) {
+            $invoice->total = round((float)$invoice->net_total, 2);
         }
         $this->linkIssuerContact($invoice);
     }

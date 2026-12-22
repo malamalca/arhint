@@ -2907,14 +2907,15 @@ class DocumentsAIToolsEvents implements EventListenerInterface
     private function recalculateInvoiceTotals(string $invoiceId): array
     {
         $locator = TableRegistry::getTableLocator();
+        $invoice = $locator->get('Documents.Invoices')->get($invoiceId, fields: [
+            'id', 'net_total', 'total', 'inversed_tax',
+        ]);
         $items = $locator->get('Documents.InvoicesItems')->find()->where(['invoice_id' => $invoiceId])->all();
         if (
             $items->isEmpty()
             && $locator->get('Documents.InvoicesTaxes')->exists(['invoice_id' => $invoiceId])
         ) {
             // a received invoice is summed from its taxes, which an item does not change
-            $invoice = $locator->get('Documents.Invoices')->get($invoiceId, fields: ['id', 'net_total', 'total']);
-
             return ['net_total' => (float)$invoice->net_total, 'total' => (float)$invoice->total];
         }
 
@@ -2923,7 +2924,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         /** @var \Documents\Model\Entity\InvoicesItem $item */
         foreach ($items as $item) {
             $netTotal += $item->net_total;
-            $total += $item->total;
+            $total += $invoice->inversed_tax ? $item->net_total : $item->total;
         }
         $totals = ['net_total' => round($netTotal, 2), 'total' => round($total, 2)];
         $locator->get('Documents.Invoices')->updateAll($totals, ['id' => $invoiceId]);

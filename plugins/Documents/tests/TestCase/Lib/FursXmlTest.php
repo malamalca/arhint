@@ -101,6 +101,19 @@ class FursXmlTest extends TestCase
         $this->assertEquals(7, $spec['exempt']);
     }
 
+    public function testReverseChargeReportsOnlyTheBase(): void
+    {
+        $invoice = $this->invoice();
+        $invoice->invoices_items = [$invoice->invoices_items[0]];
+        $invoice->inversed_tax = true;
+        $invoice->total = $invoice->net_total = 100;
+        $xml = FursXml::invoice($invoice, $this->confirmation());
+        $this->assertValidAgainstSchema($xml, 'InvoiceRequest');
+        $this->assertStringContainsString('<fu:ReverseVATTaxableAmount>100.00</fu:ReverseVATTaxableAmount>', $xml);
+        $this->assertStringContainsString('<fu:PaymentAmount>100.00</fu:PaymentAmount>', $xml);
+        $this->assertStringNotContainsString('<fu:VAT>', $xml);
+    }
+
     public function testInvoiceRequestMatchesSchema(): void
     {
         $xml = FursXml::invoice($this->invoice(), $this->confirmation());

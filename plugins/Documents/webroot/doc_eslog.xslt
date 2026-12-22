@@ -157,6 +157,12 @@
 						<td>
 							<div id="tax-block-slot" style="float: right; width: 28%;"></div>
 							<table width="70%" class="basics" cellpadding="0" cellspacing="0">
+								<xsl:if test="$obrnjena_davcna_vrednost='true'">
+									<tr>
+										<td width="40%"><b>ID za DDV izdajatelja:</b></td>
+										<td><xsl:value-of select="PodatkiPodjetja[NazivNaslovPodjetja/VrstaPartnerja='II']/ReferencniPodatkiPodjetja[VrstaPodatkaPodjetja='VA']/PodatekPodjetja"/></td>
+									</tr>
+								</xsl:if>
 								<tr>
 									<td width="40%" class="big" style="border-bottom: 1px solid black;"><h1><xsl:value-of select="$TIP_DOKUMENTA"/> št.:</h1></td>
 									<td width="60%" class="big" style="border-bottom: 1px solid black;"><h1><xsl:value-of select="$STEVILKA_RACUNA"/></h1></td>
@@ -245,7 +251,7 @@
 									</td>
 								</tr>
 								<tr>
-									<td width="40%"><b>Obrn. davčna vrednost:</b></td>
+									<td width="40%"><b>Obrnjena davčna obveznost:</b></td>
 									<td width="60%">
 										<xsl:choose>
 											<xsl:when test="$obrnjena_davcna_vrednost='true'">da</xsl:when>
@@ -270,8 +276,8 @@
 									<td valign="top" style="border-right: 1px solid black; border-bottom: 1px solid black;" width="14%" align="right"><b>Cena brez DDV</b></td>
 									<td valign="top" style="border-right: 1px solid black; border-bottom: 1px solid black;" width="9%" align="center"><b>Popust<br />[%]</b></td>
 									<td valign="top" style="border-right: 1px solid black; border-bottom: 1px solid black;" width="9%" align="center"><b>DDV<br />[%]</b></td>
-									<td valign="top" style="border-right: 1px solid black; border-bottom: 1px solid black;" width="14%" align="right"><b>DDV</b></td>
-									<td valign="top" style=" border-bottom: 1px solid black;" width="14%" align="right"><b>Cena z DDV</b></td>
+									<td valign="top" style="border-right: 1px solid black; border-bottom: 1px solid black;" width="14%" align="right"><b>DDV<xsl:if test="$obrnjena_davcna_vrednost='true'"> prejemnika</xsl:if></b></td>
+									<td valign="top" style=" border-bottom: 1px solid black;" width="14%" align="right"><b><xsl:choose><xsl:when test="$obrnjena_davcna_vrednost='true'">Za plačilo</xsl:when><xsl:otherwise>Cena z DDV</xsl:otherwise></xsl:choose></b></td>
 								</tr>
 								<xsl:for-each select="PostavkeRacuna">
 									<xsl:variable name="st_vrstice" select="Postavka/StevilkaVrstice"/>
@@ -370,7 +376,7 @@
 											<tr>
 												<td width="22%" align="right" style="border-bottom: 1px solid black;"><b>Stopnja DDV</b></td>
 												<td width="22%" align="right" style="border-bottom: 1px solid black;"><b>Osnova DDV</b></td>
-												<td width="22%" align="right" style="border-bottom: 1px solid black;"><b>Vrednost DDV</b></td>
+												<td width="22%" align="right" style="border-bottom: 1px solid black;"><b><xsl:choose><xsl:when test="$obrnjena_davcna_vrednost='true'">DDV prejemnika</xsl:when><xsl:otherwise>Vrednost DDV</xsl:otherwise></xsl:choose></b></td>
 												<td width="12%"/>
 											</tr>
 											<xsl:for-each select="PovzetekDavkovRacuna">
@@ -398,7 +404,7 @@
 											</tr>
 											<xsl:for-each select="PoljubnoBesedilo/Besedilo[Tekst1='DAVCNI_TEKST']">
 												<tr>
-													<td colspan="5"><xsl:value-of select="concat(Tekst2, Tekst3, Tekst4, Tekst5)"/></td>
+													<td colspan="5"><b><xsl:value-of select="concat(Tekst2, Tekst3, Tekst4, Tekst5)"/></b></td>
 												</tr>
 											</xsl:for-each>
 											<tr>
@@ -462,13 +468,13 @@
 													<td align="right"><xsl:value-of select="format-number($neobdavceno, '###.###.##0,00', 'dec')"/> €</td>
 												</tr>
 											</xsl:if>
-											<xsl:if test="string-length($zneski_vrednostDDV) &gt; 0">
+											<xsl:if test="string-length($zneski_vrednostDDV) &gt; 0 and $obrnjena_davcna_vrednost!='true'">
 												<tr>
 													<td><b>Vsota zneskov DDV:</b></td>
 													<td align="right"><xsl:value-of select="format-number($zneski_vrednostDDV, '###.###.##0,00', 'dec')"/> €</td>
 												</tr>
 											</xsl:if>
-											<xsl:if test="string-length($zneski_vrednostZDDV) &gt; 0">
+											<xsl:if test="string-length($zneski_vrednostZDDV) &gt; 0 and $obrnjena_davcna_vrednost!='true'">
 												<tr>
 													<td><b>Vsota s popusti in davki:</b></td>
 													<td align="right"><xsl:value-of select="format-number($zneski_vrednostZDDV, '###.###.##0,00', 'dec')"/> €</td>

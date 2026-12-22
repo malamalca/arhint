@@ -2,6 +2,7 @@
     use Cake\Core\Configure;
     use Cake\Utility\Xml;
     use Documents\Lib\DocumentsUpnQr;
+    use Documents\Model\Entity\Invoice;
 
     $transformed = ['IzdaniRacunEnostavni' => [
         'xmlns:ds' => 'http://www.w3.org/2000/09/xmldsig#',
@@ -121,7 +122,16 @@
                 'Tekst2' => 'true',
             ],
             ];
-            $dodatniTextIndex = 6;
+            $notice = mb_str_split(Invoice::REVERSE_CHARGE_NOTICE, 70);
+            $transformed['IzdaniRacunEnostavni']['Racun'][$i]['PoljubnoBesedilo'][7] = [
+                'VrstaBesedila' => 'AAI',
+                'Besedilo' => [
+                    'Tekst1' => 'DAVCNI_TEKST',
+                    'Tekst2' => $notice[0],
+                    'Tekst3' => $notice[1],
+                ],
+            ];
+            $dodatniTextIndex = 7;
         }
 
         foreach ((array)$invoice->documents_links as $link) {
@@ -281,7 +291,7 @@
                         1 => [
                             'VrstaZneskaPostavke' => '38',
                             // ZnesekPostavke :: (cena*količina*znesekpopusta)* (1+davčnastopnja)
-                            'ZnesekPostavke' => $this->Number->format($item->total, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                            'ZnesekPostavke' => $this->Number->format($invoice->inversed_tax ? $item->net_total : $item->total, ['pattern' => '##0.00', 'locale' => 'en-US']),
                         ],
                     ],
                     'CenaPostavke' => [
@@ -328,6 +338,10 @@
                     $j++;
                 }
 
+                if ($invoice->inversed_tax) {
+                    $tax_spec = $invoice->reverseChargeBreakdown();
+                    $total_tax = 0;
+                }
                 foreach ($tax_spec as $vat_id => $vat_data) {
                     $transformed['IzdaniRacunEnostavni']['Racun'][$i]['PovzetekDavkovRacuna'][] = [
                     'DavkiRacuna' => [
@@ -351,7 +365,11 @@
             ////////////////////////////////////////////////////////////////////////////////////////////
             // velja samo za prejete račune
             if (!empty($invoice->invoices_taxes)) {
-                foreach ($invoice->invoices_taxes as $itm) {
+                $taxRows = $invoice->inversed_tax ? array_map(fn($group) => (object)[
+                    'vat_percent' => $group['percent'],
+                    'base' => $group['base'],
+                ], $invoice->reverseChargeBreakdown()) : $invoice->invoices_taxes;
+                foreach ($taxRows as $itm) {
                     $tax = round($itm->base * $itm->vat_percent / 100, 2);
                     $line_total = round($itm->base + $tax, 2);
 
@@ -375,7 +393,7 @@
                     $total_wo_discount += $itm->base;
                     $total_discount += 0;
                     $total_base += $itm->base;
-                    $total_tax += $tax;
+                    $total_tax += $invoice->inversed_tax ? 0 : $tax;
                     $total_grand += $line_total;
                 }
             }
@@ -466,7 +484,7 @@
         }
 
         // upnqr
-        $imageData = DocumentsUpnQr::generateUpnQr($invoice->id);
+        $imageData = DocumentsUpnQr::generateUpnQr($invoice);
         if ($imageData) {
             $base64String = 'data:image/gif;base64,' . base64_encode($imageData);
             $transformed['IzdaniRacunEnostavni']['Racun'][$i]['PoljubnoBesediloRazsirjeno'][] = [

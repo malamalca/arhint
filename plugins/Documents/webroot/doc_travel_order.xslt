@@ -9,7 +9,7 @@
 			<head>
 				<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, minimum-scale=1.0"/>
 				<title>
-					<xsl:value-of select="concat('Travel Order ', No, ' - ', Title)"/>
+					<xsl:value-of select="concat('Potni nalog ', No, ' - ', Title)"/>
 				</title>
 				<style type="text/css">
 					body {
@@ -116,7 +116,7 @@
 			</head>
 			<body>
 				<xsl:if test="Status = 'waiting_approval' or Status = 'waiting_processing'">
-					<div class="draft-watermark">DRAFT</div>
+					<div class="draft-watermark">OSNUTEK</div>
 				</xsl:if>
 				<div id="print-area">
 					<xsl:if test="string-length($header) &gt; 0">
@@ -127,18 +127,18 @@
 
 					<div id="content">
 						<h1 class="doc-title">
-							<xsl:value-of select="concat('Travel Order #', No)"/>
+							<xsl:value-of select="concat('Potni nalog št. ', No)"/>
 						</h1>
 
 						<table class="basics">
 							<tr>
-								<td class="label">Date of Issue:</td>
+								<td class="label">Datum izdaje:</td>
 								<td class="value">
 									<xsl:call-template name="format_date">
 										<xsl:with-param name="date" select="DatIssue"/>
 									</xsl:call-template>
 								</td>
-								<td class="label">Task Date:</td>
+								<td class="label">Datum potovanja:</td>
 								<td class="value">
 									<xsl:call-template name="format_date">
 										<xsl:with-param name="date" select="DatTask"/>
@@ -146,25 +146,35 @@
 								</td>
 							</tr>
 							<tr>
-								<td class="label">Location:</td>
+								<td class="label">Kraj:</td>
 								<td class="value"><xsl:value-of select="Location"/></td>
-								<td class="label">Status:</td>
-								<td class="value"><xsl:value-of select="Status"/></td>
+								<td class="label">Stanje:</td>
+								<td class="value">
+									<xsl:choose>
+										<xsl:when test="Status = 'draft'">Osnutek</xsl:when>
+										<xsl:when test="Status = 'waiting_approval'">Čaka na odobritev</xsl:when>
+										<xsl:when test="Status = 'declined'">Zavrnjen</xsl:when>
+										<xsl:when test="Status = 'approved'">Odobren</xsl:when>
+										<xsl:when test="Status = 'waiting_processing'">Čaka na obračun</xsl:when>
+										<xsl:when test="Status = 'completed'">Zaključen</xsl:when>
+										<xsl:otherwise><xsl:value-of select="Status"/></xsl:otherwise>
+									</xsl:choose>
+								</td>
 							</tr>
 							<tr>
-								<td class="label">Employee:</td>
+								<td class="label">Zaposleni:</td>
 								<td class="value"><xsl:value-of select="Employee"/></td>
-								<td class="label">Taskee:</td>
+								<td class="label">Namen:</td>
 								<td class="value"><xsl:value-of select="Taskee"/></td>
 							</tr>
 							<tr>
-								<td class="label">Departure:</td>
+								<td class="label">Odhod:</td>
 								<td>
 									<xsl:call-template name="format_datetime">
 										<xsl:with-param name="dt" select="Departure"/>
 									</xsl:call-template>
 								</td>
-								<td class="label">Arrival:</td>
+								<td class="label">Prihod:</td>
 								<td>
 									<xsl:call-template name="format_datetime">
 										<xsl:with-param name="dt" select="Arrival"/>
@@ -173,7 +183,7 @@
 							</tr>
 							<xsl:if test="string-length(Vehicle/Registration) &gt; 0 or string-length(Vehicle/Title) &gt; 0">
 								<tr>
-									<td class="label">Vehicle:</td>
+									<td class="label">Vozilo:</td>
 									<td colspan="3">
 										<xsl:value-of select="Vehicle/Title"/>
 										<xsl:if test="string-length(Vehicle/Title) &gt; 0 and string-length(Vehicle/Registration) &gt; 0">
@@ -190,9 +200,9 @@
 							</xsl:if>
 							<xsl:if test="string-length(Advance) &gt; 0">
 								<tr>
-									<td class="label">Advance:</td>
+									<td class="label">Akontacija:</td>
 									<td><xsl:value-of select="Advance"/></td>
-									<td class="label">Advance Date:</td>
+									<td class="label">Datum akontacije:</td>
 									<td>
 										<xsl:call-template name="format_date">
 											<xsl:with-param name="date" select="DatAdvance"/>
@@ -204,13 +214,13 @@
 
 						<!-- DESCRIPTION -->
 					<xsl:if test="string-length(Title) &gt; 0">
-						<h2 class="section-title">Task Description</h2>
+						<h2 class="section-title">Opis naloge</h2>
 						<div class="descript-block">
 							<xsl:value-of select="Title"/>
 						</div>
 					</xsl:if>
 					<xsl:if test="string-length(Descript) &gt; 0">
-						<h2 class="section-title">Route Description</h2>
+						<h2 class="section-title">Opis poti</h2>
 						<div class="descript-block">
 							<xsl:value-of select="Descript" disable-output-escaping="yes"/>
 						</div>
@@ -218,11 +228,11 @@
 
 						<!-- APPROVAL / PROCESSING -->
 					<xsl:if test="string-length(EnteredBy) &gt; 0 or string-length(ApprovedBy) &gt; 0 or string-length(ProcessedBy) &gt; 0">
-						<h2 class="section-title">Workflow</h2>
+						<h2 class="section-title">Potek odobritve</h2>
 						<table class="basics">
 							<xsl:if test="string-length(EnteredBy) &gt; 0">
 								<tr>
-									<td class="label">Entered by:</td>
+									<td class="label">Vnesel:</td>
 									<td>
 										<xsl:value-of select="EnteredBy"/>
 										<xsl:if test="string-length(EnteredAt) &gt; 0">
@@ -236,7 +246,7 @@
 							</xsl:if>
 								<xsl:if test="string-length(ApprovedBy) &gt; 0">
 									<tr>
-										<td class="label">Approved by:</td>
+										<td class="label">Odobril:</td>
 										<td>
 											<xsl:value-of select="ApprovedBy"/>
 											<xsl:if test="string-length(ApprovedAt) &gt; 0">
@@ -250,7 +260,7 @@
 								</xsl:if>
 								<xsl:if test="string-length(ProcessedBy) &gt; 0">
 									<tr>
-										<td class="label">Processed by:</td>
+										<td class="label">Obračunal:</td>
 										<td>
 											<xsl:value-of select="ProcessedBy"/>
 											<xsl:if test="string-length(ProcessedAt) &gt; 0">
@@ -267,16 +277,16 @@
 
 						<!-- MILEAGES (completed only) -->
 						<xsl:if test="Mileages/Mileage">
-							<h2 class="section-title">Mileage</h2>
+							<h2 class="section-title">Kilometrina</h2>
 							<table class="items">
 								<thead>
 									<tr>
-										<th style="width:34%">Route / Description</th>
-										<th style="width:15%">Start</th>
-										<th style="width:15%">End</th>
-										<th class="right" style="width:12%">Distance (km)</th>
-										<th class="right" style="width:12%">Price / km</th>
-										<th class="right" style="width:12%">Total</th>
+										<th style="width:34%">Relacija / opis</th>
+										<th style="width:15%">Začetek</th>
+										<th style="width:15%">Konec</th>
+										<th class="right" style="width:12%">Razdalja (km)</th>
+										<th class="right" style="width:12%">Cena / km</th>
+										<th class="right" style="width:12%">Skupaj</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -304,19 +314,19 @@
 
 						<!-- EXPENSES (completed only) -->
 						<xsl:if test="Expenses/Expense">
-							<h2 class="section-title">Additional Costs</h2>
+							<h2 class="section-title">Drugi stroški</h2>
 							<table class="items">
 								<thead>
 									<tr>
-										<th style="width:22%">Description</th>
-										<th style="width:11%">Type</th>
-										<th style="width:11%">Start</th>
-										<th style="width:11%">End</th>
-										<th class="right" style="width:7%">Qty</th>
-										<th class="right" style="width:8%">Price</th>
-										<th style="width:8%">Currency</th>
-										<th class="right" style="width:11%">Total</th>
-										<th class="right" style="width:11%">Approved</th>
+										<th style="width:22%">Opis</th>
+										<th style="width:11%">Vrsta</th>
+										<th style="width:11%">Začetek</th>
+										<th style="width:11%">Konec</th>
+										<th class="right" style="width:7%">Kol.</th>
+										<th class="right" style="width:8%">Cena</th>
+										<th style="width:8%">Valuta</th>
+										<th class="right" style="width:11%">Skupaj</th>
+										<th class="right" style="width:11%">Odobreno</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -354,31 +364,31 @@
 
 						<!-- TOTALS (completed only) -->
 						<xsl:if test="string-length(Total) &gt; 0">
-							<h2 class="section-title">Totals</h2>
+							<h2 class="section-title">Skupaj</h2>
 							<table class="basics">
 								<xsl:if test="string-length(NetTotal) &gt; 0">
 									<tr>
-										<td class="label">Net Total:</td>
+										<td class="label">Skupaj brez DDV:</td>
 										<td><xsl:value-of select="NetTotal"/></td>
 									</tr>
 								</xsl:if>
 								<tr>
-									<td class="label">Total:</td>
+									<td class="label">Skupaj:</td>
 								<td><xsl:value-of select="Total"/></td>
 							</tr>
 							<xsl:if test="string-length(TotalAdvance) &gt; 0">
 								<tr>
-									<td class="label">Advance:</td>
+									<td class="label">Akontacija:</td>
 									<td><xsl:value-of select="TotalAdvance"/></td>
 								</tr>
 								<tr>
-									<td class="label">Total for Payout:</td>
+									<td class="label">Za izplačilo:</td>
 									<td><strong><xsl:value-of select="TotalPayout"/></strong></td>
 								</tr>
 							</xsl:if>
 							<xsl:if test="string-length(TotalAdvance) = 0">
 								<tr>
-									<td class="label">Total for Payout:</td>
+									<td class="label">Za izplačilo:</td>
 									<td><strong><xsl:value-of select="Total"/></strong></td>
 								</tr>
 							</xsl:if>

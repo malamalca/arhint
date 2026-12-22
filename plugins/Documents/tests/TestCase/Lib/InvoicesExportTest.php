@@ -3,11 +3,16 @@ declare(strict_types=1);
 
 namespace Documents\Test\TestCase\Lib;
 
+use Cake\Http\ServerRequest;
 use Cake\ORM\TableRegistry;
+use Cake\Routing\Router;
 use Cake\TestSuite\TestCase;
 use Documents\Lib\DocumentsSigner;
 use Documents\Lib\InvoicesExport;
 use Documents\Model\Entity\Invoice;
+use Documents\Model\Entity\InvoicesItem;
+use DOMDocument;
+use DOMXPath;
 
 /**
  * Documents\Lib\InvoicesExport Test Case
@@ -62,6 +67,80 @@ class InvoicesExportTest extends TestCase
         }
 
         return $invoice;
+    }
+
+    public function testReverseChargeExports(): void
+    {
+        $invoice = $this->invoice(self::INVOICE_ISSUED);
+        $invoice->issuer->tax_no = 'SI12345678';
+        $invoice->buyer->tax_no = 'SI87654321';
+        foreach (['buyer', 'issuer', 'receiver'] as $field) {
+            $invoice->setDirty($field);
+        }
+        $invoice->inversed_tax = true;
+        $invoice->invoices_items = [
+            new InvoicesItem(['descript' => 'A', 'price' => 100, 'qty' => 2, 'unit' => 'm', 'discount' => 10,
+                'vat_percent' => 22, 'vat_id' => '3e55df84-9fba-4ea7-ba9e-3e6a3f83da0c']),
+            new InvoicesItem(['descript' => 'B', 'price' => 50, 'qty' => 1, 'unit' => 'm', 'discount' => 0,
+                'vat_percent' => 9.5, 'vat_id' => 'e0ef11f0-0d75-4731-a147-9efaf4462e93']),
+        ];
+        $table = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $table->saveOrFail($invoice);
+        $invoice = $table->get($invoice->id, contain: [
+            'DocumentsCounters', 'InvoicesItems', 'Buyers', 'Issuers', 'Receivers',
+        ]);
+        $this->assertTrue($invoice->inversed_tax);
+        $this->assertEquals(230, $invoice->total);
+        $this->assertEquals(230, $invoice->net_total);
+        $export = new InvoicesExport();
+        $html = $export->export('html', [$invoice]);
+        $this->assertStringContainsString(Invoice::REVERSE_CHARGE_NOTICE, $html);
+        foreach (['39,60', '4,75', '230,00', 'SI12345678', 'SI87654321'] as $value) {
+            $this->assertStringContainsString($value, $html);
+        }
+        $this->assertStringNotContainsString('274,35', $html);
+
+        $xml = $export->exportEslog20($invoice);
+        $doc = new DOMDocument();
+        $doc->loadXML($xml);
+        $this->assertTrue($doc->schemaValidate(dirname(__DIR__, 3) . '/webroot/schema/eSLOG20_INVOIC_v200.xsd'));
+        $xpath = new DOMXPath($doc);
+        $xpath->registerNamespace('e', 'urn:eslog:2.00');
+        $this->assertSame(2, $xpath->query('//e:G_SG26/e:G_SG34/e:S_TAX[e:D_5305="AE" and e:C_C243/e:D_5278=0]')->length);
+        $this->assertSame(1, $xpath->query('//e:G_SG52[e:S_TAX/e:D_5305="AE"]')->length);
+        $this->assertSame(2, $xpath->query('//e:G_SG52[e:S_TAX/e:C_C241/e:D_5153="OTH"]')->length);
+        $this->assertStringContainsString(Invoice::REVERSE_CHARGE_NOTICE, $xml);
+        foreach ([79 => 230, 389 => 230, 388 => 230, 9 => 230, 176 => 0] as $code => $amount) {
+            $this->assertEquals($amount, $xpath->evaluate("number(//e:G_SG50//e:C_C516[e:D_5025=$code]/e:D_5004)"));
+        }
+        $this->assertEquals(44.35, $xpath->evaluate('sum(//e:G_SG52//e:C_C516[e:D_5025=124]/e:D_5004)'));
+        $invoice->inversed_tax = false;
+        $table->saveOrFail($invoice);
+        $this->assertEquals(274.35, $invoice->total);
+    }
+
+    public function testReceivedReverseChargeSepa(): void
+    {
+        $invoice = $this->invoice('d0d59a31-6de7-4eb4-8230-ca09113a7fe5');
+        $invoice->inversed_tax = true;
+        $table = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $this->assertFalse($table->save($invoice));
+        $this->assertNotEmpty($invoice->getError('inversed_tax'));
+        $invoice = $this->invoice($invoice->id);
+        $invoice->inversed_tax = true;
+        $invoice->issuer->tax_no = 'SI12345678';
+        $invoice->buyer->tax_no = 'SI87654321';
+        $table->saveOrFail($invoice);
+        $this->assertEquals(100, $invoice->total);
+        $request = Router::getRequest();
+        Router::setRequest((new ServerRequest())->withAttribute('identity', (object)['id' => '1', 'name' => 'Test']));
+        try {
+            $xml = (new InvoicesExport())->export('sepa', [$invoice, $this->invoice(self::INVOICE_ISSUED)]);
+            $this->assertStringContainsString('<InstdAmt Ccy="EUR">100.00</InstdAmt>', $xml);
+            $this->assertStringContainsString('<CtrlSum>453.80</CtrlSum>', $xml);
+        } finally {
+            Router::setRequest($request ?? new ServerRequest());
+        }
     }
 
     /**
