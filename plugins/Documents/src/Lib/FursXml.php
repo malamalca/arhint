@@ -115,6 +115,9 @@ class FursXml
         self::el($doc, $inv, 'PaymentAmount', self::amount($invoice->total));
 
         $taxes = self::el($doc, $inv, 'TaxesPerSeller');
+        if ($invoice->inversed_tax) {
+            self::el($doc, $taxes, 'ReverseVATTaxableAmount', self::amount($invoice->net_total));
+        }
         $spec = self::taxSpecification($invoice);
         foreach ($spec['vat'] as $percent => $vat) {
             $vatEl = self::el($doc, $taxes, 'VAT');
@@ -149,6 +152,9 @@ class FursXml
     public static function taxSpecification(Invoice $invoice): array
     {
         $ret = ['vat' => [], 'exempt' => 0.0, 'nontaxable' => 0.0];
+        if ($invoice->inversed_tax) {
+            return $ret;
+        }
         foreach ((array)$invoice->invoices_items as $item) {
             if (empty($item->vat_id)) {
                 $ret['exempt'] += $item->net_total;

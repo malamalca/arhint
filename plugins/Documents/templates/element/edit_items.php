@@ -142,7 +142,7 @@ foreach ($invoices_items as $k => $item) {
     ];
     $analytics['itm_' . $itmIx++] = '</td>';
 
-    $itemTotal = round(round($item->price * (100 - $item->discount) / 100, 4) * $item->qty, 2);
+    $itemTotal = $item->net_total ?? 0;
     $itemsTotal += $itemTotal;
 
     $analytics['itm_' . $itmIx++] = '<td class="td-invoices-item-total right-align">';
@@ -196,7 +196,7 @@ foreach ($invoices_items as $k => $item) {
 
     $analytics['itm_' . $itmIx++] = '</td>';
 
-    $lineTotal = $itemTotal + round($itemTotal * $item->vat_percent / 100, 2);
+    $lineTotal = $document->inversed_tax ? $itemTotal : ($item->total ?? 0);
     $itemsGrandTotal += $lineTotal;
 
     $analytics['itm_' . $itmIx++] = '<td class="right-align td-invoices-item-line-total">' .

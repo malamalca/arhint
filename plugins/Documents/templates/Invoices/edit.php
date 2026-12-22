@@ -345,7 +345,20 @@ $this->Lil->insertIntoArray($documentEdit['form']['lines'], $documentDates, ['af
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
 // analytics and taxes
-$analytics = [];
+$analytics = [
+    'inversed_tax' => [
+        'method' => 'control',
+        'parameters' => [
+            'inversed_tax', [
+                'id' => 'invoice-inversed-tax',
+                'type' => 'checkbox',
+                'label' => __d('documents', 'Reverse charge for all lines (Article 76.a ZDDV-1)'),
+            ],
+        ],
+    ],
+    'inversed_tax_note' => '<p id="invoice-reverse-charge-note">' .
+        h(\Documents\Model\Entity\Invoice::REVERSE_CHARGE_NOTICE) . '</p>',
+];
 if ($counter->direction == 'received') {
     $analytics['fs_analytics_start'] = '<fieldset>';
     $analytics['fs_analytics_legend'] = sprintf('<legend>%s</legend>', __d('documents', 'Analytics'));
@@ -518,6 +531,9 @@ echo $this->Lil->form($documentEdit, 'Documents.Invoices.edit');
     var pmtDays = <?= (int)$counter->pmt_days ?>;
 
     $(document).ready(function() {
+        $('#invoice-inversed-tax').on('change', function () {
+            $('#invoice-reverse-charge-note').toggle(this.checked);
+        }).trigger('change');
         $("#invoice-tax-table").InvoiceTaxEditor({
             vats: vatLevels
         });

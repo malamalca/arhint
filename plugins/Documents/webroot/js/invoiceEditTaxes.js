@@ -39,47 +39,33 @@ jQuery.fn.InvoiceTaxEditor = function (options) {
     }
 
     this.calculateTaxRow = function (row) {
-        base = parseFloat($('input.invoices-tax-base', row).val());
-        percent = parseFloat($('input.invoices-tax-vat_percent', row).val());
-
-        if (isNaN(base)) {
-            base = 0;
-        }
-        if (isNaN(percent)) {
-            base = 0;
-        }
-
-        var tax = Math.round(base * percent) / 100;
-
-        $('td.td-invoices-tax', row).children('span').html(LilFloatFormat(tax, 2));
-        $('td.td-invoices-tax-total', row).children('span').html(LilFloatFormat(base + tax, 2));
-
         $this.calculateTotalTaxSum();
     }
 
     this.calculateTotalTaxSum = function () {
         var totalBase = 0;
         var totalTax = 0;
+        var reverse = $('#invoice-inversed-tax').is(':checked');
 
         $('tbody:last > tr', $this).each(function () {
-            base = parseFloat($('input.invoices-tax-base', this).val());
-            percent = parseFloat($('input.invoices-tax-vat_percent', this).val());
-
-            if (isNaN(base)) {
-                base = 0;
-            }
-            if (isNaN(percent)) {
-                base = 0;
-            }
+            var base = parseFloat($('input.invoices-tax-base', this).val()) || 0;
+            var percent = parseFloat($('input.invoices-tax-vat_percent', this).val()) || 0;
 
             var tax = Math.round(base * percent) / 100;
+            $('td.td-invoices-tax > span', this).text(LilFloatFormat(tax, 2));
+            $('td.td-invoices-tax-total > span', this).text(LilFloatFormat(reverse ? base : base + tax, 2));
 
             totalTax += tax;
             totalBase += base;
         });
         $('th#invoice-tax-base-total').html(LilFloatFormat(totalBase, 2));
         $('th#invoice-tax-tax-total').html(LilFloatFormat(totalTax, 2));
-        $('th#invoice-tax-grand-total').html(LilFloatFormat(totalBase + totalTax, 2));
+        var payable = reverse ? totalBase : totalBase + totalTax;
+        $('th#invoice-tax-grand-total').text(LilFloatFormat(payable, 2));
+        if (reverse) {
+            $('#invoice-total').val(payable.toFixed(2));
+        }
+        return payable;
     }
 
     this.addInvoiceTaxRow = function () {
@@ -158,4 +144,13 @@ jQuery.fn.InvoiceTaxEditor = function (options) {
     $('a.invoices-tax-remove', this).click($this.onRemoveButtonClick);
 
     $('select.invoices-tax-vat_id').change($this.selectTax);
+    if ($this.length) {
+        $('#invoice-inversed-tax').on('change', function () {
+            $('#invoice-total').prop('readonly', this.checked);
+            $('#invoice-total').val($this.calculateTotalTaxSum().toFixed(2));
+        });
+        if ($('#invoice-inversed-tax').is(':checked')) {
+            $('#invoice-inversed-tax').trigger('change');
+        }
+    }
 }

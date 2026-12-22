@@ -66,6 +66,40 @@ class Invoice extends Entity implements AISerializableInterface
      */
     public const PMT_KIND_PAID = 2;
 
+    public const REVERSE_CHARGE_NOTICE = 'Obrnjena davčna obveznost po 76.a členu ZDDV-1. ' .
+        'DDV obračuna in plača prejemnik. DDV ni vključen v znesek za plačilo.';
+
+    /**
+     * Domestic reverse charge is calculated once per rate, after line discounts.
+     * Issued invoices have items, received invoices have VAT bases.
+     *
+     * @return array<string|int, array{base: float, amount: float, percent: float, title: string}>
+     */
+    public function reverseChargeBreakdown(): array
+    {
+        $groups = [];
+        $received = ($this->documents_counter->direction ?? null) === 'received';
+        $rows = $received ? $this->invoices_taxes : $this->invoices_items;
+        foreach ((array)$rows as $row) {
+            $rate = (float)$row->vat_percent;
+            $key = (string)$rate;
+            $groups[$key] ??= [
+                'percent' => $rate,
+                'base' => 0.0,
+                'title' => (string)$row->vat_title,
+                'amount' => 0.0,
+            ];
+            $groups[$key]['base'] += $received ? (float)$row->base : $row->net_total;
+        }
+        foreach ($groups as $key => $group) {
+            $base = round($group['base'], 2);
+            $groups[$key]['base'] = $base;
+            $groups[$key]['amount'] = round($base * $group['percent'] / 100, 2);
+        }
+
+        return $groups;
+    }
+
     /**
      * Fields that can be mass assigned using newEntity() or patchEntity().
      *
@@ -247,6 +281,7 @@ class Invoice extends Entity implements AISerializableInterface
             'dat_issue' => $this->dat_issue ? (string)$this->dat_issue : null,
             'dat_expire' => $this->dat_expire ? (string)$this->dat_expire : null,
             'net_total' => $this->net_total,
+            'inversed_tax' => (bool)$this->inversed_tax,
             'total' => $this->total,
             'pmt_kind' => $this->pmt_kind,
             'pmt_sepa_type' => $this->pmt_sepa_type,

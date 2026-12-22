@@ -9,7 +9,7 @@ $analytics['tax_' . $taxIx++] =
     sprintf('<th class="right-align">%s</th>', __d('documents', 'VAT [%]')) .
     sprintf('<th class="right-align">%s</th>', __d('documents', 'Base')) .
     sprintf('<th class="right-align">%s</th>', __d('documents', 'Tax')) .
-    sprintf('<th class="right-align">%s</th>', __d('documents', 'Total with Tax')) .
+    sprintf('<th class="right-align">%s</th>', __d('documents', 'Total')) .
     '<th class="center-align">&nbsp;</th>' .
     '</tr></thead>';
 
@@ -112,7 +112,7 @@ foreach ($invoices_taxes as $k => $invoices_tax) {
 
     $taxTotal += $tax;
     $taxBaseTotal += round($invoices_tax->base, 2);
-    $line_total = $tax + round($invoices_tax->base, 2);
+    $line_total = ($document->inversed_tax ? 0 : $tax) + round($invoices_tax->base, 2);
     $taxGrandTotal += $line_total;
 
     $analytics['tax_' . $taxIx++] = '<td class="td-invoices-tax-total right-align">' .

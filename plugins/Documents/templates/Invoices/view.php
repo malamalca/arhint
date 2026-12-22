@@ -370,11 +370,8 @@ $itemsBody = [];
 $itemsTotal = 0;
 $grandTotal = 0;
 foreach ($document->invoices_items as $itm) {
-    $itemsPrice = round($itm->price * $itm->qty, 4);
-    $discount = round($itemsPrice * $itm->discount / 100, 4);
-    $itemTotal = $itemsPrice - $discount;
-
-    $lineTotal = round($itemTotal, 2) + round($itemTotal * $itm->vat_percent / 100, 2);
+    $itemTotal = $itm->net_total;
+    $lineTotal = $document->inversed_tax ? $itemTotal : $itm->total;
     $grandTotal += $lineTotal;
 
     $itemsBody['rows'][] = ['columns' => [
@@ -423,7 +420,7 @@ $items = [
                     ['parameters' => ['class' => 'right-align'], 'html' => __d('documents', 'Discount [%]')],
                     ['parameters' => ['class' => 'right-align'], 'html' => __d('documents', 'Unit Total')],
                     ['parameters' => ['class' => 'right-align'], 'html' => __d('documents', 'Tax [%]')],
-                    ['parameters' => ['class' => 'right-align'], 'html' => __d('documents', 'Total with Tax')],
+                    ['parameters' => ['class' => 'right-align'], 'html' => __d('documents', 'Total')],
                 ],
             ],
         ],
@@ -466,9 +463,19 @@ $taxesBody = [];
 $baseTotal = 0;
 $taxTotal = 0;
 $grandTotal = 0;
-foreach ($document->invoices_taxes as $itm) {
+$taxRows = $document->invoices_taxes;
+if ($document->inversed_tax) {
+    $invoiceView['panels']['reverse_charge'] = '<p><strong>' .
+        h(\Documents\Model\Entity\Invoice::REVERSE_CHARGE_NOTICE) . '</strong></p>';
+    $taxRows = array_map(fn($group) => (object)[
+        'vat_title' => $group['title'],
+        'vat_percent' => $group['percent'],
+        'base' => $group['base'],
+    ], $document->reverseChargeBreakdown());
+}
+foreach ($taxRows as $itm) {
     $tax = round($itm->base * $itm->vat_percent / 100, 2);
-    $lineTotal = round($itm->base + $tax, 2);
+    $lineTotal = $document->inversed_tax ? $itm->base : round($itm->base + $tax, 2);
 
     $taxesBody['rows'][] = ['columns' => [
         'descript' => h($itm->vat_title),
@@ -536,7 +543,7 @@ $taxes = [
     ],
 ];
 
-if ($document->documents_counter->direction == 'received') {
+if ($document->documents_counter->direction == 'received' || $document->inversed_tax) {
     $invoiceView['panels']['vat_title'] = sprintf('<h3>%s</h3>', __d('documents', 'VAT Analytics'));
     $invoiceView['panels']['vat']['id'] = 'invoice-view-tax-table';
     $invoiceView['panels']['vat']['table'] = $taxes;

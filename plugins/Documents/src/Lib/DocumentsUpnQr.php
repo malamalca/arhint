@@ -33,7 +33,7 @@ class DocumentsUpnQr
             'ime_placnika' => mb_substr($invoice->receiver->title ?? '', 0, 33),
             'ulica_placnika' => mb_substr($invoice->receiver->street ?? '', 0, 33),
             'kraj_placnika' => mb_substr($invoice->receiver->city ?? '', 0, 33),
-            'znesek' => sprintf('%011d', $invoice->total * 100),
+            'znesek' => sprintf('%011d', round($invoice->total * 100)),
             'datum_placila' => '',
             'nujno' => '',
             'koda_namena' => $invoice->pmt_sepa_type,

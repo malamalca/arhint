@@ -421,6 +421,20 @@ class DocumentsMcpEvents implements EventListenerInterface
                 ['id'],
             ),
             $this->write(
+                'sync_travel_order_issue_date',
+                'Documents.sync_travel_order_issue_date',
+                'Set the issue date to the trip date',
+                'Copy the existing trip date to the issue date on an editable draft or approved travel order. '
+                . 'Does not change signature, approval timestamps, number, costs or workflow.',
+                [
+                    'id' => $id('Travel order id.'),
+                    'expected_date' => $date('Expected trip date'),
+                    'expected_issue' => $date('Current issue date'),
+                    'expected_status' => ['type' => 'string', 'enum' => ['draft', 'approved']],
+                ],
+                ['id', 'expected_date', 'expected_issue', 'expected_status'],
+            ),
+            $this->write(
                 'update_travel_order',
                 'Documents.update_travel_order',
                 'Update a draft travel order',

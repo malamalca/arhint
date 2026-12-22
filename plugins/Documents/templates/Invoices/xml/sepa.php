@@ -16,7 +16,7 @@
         'MsgId'   => date('Y-m-d') . 'T' . date('G:i:s/u'),
         'CreDtTm' => (new DateTime())->toIso8601String(),                 // creation date time :: 2011-12-10T09:28:24
         'NbOfTxs' => sizeof($invoices),                             // število transakcij v paketu
-        'CtrlSum'   => '123.00',                                    // kontrolna vsota vseh transkacij
+        'CtrlSum' => '0.00',
         'InitgPty' => [                                        // Podatki o iniciatorju plačila.
             'Nm' => $user->name,
             'Id' => [
@@ -30,8 +30,9 @@
         ],
     ];
 
-    $sum = 0;
+    $sumCents = 0;
     foreach ($invoices as $invoice) {
+        $amountCents = (int)round(($invoice->inversed_tax ? $invoice->net_total : $invoice->total) * 100);
         $transformed['Document']['CstmrCdtTrfInitn']['PmtInf'][] = [                       // Označuje začetek opisa plačilnih nalogov. Se lahko večkrat ponovi
             'PmtInfId' => str_replace('-', '', $invoice->id),                                   // Označuje začetek podatkov o identifikaciji plačilnega naloga.
             'PmtMtd'   => 'TRF',                                                                // Način plačila. Možne vrednosti so: • TRF (prenos sredstev) • CHQ (čeki)
@@ -76,7 +77,7 @@
                 'Amt' => [                                                                 // Označuje začetek podatkov za valuto in znesek naloga
                     'InstdAmt' => [                                                        // Valuta in znesek naloga. Podaja se za vse naloge z izjemo prenosa sredstev protivrednosti.
                         '@Ccy' => 'EUR',
-                        '@' => (string)$invoice->total,
+                        '@' => number_format($amountCents / 100, 2, '.', ''),
                     ],
                 ],
                 'ChrgBr' => 'SLEV',                                                             // Plačnik stroškov: • »DEBT«, če je plačnik stroškov nalogodajalec; • »CRED«, če je plačnik stroškov prejemnik; »SHAR«, če so stroški deljeni; »SLEV« za SEPA naloge
@@ -129,10 +130,10 @@
             ],
         ];
 
-        $sum += $invoice->total;
+        $sumCents += $amountCents;
     }
 
-    $transformed['Document']['CstmrCdtTrfInitn']['GrpHdr']['CtrlSum'] =  (string)$sum;
+    $transformed['Document']['CstmrCdtTrfInitn']['GrpHdr']['CtrlSum'] = number_format($sumCents / 100, 2, '.', '');
 
     $XmlObject = Xml::fromArray($transformed, ['format' => 'tags']);
     echo $XmlObject->saveXML();

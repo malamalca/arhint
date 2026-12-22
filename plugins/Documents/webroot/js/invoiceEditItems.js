@@ -39,28 +39,14 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
         $this.recalculateRow(row);
     }
 
-    this.recalculateRow = function (row) {
-        var price = $('input.invoices-item-price', row).val();
-        var discount = $('input.invoices-item-discount', row).val();
-        var qty = $('input.invoices-item-qty', row).val();
-        var tax = parseFloat($('input.invoices-item-vat_percent', row).val());
-        if (!tax) {
-            tax = 0;
-        }
-
-        var itemWithDiscount = Math.round(price * (100 - discount)) / 100;
-        var itemTotal = Math.round(itemWithDiscount * qty * 100) / 100;
-        var taxTotal = Math.round(itemTotal * tax) / 100;
-
-        $('td.td-invoices-item-total', row).children('span').html(LilFloatFormat(itemTotal, 2));
-        $('td.td-invoices-item-line-total', row).children('span').html(LilFloatFormat(itemTotal + taxTotal, 2));
-
-        $this.calculateTotalSum();
+    function rounded(value, factor) {
+        return Math.sign(value) * Math.round(Math.abs(value) * factor + 1e-9) / factor;
     }
 
-    this.calculateTotalSum = function () {
+    this.recalculateRow = this.calculateTotalSum = function () {
         var totalSum = 0;
         var totalLineSum = 0;
+        var reverse = $('#invoice-inversed-tax').is(':checked');
 
         $('#invoice-items-table > tbody:last > tr').each(function () {
             var price = $('input.invoices-item-price', this).val();
@@ -71,12 +57,14 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
                 tax = 0;
             }
 
-            var itemWithDiscount = Math.round(price * (100 - discount)) / 100;
-            var itemTotal = Math.round(itemWithDiscount * qty * 100) / 100;
-            var taxTotal = itemTotal + Math.round(itemTotal * tax) / 100;
+            var gross = rounded(price * qty, 10000);
+            var itemTotal = rounded(gross - rounded(gross * discount / 100, 10000), 100);
+            var lineTotal = reverse ? itemTotal : itemTotal + rounded(itemTotal * tax / 100, 100);
+            $('td.td-invoices-item-total > span', this).text(LilFloatFormat(itemTotal, 2));
+            $('td.td-invoices-item-line-total > span', this).text(LilFloatFormat(lineTotal, 2));
 
             totalSum += itemTotal;
-            totalLineSum += taxTotal;
+            totalLineSum += lineTotal;
         });
         $('#invoice-items-grand-total').html(LilFloatFormat(totalLineSum, 2));
         $('#invoice-items-total').html(LilFloatFormat(totalSum, 2));
@@ -251,4 +239,7 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
     $('a.invoices-item-remove', this).click($this.onRemoveButtonClick);
 
     $('select.invoices-item-vat_id').change($this.selectTax);
+    if ($this.length) {
+        $('#invoice-inversed-tax').on('change', $this.calculateTotalSum);
+    }
 }

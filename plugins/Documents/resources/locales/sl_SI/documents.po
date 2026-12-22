@@ -2756,3 +2756,12 @@ msgstr "Opis poti"
 #: plugins/Documents/templates/TaxPremises/index.php:51
 msgid "Closed"
 msgstr "Zaprt"
+
+msgid "Reverse charge for all lines (Article 76.a ZDDV-1)"
+msgstr "Obrnjena davčna obveznost za vse postavke (76.a člen ZDDV-1)"
+
+msgid "Both seller and buyer need a Slovenian VAT ID (SI and 8 digits)."
+msgstr "Izdajatelj in kupec morata imeti slovenski ID za DDV (SI in 8 števk)."
+
+msgid "Select the applicable VAT rate for every reverse charge line."
+msgstr "Pri vsaki postavki z obrnjeno davčno obveznostjo izberite ustrezno stopnjo DDV."

@@ -285,6 +285,32 @@ class DocumentsMcpEventsTest extends TestCase
         $this->assertTrue($this->callTool('update_invoice', ['id' => $id, 'title' => 'x'], McpGrant::SCOPE_READ)['error']);
     }
 
+    public function testSyncTravelOrderIssueDate(): void
+    {
+        $orders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
+        $id = 'a2b23456-7890-4bcd-8f12-345678901234';
+        $tool = 'sync_travel_order_issue_date';
+        $original = $orders->get($id);
+        $args = [
+            'id' => $id,
+            'expected_status' => 'approved',
+            'expected_date' => $original->dat_task->format('Y-m-d'),
+            'expected_issue' => $original->dat_issue->format('Y-m-d'),
+        ];
+        $this->assertTrue($this->callTool($tool, ['expected_status' => 'draft'] + $args)['error']);
+        $this->assertTrue($this->callTool($tool, $args, McpGrant::SCOPE_READ)['error']);
+        $preview = $this->callTool($tool, $args);
+        $this->assertFalse($preview['error'], $preview['text']);
+        $this->assertEquals($original->dat_issue, $orders->get($id)->dat_issue);
+        $real = $this->callTool($tool, ['dry_run' => false] + $args);
+        $this->assertFalse($real['error'], $real['text']);
+        $after = $orders->get($id);
+        $this->assertEquals($original->dat_task, $after->dat_issue);
+        $this->assertEquals($original->approved_at, $after->approved_at);
+        $this->assertSame($original->no, $after->no);
+        $this->assertSame('approved', $after->status);
+    }
+
     public function testSubmitWithMileageIsAtomic(): void
     {
         $locator = TableRegistry::getTableLocator();

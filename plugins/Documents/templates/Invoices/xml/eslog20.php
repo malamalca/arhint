@@ -1,6 +1,7 @@
 <?php
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Xml;
+use Documents\Model\Entity\Invoice;
 
 $transformed = ['Invoice' => [
     '@xmlns' => 'urn:eslog:2.00',
@@ -9,6 +10,7 @@ $transformed = ['Invoice' => [
 
 $i = 0;
 foreach ((array)$invoices as $invoice) {
+    $reverse = (bool)$invoice->inversed_tax;
     // references: payment reference (PQ) and linked documents as purchase order references (ON)
     $references = [
         0 => [
@@ -221,6 +223,15 @@ foreach ((array)$invoices as $invoice) {
         ],
     ];
 
+    if ($reverse) {
+        $message = &$transformed['Invoice']['M_INVOIC'][$i];
+        $message['S_FTX'] = [
+            $message['S_FTX'],
+            ['D_4451' => 'AGM', 'C_C108' => ['D_4440' => Invoice::REVERSE_CHARGE_NOTICE]],
+        ];
+        unset($message);
+    }
+
     // Optional partner data (e-mail, bank account, registration number) is left out when
     // empty, because the eSlog 2.0 schema does not accept empty elements.
     foreach ($transformed['Invoice']['M_INVOIC'][$i]['G_SG2'] as $partnerKey => $partner) {
@@ -301,7 +312,7 @@ foreach ((array)$invoices as $invoice) {
                         $em = 'C62'; // unit
                 }
 
-                $transformed['Invoice']['M_INVOIC'][$i]['G_SG26'] = [
+                $line = [
                     'S_LIN' => [
                         'D_1082' => $j, // številka vrstice
                     ],
@@ -368,6 +379,19 @@ foreach ((array)$invoices as $invoice) {
                     ],
                 ];
 
+                if ($reverse) {
+                    $base = number_format($item->net_total, 2, '.', '');
+                    $line['S_QTY']['C_C186']['D_6060'] = (string)$item->qty;
+                    $line['G_SG27'] = ['S_MOA' => ['C_C516' => ['D_5025' => '203', 'D_5004' => $base]]];
+                    $line['G_SG29'][0]['S_PRI']['C_C509']['D_5118'] =
+                        number_format($item->price * (1 - $item->discount / 100), 8, '.', '');
+                    $line['G_SG29'][1]['S_PRI']['C_C509']['D_5118'] = (string)$item->price;
+                    $line['G_SG34']['S_TAX']['C_C243']['D_5278'] = '0';
+                    $line['G_SG34']['S_TAX']['D_5305'] = 'AE';
+                    $line['G_SG34']['S_MOA'] = ['C_C516' => ['D_5025' => '125', 'D_5004' => $base]];
+                }
+                $transformed['Invoice']['M_INVOIC'][$i]['G_SG26'][] = $line;
+
                 if (!isset($tax_spec[$item->vat_id])) {
                     $tax_spec[$item->vat_id] = ['base' => 0, 'amount' => 0, 'percent' => 0];
                 }
@@ -381,6 +405,17 @@ foreach ((array)$invoices as $invoice) {
 
                 $j++;
             }
+        }
+    }
+
+    if ($reverse) {
+        // e-SLOG 2.0: one zero-rated VAT/AE group, then OTH per actual domestic rate.
+        $breakdown = $invoice->reverseChargeBreakdown();
+        $total_base = $total_wo_discount = array_sum(array_column($breakdown, 'base'));
+        $total_tax = 0;
+        $tax_spec = [['percent' => 0, 'amount' => 0, 'base' => $total_base]];
+        foreach ($breakdown as $group) {
+            $tax_spec[] = ['type' => 'OTH'] + $group;
         }
     }
 
@@ -454,16 +489,16 @@ foreach ((array)$invoices as $invoice) {
 
     if (isset($tax_spec)) {
         foreach ($tax_spec as $vat_data) {
-            $transformed['Invoice']['M_INVOIC'][$i]['G_SG52'][] = [
+            $summary = [
                 'S_TAX' => [
                     'D_5283' => '7',
                     'C_C241' => [
-                        'D_5153' => 'VAT',
+                        'D_5153' => $vat_data['type'] ?? 'VAT',
                     ],
                     'C_C243' => [
                         'D_5278' => $this->Number->format($vat_data['percent'], ['pattern' => '##0.0', 'locale' => 'en-US']),
                     ],
-                    'D_5305' => 'S',
+                    'D_5305' => $reverse ? 'AE' : 'S',
                 ],
                 'S_MOA' => [
                     0 => [
@@ -480,6 +515,10 @@ foreach ((array)$invoices as $invoice) {
                     ],
                 ],
             ];
+            if (isset($vat_data['type'])) {
+                unset($summary['S_TAX']['D_5305']);
+            }
+            $transformed['Invoice']['M_INVOIC'][$i]['G_SG52'][] = $summary;
         }
     }
 }// foreach document

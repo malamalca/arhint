@@ -671,6 +671,11 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 $currentUser,
             ),
             'Documents.get_travel_order' => $this->executeGetTravelOrder($event, $arguments, $currentUser),
+            'Documents.sync_travel_order_issue_date' => $this->syncTravelOrderIssueDate(
+                $event,
+                $arguments,
+                $currentUser,
+            ),
             'Documents.update_travel_order' => $this->executeUpdateTravelOrder($event, $arguments, $currentUser),
             'Documents.create_travel_order' => $this->executeCreateTravelOrder(
                 $event,
@@ -1950,6 +1955,43 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         ], true);
 
         $event->setResult($travelOrder);
+    }
+
+    /**
+     * @param array<mixed> $arguments Tool arguments.
+     */
+    private function syncTravelOrderIssueDate(Event $event, array $arguments, mixed $currentUser): void
+    {
+        $orders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
+        $result = $orders->getConnection()->transactional(function () use ($orders, $arguments, $currentUser) {
+            $order = $orders->find()->where([
+                'id' => $arguments['id'] ?? '',
+                'owner_id' => $currentUser->get('company_id'),
+                'status IN' => [TravelOrder::STATUS_DRAFT, TravelOrder::STATUS_APPROVED],
+            ])->epilog('FOR UPDATE')->first();
+            if (!$order || !$currentUser->can('edit', $order)
+                || $order->status !== ($arguments['expected_status'] ?? null)
+                || !$order->dat_task || $order->dat_task->format('Y-m-d') !== ($arguments['expected_date'] ?? null)
+                || !$order->dat_issue || $order->dat_issue->format('Y-m-d') !== ($arguments['expected_issue'] ?? null)
+            ) {
+                return false;
+            }
+
+            $previous = $order->dat_issue->format('Y-m-d');
+            $order->dat_issue = $order->dat_task;
+            if (!$orders->save($order, ['associated' => []])) {
+                return false;
+            }
+
+            return [
+                'id' => $order->id,
+                'no' => $order->no,
+                'status' => $order->status,
+                'previous_issue' => $previous,
+                'dat_issue' => $order->dat_issue->format('Y-m-d'),
+            ];
+        });
+        $event->setResult($result ?: ['error' => 'Check order, dates, status and edit permission.']);
     }
 
     /**

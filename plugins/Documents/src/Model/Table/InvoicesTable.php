@@ -150,6 +150,7 @@ class InvoicesTable extends Table
             ->add('dat_approval', 'valid', ['rule' => 'date'])
             ->allowEmptyString('dat_approval')
 
+            ->boolean('inversed_tax')
             ->add('net_total', 'valid', ['rule' => 'decimal'])
             ->allowEmptyString('net_total')
             ->add('total', 'valid', ['rule' => 'decimal'])
@@ -324,6 +325,25 @@ class InvoicesTable extends Table
     {
         //$rules->add($rules->existsIn(['contact_id'], 'Clients'), 'exists', ['errorField' => 'contact_id']);
         $rules->add($rules->existsIn(['counter_id'], 'DocumentsCounters'));
+        $rules->add(function (Invoice $invoice) {
+            if (!$invoice->inversed_tax || !$invoice->isDirty('inversed_tax') &&
+                !$invoice->isDirty('buyer') && !$invoice->isDirty('issuer') &&
+                !$invoice->isDirty('invoices_items') && !$invoice->isDirty('invoices_taxes')
+            ) {
+                return true;
+            }
+            foreach ([$invoice->issuer, $invoice->buyer] as $party) {
+                if (!preg_match('/^SI[0-9]{8}$/D', (string)($party->tax_no ?? ''))) {
+                    return __d('documents', 'Both seller and buyer need a Slovenian VAT ID (SI and 8 digits).');
+                }
+            }
+            $groups = $invoice->reverseChargeBreakdown();
+            if (!$groups || min(array_column($groups, 'percent')) <= 0) {
+                return __d('documents', 'Select the applicable VAT rate for every reverse charge line.');
+            }
+
+            return true;
+        }, 'reverseCharge', ['errorField' => 'inversed_tax']);
 
         return $rules;
     }
@@ -338,19 +358,23 @@ class InvoicesTable extends Table
      */
     public function beforeSave(Event $event, Entity $invoice, ArrayObject $options): void
     {
-        if ($invoice->isDirty('invoices_taxes')) {
+        $toggle = $invoice->isDirty('inversed_tax') && !$invoice->isNew();
+        if ($invoice->isDirty('invoices_taxes') || ($toggle && !empty($invoice->invoices_taxes))) {
             $invoice->net_total = 0;
             foreach ((array)$invoice->invoices_taxes as $tax) {
                 $invoice->net_total += $tax->base;
             }
         }
-        if ($invoice->isDirty('invoices_items')) {
+        if ($invoice->isDirty('invoices_items') || ($toggle && !empty($invoice->invoices_items))) {
             $invoice->net_total = 0;
             $invoice->total = 0;
             foreach ($invoice->invoices_items as $item) {
                 $invoice->net_total += $item->net_total;
                 $invoice->total += $item->total;
             }
+        }
+        if ($invoice->inversed_tax) {
+            $invoice->total = $invoice->net_total;
         }
         $this->linkIssuerContact($invoice);
     }
