@@ -345,20 +345,7 @@ $this->Lil->insertIntoArray($documentEdit['form']['lines'], $documentDates, ['af
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
 // analytics and taxes
-$analytics = [
-    'inversed_tax' => [
-        'method' => 'control',
-        'parameters' => [
-            'inversed_tax', [
-                'id' => 'invoice-inversed-tax',
-                'type' => 'checkbox',
-                'label' => __d('documents', 'Reverse charge for all lines (Article 76.a ZDDV-1)'),
-            ],
-        ],
-    ],
-    'inversed_tax_note' => '<p id="invoice-reverse-charge-note">' .
-        h(\Documents\Model\Entity\Invoice::REVERSE_CHARGE_NOTICE) . '</p>',
-];
+$analytics = [];
 if ($counter->direction == 'received') {
     $analytics['fs_analytics_start'] = '<fieldset>';
     $analytics['fs_analytics_legend'] = sprintf('<legend>%s</legend>', __d('documents', 'Analytics'));
@@ -398,6 +385,18 @@ $this->Lil->insertIntoArray($documentEdit['form']['lines'], $analytics, ['after'
 $paymentDetails = [
     'fs_payment_start' => '<fieldset>',
     'fs_payment_legend' => sprintf('<legend>%s</legend>', __d('documents', 'Payment')),
+    'inversed_tax' => [
+        'method' => 'control',
+        'parameters' => [
+            'inversed_tax', [
+                'id' => 'invoice-inversed-tax',
+                'type' => 'checkbox',
+                'label' => __d('documents', 'Reverse charge for all lines (Article 76.a ZDDV-1)'),
+            ],
+        ],
+    ],
+    'inversed_tax_note' => '<p id="invoice-reverse-charge-note">' .
+        h(\Documents\Model\Entity\Invoice::REVERSE_CHARGE_NOTICE) . '</p>',
     'pmt_kind' => [
         'method' => 'control',
         'parameters' => [

@@ -46,6 +46,9 @@
                     }
 
                     .bold { font-weight: bold; }
+                    #print-area.reverse-charge td, #print-area.reverse-charge b { font-size: 10.5pt; }
+                    #print-area.reverse-charge .narocnik .davcna { padding-top: 0; }
+                    #print-area.reverse-charge tr { page-break-inside: avoid; }
                 </style>
 			</head>
 			<body>
@@ -94,6 +97,9 @@
 				</xsl:variable>
 
 				<div id="print-area">
+                    <xsl:if test="$obrnjena_davcna_vrednost='true'">
+                        <xsl:attribute name="class">reverse-charge</xsl:attribute>
+                    </xsl:if>
 				    <xsl:if test="string-length($header) &gt; 0">
 				        <div id="header1"><xsl:value-of select="$header" disable-output-escaping="yes" /></div>
 				    </xsl:if>
@@ -104,7 +110,23 @@
     				</tr>
           <tr>
             <td id="narocnik-wrapper" valign="top">
+              <xsl:if test="$obrnjena_davcna_vrednost='true'">
+                <xsl:variable name="issuer" select="PodatkiPodjetja[NazivNaslovPodjetja/VrstaPartnerja='II']"/>
+                <div style="float:right; width:40%; line-height:1.45">
+                  <b>Izdajatelj</b><br/>
+                  <xsl:for-each select="$issuer/NazivNaslovPodjetja">
+                    <xsl:value-of select="normalize-space(NazivPartnerja)"/><br/>
+                    <xsl:value-of select="normalize-space(Ulica)"/><br/>
+                    <xsl:value-of select="concat(PostnaStevilka, ' ', Kraj)"/><br/>
+                  </xsl:for-each>
+                  ID za DDV: <xsl:value-of select="$issuer/ReferencniPodatkiPodjetja[VrstaPodatkaPodjetja='VA']/PodatekPodjetja"/>
+                </div>
+              </xsl:if>
               <table width="70%" class="narocnik" cellpadding="0" cellspacing="0">
+                <xsl:if test="$obrnjena_davcna_vrednost='true'">
+                  <xsl:attribute name="width">58%</xsl:attribute>
+                  <tr><td colspan="2"><b>Kupec</b></td></tr>
+                </xsl:if>
                 <tr>
                 	<td colspan="2"><xsl:value-of select="$narocnik_naziv_1"/></td>
                 </tr>
@@ -157,12 +179,6 @@
 						<td>
 							<div id="tax-block-slot" style="float: right; width: 28%;"></div>
 							<table width="70%" class="basics" cellpadding="0" cellspacing="0">
-								<xsl:if test="$obrnjena_davcna_vrednost='true'">
-									<tr>
-										<td width="40%"><b>ID za DDV izdajatelja:</b></td>
-										<td><xsl:value-of select="PodatkiPodjetja[NazivNaslovPodjetja/VrstaPartnerja='II']/ReferencniPodatkiPodjetja[VrstaPodatkaPodjetja='VA']/PodatekPodjetja"/></td>
-									</tr>
-								</xsl:if>
 								<tr>
 									<td width="40%" class="big" style="border-bottom: 1px solid black;"><h1><xsl:value-of select="$TIP_DOKUMENTA"/> št.:</h1></td>
 									<td width="60%" class="big" style="border-bottom: 1px solid black;"><h1><xsl:value-of select="$STEVILKA_RACUNA"/></h1></td>
@@ -248,15 +264,6 @@
 										<xsl:if test="$NACIN_PLACILA = '1'">Račun bo plačan preko direktne obremenitve in ga ni potrebno plačati</xsl:if>
 										<xsl:if test="$NACIN_PLACILA = '2'">Račun je bil že plačan</xsl:if>
 										<xsl:if test="$NACIN_PLACILA = '3'">Drugo/ni možnosti plačila</xsl:if>
-									</td>
-								</tr>
-								<tr>
-									<td width="40%"><b>Obrnjena davčna obveznost:</b></td>
-									<td width="60%">
-										<xsl:choose>
-											<xsl:when test="$obrnjena_davcna_vrednost='true'">da</xsl:when>
-											<xsl:otherwise>ne</xsl:otherwise>
-										</xsl:choose>
 									</td>
 								</tr>
 							</table>
@@ -404,7 +411,7 @@
 											</tr>
 											<xsl:for-each select="PoljubnoBesedilo/Besedilo[Tekst1='DAVCNI_TEKST']">
 												<tr>
-													<td colspan="5"><b><xsl:value-of select="concat(Tekst2, Tekst3, Tekst4, Tekst5)"/></b></td>
+													<td colspan="5" style="page-break-inside:avoid"><b><xsl:value-of select="concat(Tekst2, Tekst3, Tekst4, Tekst5)"/></b></td>
 												</tr>
 											</xsl:for-each>
 											<tr>

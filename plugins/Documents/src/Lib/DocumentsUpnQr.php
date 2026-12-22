@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Documents\Lib;
 
+use Cake\ORM\TableRegistry;
 use Documents\Model\Entity\Invoice;
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel;
@@ -13,11 +14,17 @@ class DocumentsUpnQr
     /**
      * Generates UpnQr code for specified document
      *
-     * @param \Documents\Model\Entity\Invoice $invoice Invoice with issuer and receiver.
+     * @param \Documents\Model\Entity\Invoice|string $invoice Invoice with issuer and receiver, or its ID.
+     * @param float|null $amount Current payable amount, including unsaved edits in a preview.
      * @return string
      */
-    public static function generateUpnQr(Invoice $invoice): string
+    public static function generateUpnQr(Invoice|string $invoice, ?float $amount = null): string
     {
+        if (is_string($invoice)) {
+            $invoice = TableRegistry::getTableLocator()->get('Documents.Invoices')
+                ->get($invoice, contain: ['Receivers', 'Issuers']);
+        }
+        $amount ??= (float)($invoice->inversed_tax ? $invoice->net_total : $invoice->total);
         $qrDelim = chr(10);
         $qrData = [
             'vodilni_slog' => 'UPNQR',
@@ -28,7 +35,7 @@ class DocumentsUpnQr
             'ime_placnika' => mb_substr($invoice->receiver->title ?? '', 0, 33),
             'ulica_placnika' => mb_substr($invoice->receiver->street ?? '', 0, 33),
             'kraj_placnika' => mb_substr($invoice->receiver->city ?? '', 0, 33),
-            'znesek' => sprintf('%011d', round(($invoice->inversed_tax ? $invoice->net_total : $invoice->total) * 100)),
+            'znesek' => sprintf('%011d', round($amount * 100)),
             'datum_placila' => '',
             'nujno' => '',
             'koda_namena' => $invoice->pmt_sepa_type,

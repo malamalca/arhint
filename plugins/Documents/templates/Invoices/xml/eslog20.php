@@ -392,16 +392,15 @@ foreach ((array)$invoices as $invoice) {
                 }
                 $transformed['Invoice']['M_INVOIC'][$i]['G_SG26'][] = $line;
 
-                if (!isset($tax_spec[$item->vat_id])) {
-                    $tax_spec[$item->vat_id] = ['base' => 0, 'amount' => 0, 'percent' => 0];
+                if (!$reverse) {
+                    $key = (string)$item->vat_id;
+                    $tax_spec[$key] ??= ['base' => 0, 'amount' => 0, 'percent' => $item->vat_percent];
+                    $tax_spec[$key]['base'] += $item->net_total;
+                    $tax_spec[$key]['amount'] += $item->tax_total;
+                    $total_wo_discount += $item->items_total;
+                    $total_base += $item->net_total;
+                    $total_tax += $item->tax_total;
                 }
-                $tax_spec[$item->vat_id]['base'] += $item->net_total;
-                $tax_spec[$item->vat_id]['amount'] += $item->tax_total;
-                $tax_spec[$item->vat_id]['percent'] = $item->vat_percent;
-
-                $total_wo_discount += $item->items_total;
-                $total_base += $item->net_total;
-                $total_tax += $item->tax_total;
 
                 $j++;
             }

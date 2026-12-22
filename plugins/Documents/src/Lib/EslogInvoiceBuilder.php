@@ -28,6 +28,7 @@ class EslogInvoiceBuilder
     ): Invoice {
         // Apply invoice header fields
         $invoiceData = $importData['invoice'] ?? [];
+        $document->inversed_tax = !empty($invoiceData['inversed_tax']);
 
         if (!empty($invoiceData['no'])) {
             $document->no = $invoiceData['no'];
@@ -159,6 +160,21 @@ class EslogInvoiceBuilder
 
             $document->invoices_items = $invoiceItems;
 
+            if ($document->inversed_tax && $counterDirection === 'received') {
+                // Received invoices store the declared OTH bases, independent of line attribution.
+                $taxGroups = [];
+                foreach ($importData['reverse_charge_bases'] as $rate => $base) {
+                    $vat = $this->_findVatByPercent($vatLevels, (float)$rate);
+                    $taxGroups[] = [
+                        'vat_percent' => (float)$rate,
+                        'vat_title' => $vat?->descript,
+                        'vat_id' => $vat?->id,
+                        'base' => $base,
+                    ];
+                }
+                $netTotal = array_sum($importData['reverse_charge_bases']);
+            }
+
             $invoicesTaxes = [];
             foreach ($taxGroups as $group) {
                 $invoicesTaxes[] = $InvoicesTaxes->newEntity($group);
@@ -166,7 +182,7 @@ class EslogInvoiceBuilder
             $document->invoices_taxes = $invoicesTaxes;
 
             $document->net_total = round($netTotal, 2);
-            $document->total = round($totalWithVat, 2);
+            $document->total = $document->inversed_tax ? $document->net_total : round($totalWithVat, 2);
         }
 
         // For received invoices with taxes section instead of items

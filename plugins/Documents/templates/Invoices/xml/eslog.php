@@ -322,25 +322,23 @@
                     ],
                     ];
 
-                    if (!isset($tax_spec[$item->vat_id])) {
-                        $tax_spec[$item->vat_id] = ['base' => 0, 'amount' => 0, 'percent' => 0];
+                    if (!$invoice->inversed_tax) {
+                        $key = (string)$item->vat_id;
+                        $tax_spec[$key] ??= ['base' => 0, 'amount' => 0, 'percent' => $item->vat_percent];
+                        $tax_spec[$key]['base'] += $item->net_total;
+                        $tax_spec[$key]['amount'] += $item->tax_total;
+                        $total_tax += $item->tax_total;
                     }
-                    $tax_spec[$item->vat_id]['base'] += $item->net_total;
-                    $tax_spec[$item->vat_id]['amount'] += $item->tax_total;
-                    $tax_spec[$item->vat_id]['percent'] = $item->vat_percent;
 
                     $total_wo_discount += $item->items_total;
                     $total_discount += $item->discount_total;
                     $total_base += $item->net_total;
-                    $total_tax += $item->tax_total;
-                    $total_grand += $item->total;
 
                     $j++;
                 }
 
                 if ($invoice->inversed_tax) {
                     $tax_spec = $invoice->reverseChargeBreakdown();
-                    $total_tax = 0;
                 }
                 foreach ($tax_spec as $vat_id => $vat_data) {
                     $transformed['IzdaniRacunEnostavni']['Racun'][$i]['PovzetekDavkovRacuna'][] = [
@@ -484,7 +482,7 @@
         }
 
         // upnqr
-        $imageData = DocumentsUpnQr::generateUpnQr($invoice);
+        $imageData = DocumentsUpnQr::generateUpnQr($invoice, $invoice->inversed_tax ? $total_base : null);
         if ($imageData) {
             $base64String = 'data:image/gif;base64,' . base64_encode($imageData);
             $transformed['IzdaniRacunEnostavni']['Racun'][$i]['PoljubnoBesediloRazsirjeno'][] = [

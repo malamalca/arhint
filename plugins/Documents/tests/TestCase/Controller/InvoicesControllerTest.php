@@ -1152,11 +1152,14 @@ class InvoicesControllerTest extends TestCase
     public function testEditPaymentReferenceFields()
     {
         $this->login(USER_ADMIN);
+        $reverseChargeField = '~<legend>' . preg_quote(__d('documents', 'Payment'), '~') .
+            '</legend>(?:(?!</fieldset>).)*<input[^>]*id="invoice-inversed-tax"~s';
 
         // a new issued document gets its reference from the counter on save
         $this->get('/documents/invoices/edit?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89');
         $this->assertResponseOk();
         $this->assertResponseNotContains('name="pmt_type"');
+        $this->assertMatchesRegularExpression($reverseChargeField, (string)$this->_response->getBody());
         $this->assertResponseNotContains('name="pmt_module"');
         $this->assertResponseNotContains('name="pmt_ref"');
 
@@ -1169,6 +1172,8 @@ class InvoicesControllerTest extends TestCase
         // a received document keeps the fields, its reference is the issuer\'s
         $this->get('/documents/invoices/edit?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc88');
         $this->assertResponseOk();
+        $this->assertMatchesRegularExpression($reverseChargeField, (string)$this->_response->getBody());
+        $this->assertResponseContains('id="invoice-total"');
         $this->assertResponseContains('name="pmt_type"');
         $this->assertResponseContains('name="pmt_module"');
         $this->assertResponseContains('name="pmt_ref"');

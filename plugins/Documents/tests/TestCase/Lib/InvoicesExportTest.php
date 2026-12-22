@@ -8,6 +8,7 @@ use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
 use Cake\TestSuite\TestCase;
 use Documents\Lib\DocumentsSigner;
+use Documents\Lib\EslogImport;
 use Documents\Lib\InvoicesExport;
 use Documents\Model\Entity\Invoice;
 use Documents\Model\Entity\InvoicesItem;
@@ -64,6 +65,7 @@ class InvoicesExportTest extends TestCase
             $client->city = 'Ljubljana';
             $client->zip = '1000';
             $client->iban = 'SI56020170014356205';
+            $client->bic = 'LJBASI2X';
         }
 
         return $invoice;
@@ -114,6 +116,11 @@ class InvoicesExportTest extends TestCase
             $this->assertEquals($amount, $xpath->evaluate("number(//e:G_SG50//e:C_C516[e:D_5025=$code]/e:D_5004)"));
         }
         $this->assertEquals(44.35, $xpath->evaluate('sum(//e:G_SG52//e:C_C516[e:D_5025=124]/e:D_5004)'));
+        $parsed = (new EslogImport())->parse($xml);
+        $this->assertTrue($parsed['invoice']['inversed_tax']);
+        $this->assertEquals([22 => 180, '9.5' => 50], $parsed['reverse_charge_bases']);
+        $this->assertEqualsCanonicalizing([22, 9.5], array_column($parsed['items'], 'vat_percent'));
+        $this->assertEquals([0, 0], array_column($parsed['items'], 'discount'));
         $invoice->inversed_tax = false;
         $table->saveOrFail($invoice);
         $this->assertEquals(274.35, $invoice->total);
@@ -138,6 +145,9 @@ class InvoicesExportTest extends TestCase
             $xml = (new InvoicesExport())->export('sepa', [$invoice, $this->invoice(self::INVOICE_ISSUED)]);
             $this->assertStringContainsString('<InstdAmt Ccy="EUR">100.00</InstdAmt>', $xml);
             $this->assertStringContainsString('<CtrlSum>453.80</CtrlSum>', $xml);
+            $doc = new DOMDocument();
+            $doc->loadXML($xml);
+            $this->assertTrue($doc->schemaValidate(dirname(__DIR__, 3) . '/webroot/schema/pain.001.001.03.xsd'));
         } finally {
             Router::setRequest($request ?? new ServerRequest());
         }

@@ -107,8 +107,51 @@ class EslogImport
 
         // Parse line items
         $result['items'] = $this->parseItems($mInvoic);
+        $reverseLines = array_filter($result['items'], fn($line) => ($line['vat_category'] ?? '') === 'AE');
+        if ($reverseLines) {
+            $groups = $this->reverseChargeBases($mInvoic);
+            if (count($reverseLines) !== count($result['items']) || !$groups) {
+                $this->lastError = 'Reverse charge requires a domestic invoice with AE lines and OTH tax bases.';
+
+                return null;
+            }
+            $result['invoice']['inversed_tax'] = true;
+            $result['reverse_charge_bases'] = $groups;
+            // AE lines carry 0%. Never guess a rate if the OTH totals cannot identify it.
+            foreach ($result['items'] as $index => $line) {
+                $base = round($line['qty'] * $line['price'], 2);
+                $matches = count($groups) === 1 ? $groups : array_filter(
+                    $groups,
+                    fn($amount) => count($groups) === count($reverseLines) && abs($amount - $base) < 0.005,
+                );
+                $result['items'][$index]['vat_percent'] = count($matches) === 1 ? (float)key($matches) : 0;
+            }
+        }
 
         return $result;
+    }
+
+    /**
+     * @param array<string, mixed> $message e-SLOG invoice.
+     * @return array<int|string, float> Bases indexed by the recipient's VAT rate.
+     */
+    private function reverseChargeBases(array $message): array
+    {
+        $groups = [];
+        foreach ($this->normalizeArray($message['G_SG52'] ?? []) as $group) {
+            $tax = $group['S_TAX'] ?? [];
+            $rate = (float)($tax['C_C243']['D_5278'] ?? 0);
+            if (($tax['C_C241']['D_5153'] ?? '') !== 'OTH' || $rate <= 0) {
+                continue;
+            }
+            foreach ($this->normalizeArray($group['S_MOA'] ?? []) as $amount) {
+                if (($amount['C_C516']['D_5025'] ?? '') === '125') {
+                    $groups[(string)$rate] = (float)$amount['C_C516']['D_5004'];
+                }
+            }
+        }
+
+        return $groups;
     }
 
     /**
@@ -532,6 +575,10 @@ class EslogImport
                 // Tax category from D_5305
                 if (!empty($tax['D_5305'])) {
                     $item['vat_category'] = (string)$tax['D_5305'];
+                    if ($item['vat_category'] === 'AE') {
+                        // AAA is already the discounted unit price. AAB is the original unit price.
+                        $item['discount'] = 0;
+                    }
                 }
             }
 
