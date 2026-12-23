@@ -84,7 +84,9 @@ class SenderAdaptersTest extends TestCase
             $this->assertStringContainsString('ref-123', $payload);
             if ($kind === 'ses') {
                 $data = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
+                $this->assertArrayNotHasKey('FromEmailAddress', $data);
                 $payload = base64_decode($data['Content']['Raw']['Data']);
+                $this->assertStringContainsString('From: News <sender@example.org>', $payload);
             }
             $this->assertStringContainsString('recipient@example.org', $payload);
             $this->assertStringContainsString('reply@example.org', $payload);

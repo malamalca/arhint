@@ -648,7 +648,7 @@ class CampaignSender
         if ($provider === false) {
             throw new SendException(__d('marketing', 'The provider of the campaign is inactive.'));
         }
-        $unsubscribeUrl = Tracking::baseUrl() . '/marketing/t/u/test';
+        $unsubscribeUrl = Tracking::unsubscribeUrl(Tracking::TEST_MESSAGE);
         $renderer = $this->renderer($campaign);
         $rendered = $renderer->render(
             ['email' => $email, 'name' => null],

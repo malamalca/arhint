@@ -92,6 +92,12 @@ class CampaignRendererTest extends TestCase
             "Title\n\nLine\u{a0}one\ntwo\n\n- a\n- b\n\nLink (https://example.com/?a=1&b=2) https://e.com",
             $text,
         );
+
+        // Templates from a form have CRLF line ends and spacer cells with a no-break space.
+        $html = "<table>\n<tr>\n<td>&nbsp;</td>\n</tr>\n</table>\n<p>A</p>\n<table>\n<tr>\n<td> &nbsp; </td>\n</tr>\n"
+            . "</table>\n\n<p>B&nbsp;</p>\n<p>&nbsp;</p>";
+        $this->assertSame("A\n\nB", CampaignRenderer::toText($html));
+        $this->assertSame("A\n\nB", CampaignRenderer::toText(str_replace("\n", "\r\n", $html)));
     }
 
     /**

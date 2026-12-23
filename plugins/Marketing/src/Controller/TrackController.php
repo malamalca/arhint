@@ -95,6 +95,15 @@ class TrackController extends BaseController
         if (!Tracking::verify($sig, 'u', $messageId)) {
             throw new NotFoundException();
         }
+        // A test has no message record and nobody to unsubscribe.
+        if ($messageId === Tracking::TEST_MESSAGE) {
+            if ($this->getRequest()->getData('List-Unsubscribe') === 'One-Click') {
+                return $this->getResponse()->withStringBody('OK');
+            }
+            $this->set(['test' => true, 'done' => false, 'email' => '']);
+
+            return null;
+        }
         /** @var \Marketing\Model\Entity\MarketingMessage|null $message */
         $message = $this->fetchTable('Marketing.MarketingMessages')->find()
             ->contain(['Subscribers'])
@@ -127,7 +136,8 @@ class TrackController extends BaseController
         }
 
         $email = $message->email;
-        $this->set(compact('done', 'email'));
+        $test = false;
+        $this->set(compact('test', 'done', 'email'));
 
         return null;
     }

@@ -30,8 +30,8 @@ class SesSender implements SenderInterface
     {
         $region = $this->credentials['region'] ?? 'eu-central-1';
         $url = sprintf('https://email.%s.amazonaws.com/v2/email/outbound-emails', $region);
+        // No FromEmailAddress: the sender with its name comes from the From header of the raw message.
         $payload = [
-            'FromEmailAddress' => $email->fromEmail,
             'Destination' => ['ToAddresses' => [$email->toEmail]],
             'Content' => ['Raw' => ['Data' => base64_encode($email->toMime())]],
         ];

@@ -174,8 +174,11 @@ class CampaignRenderer
         $text = (string)preg_replace('#<li\b[^>]*>#i', '- ', $text);
         $text = (string)preg_replace('#</li>#i', "\n", $text);
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
         $text = (string)preg_replace('/[ \t]+/', ' ', $text);
-        $text = (string)preg_replace('/ *\n */', "\n", $text);
+        // Spacer cells of templates hold only a no-break space (C2 A0 in UTF-8).
+        $text = (string)preg_replace('/(?: |\xC2\xA0)*(?:\n|\z)(?: |\xC2\xA0)*/', "\n", $text);
+        $text = (string)preg_replace('/\A(?: |\xC2\xA0)+/', '', $text);
         $text = (string)preg_replace("/\n{3,}/", "\n\n", $text);
 
         return trim($text);

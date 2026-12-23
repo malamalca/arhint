@@ -3,11 +3,15 @@
  * Confirmation of the unsubscribe.
  *
  * @var \App\View\AppView $this
+ * @var bool $test
  * @var bool $done
  * @var string $email
  */
 ?>
-<?php if ($done) : ?>
+<?php if ($test) : ?>
+    <h1><?= __d('marketing', 'Unsubscribe') ?></h1>
+    <p><?= __d('marketing', 'This is the link of a test e-mail. Nobody has been unsubscribed.') ?></p>
+<?php elseif ($done) : ?>
     <h1><?= __d('marketing', 'You have unsubscribed') ?></h1>
     <p><?= __d('marketing', '{0} will receive no more e-mails of this kind.', '<b>' . h($email) . '</b>') ?></p>
 <?php else : ?>

@@ -322,6 +322,20 @@ class MarketingControllersTest extends TestCase
         $this->assertRedirect('https://example.com/a?x=1&y=2');
         $this->get($path . 'x');
         $this->assertResponseCode(404);
+
+        $unsubscribe = Tracking::unsubscribeUrl(Tracking::TEST_MESSAGE);
+        $this->assertSame('<' . $unsubscribe . '>', $this->sender->sent[0]->headers['List-Unsubscribe']);
+        $this->assertStringContainsString($unsubscribe, $this->sender->sent[0]->html);
+        $path = (string)parse_url($unsubscribe, PHP_URL_PATH);
+        $this->get($path);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('<form');
+        $this->post($path, ['List-Unsubscribe' => 'One-Click']);
+        $this->assertResponseOk();
+        $this->get($path . 'x');
+        $this->assertResponseCode(404);
+        $this->assertSame(0, $tables->get('Marketing.MarketingSubscribers')->find()
+            ->where(['status_reason IN' => ['one-click', 'link']])->count());
         foreach (['MarketingMessages', 'MarketingLinks', 'MarketingClicks'] as $table) {
             $this->assertSame(0, $tables->get('Marketing.' . $table)->find()->count());
         }
@@ -507,14 +521,15 @@ class MarketingControllersTest extends TestCase
         $this->post($url, $body);
         $this->assertResponseCode(403);
         $this->configureSns();
-        foreach ([
+        $invalidBodies = [
             $message,
             json_encode(['Type' => 'Notification', 'Message' => $message, 'TopicArn' => self::TOPIC]),
             json_encode($this->signedSns($fields + ['TopicArn' => self::TOPIC . '-other'])),
             json_encode(['Subject' => 'changed'] + $signed),
             json_encode(['SigningCertURL' => 'https://example.org/cert.pem'] + $signed),
             json_encode(['SignatureVersion' => '3'] + $signed),
-        ] as $invalid) {
+        ];
+        foreach ($invalidBodies as $invalid) {
             $this->post($url, $invalid);
             $this->assertResponseCode(403);
         }
@@ -550,11 +565,12 @@ class MarketingControllersTest extends TestCase
         ];
         $signed = $this->signedSns($fields);
         $this->configRequest(['headers' => ['Content-Type' => 'text/plain']]);
-        foreach ([
+        $invalidConfirmations = [
             ['Token' => 'changed'] + $signed,
             $this->signedSns($fields + ['TopicArn' => self::TOPIC . '-other']),
             $this->signedSns(['SubscribeURL' => 'https://example.org/?Action=ConfirmSubscription'] + $fields),
-        ] as $invalid) {
+        ];
+        foreach ($invalidConfirmations as $invalid) {
             $this->post($url, (string)json_encode($invalid));
             $this->assertResponseCode(403);
         }

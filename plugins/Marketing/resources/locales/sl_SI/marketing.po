@@ -759,3 +759,6 @@ msgstr "Ime oznake"
 
 msgid "Subscribers added to the new tag: {0}."
 msgstr "Število naročnikov z novo oznako: {0}."
+
+msgid "This is the link of a test e-mail. Nobody has been unsubscribed."
+msgstr "To je povezava iz testnega sporočila. Nihče ni bil odjavljen."

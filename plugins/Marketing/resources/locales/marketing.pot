@@ -896,3 +896,6 @@ msgstr ""
 
 msgid "Subscribers added to the new tag: {0}."
 msgstr ""
+
+msgid "This is the link of a test e-mail. Nobody has been unsubscribed."
+msgstr ""
