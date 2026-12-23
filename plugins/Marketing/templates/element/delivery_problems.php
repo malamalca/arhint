@@ -30,6 +30,10 @@ $details = __('Details');
     <tbody>
         <?php foreach ($errors as $message) :
             $detail = trim((string)$message->error);
+            $reason = trim((string)$message->subscriber?->status_reason);
+            if ($detail === '' && $reason !== '') {
+                $detail = __d('marketing', 'Subscriber status reason') . "\n" . $reason;
+            }
             $status = $statuses[$message->status] ?? $message->status;
             ?>
             <tr>

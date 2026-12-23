@@ -235,6 +235,48 @@ class MarketingControllersTest extends TestCase
     /**
      * @return void
      */
+    public function testLegacyDeliveryReason(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $messages = $tables->get('Marketing.MarketingMessages');
+        $subscribers = $tables->get('Marketing.MarketingSubscribers');
+        $message = $messages->saveOrFail($messages->newEntity([
+            'campaign_id' => MARKETING_CAMPAIGN_1,
+            'subscriber_id' => MARKETING_SUBSCRIBER_1,
+            'email' => 'ana@example.com',
+            'status' => 'bounced',
+        ]));
+        $subscriber = ['id' => MARKETING_SUBSCRIBER_1];
+        $subscribers->updateAll([
+            'status' => 'bounced', 'status_reason' => 'SES bounce smtp; 550 <ana@example.com> User unknown',
+        ], $subscriber);
+        $url = '/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1;
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseContains(__d('marketing', 'Subscriber status reason'));
+        $this->assertResponseContains('550 &lt;ana@example.com&gt; User unknown');
+        $this->assertNull($messages->get($message->id)->error);
+
+        $messages->updateAll(['error' => 'Original report'], ['id' => $message->id]);
+        $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest']]);
+        $this->get($url . '?email=ana');
+        $this->assertResponseContains('data-error="Original report"');
+        $this->assertResponseNotContains('User unknown');
+
+        $messages->updateAll(['error' => null], ['id' => $message->id]);
+        $subscribers->updateAll(['email' => 'changed@example.com'], $subscriber);
+        $this->get($url);
+        $this->assertResponseContains(__d('marketing', 'No error message available.'));
+        $this->assertResponseNotContains('User unknown');
+        $subscribers->updateAll(['email' => 'ana@example.com', 'status' => 'complained'], $subscriber);
+        $this->get($url);
+        $this->assertResponseNotContains('User unknown');
+    }
+
+    /**
+     * @return void
+     */
     public function testDeliveryProblemPages(): void
     {
         $this->login();

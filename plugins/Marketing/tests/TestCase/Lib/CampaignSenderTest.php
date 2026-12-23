@@ -583,12 +583,25 @@ class CampaignSenderTest extends TestCase
         $message = $messages->find()->firstOrFail();
         $provider = $tables->get('Marketing.MarketingProviders')->get(MARKETING_PROVIDER_1);
         $messages->claim($this->campaign(), $message, $provider->id);
-        (new Feedback($provider))->apply('bounced', $message->email, $message->id, 'Rejected');
+        $this->mockSnsCertificate();
+        $provider->setCredentials(['sns_topic_arn' => self::TOPIC]);
+        $diagnostic = 'smtp; 550 5.1.1 <' . $message->email . '> User unknown';
+        $event = [
+            'eventType' => 'Bounce',
+            'mail' => ['tags' => ['marketing_message' => [$message->id]]],
+            'bounce' => [
+                'bounceType' => 'Permanent',
+                'bouncedRecipients' => [['emailAddress' => $message->email, 'diagnosticCode' => $diagnostic]],
+            ],
+        ];
+        $body = (string)json_encode($this->signedSns(['Message' => json_encode($event)]));
+        $this->assertSame(1, (new Feedback($provider))->handle($body));
         $messages->complete($message, [
-            'status' => 'sent', 'sent' => DateTime::now(), 'provider_message_id' => 'accepted',
+            'status' => 'sent', 'sent' => DateTime::now(), 'provider_message_id' => 'accepted', 'error' => null,
         ]);
         $stored = $messages->get($message->id);
         $this->assertSame('bounced', $stored->status);
+        $this->assertSame('SES bounce ' . $diagnostic, $stored->error);
         $this->assertSame('accepted', $stored->provider_message_id);
         $this->assertNotNull($stored->sent);
     }

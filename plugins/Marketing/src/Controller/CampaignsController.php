@@ -68,15 +68,25 @@ class CampaignsController extends AppController
         $email = $this->getRequest()->getQuery('email');
         $email = is_string($email) ? trim($email) : '';
         $problems = $this->MarketingCampaigns->Messages->find()
-            ->select(['email', 'status', 'error'])
+            ->select(['Messages.email', 'Messages.status', 'Messages.error', 'Messages.subscriber_id'])
+            // Older webhooks only recorded the reason on the subscriber.
+            ->contain(['Subscribers' => [
+                'fields' => ['id', 'status_reason'],
+                'conditions' => [
+                    'Subscribers.owner_id' => $this->ownerId(),
+                    'Subscribers.email = Messages.email',
+                    'Subscribers.status = Messages.status',
+                    'Subscribers.status IN' => [MarketingMessage::BOUNCED, MarketingMessage::COMPLAINED],
+                ],
+            ]])
             ->where([
-                'campaign_id' => $campaign->id,
-                'status IN' => [MarketingMessage::FAILED, MarketingMessage::BOUNCED,
+                'Messages.campaign_id' => $campaign->id,
+                'Messages.status IN' => [MarketingMessage::FAILED, MarketingMessage::BOUNCED,
                     MarketingMessage::COMPLAINED, MarketingMessage::UNKNOWN],
             ])
-            ->orderBy(['modified' => 'DESC', 'id' => 'ASC']);
+            ->orderBy(['Messages.modified' => 'DESC', 'Messages.id' => 'ASC']);
         if ($email !== '') {
-            $problems->where(['email LIKE' => '%' . addcslashes($email, '%_\\') . '%']);
+            $problems->where(['Messages.email LIKE' => '%' . addcslashes($email, '%_\\') . '%']);
         }
         $errors = $this->paginate($problems, ['limit' => 10, 'maxLimit' => 10]);
         $this->set(compact('campaign', 'errors', 'email'));

@@ -631,6 +631,9 @@ msgstr "Ni najdenih težav z dostavo."
 msgid "No error message available."
 msgstr "Sporočilo o napaki ni na voljo."
 
+msgid "Subscriber status reason"
+msgstr "Razlog za stanje naročnika"
+
 msgid "Could not load delivery problems. Please try again."
 msgstr "Težav z dostavo ni bilo mogoče naložiti. Poskusite znova."
 

@@ -111,7 +111,7 @@ class MarketingMessagesTable extends Table
                     MarketingMessage::BOUNCED, MarketingMessage::COMPLAINED,
                 ]];
                 if ($this->exists($feedback)) {
-                    unset($values['status']);
+                    unset($values['status'], $values['error']);
                     $this->updateAll($values + ['sent' => DateTime::now()], $feedback);
 
                     return;

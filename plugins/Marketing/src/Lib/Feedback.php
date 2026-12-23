@@ -239,6 +239,7 @@ class Feedback
                     'status' => $type === MarketingSubscriber::BOUNCED
                         ? MarketingMessage::BOUNCED
                         : MarketingMessage::COMPLAINED,
+                    'error' => mb_substr($reason, 0, 1000),
                 ],
                 [
                     'id' => $reference,

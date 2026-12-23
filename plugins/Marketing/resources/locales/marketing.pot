@@ -825,6 +825,9 @@ msgstr ""
 msgid "No error message available."
 msgstr ""
 
+msgid "Subscriber status reason"
+msgstr ""
+
 msgid "Could not load delivery problems. Please try again."
 msgstr ""
 
