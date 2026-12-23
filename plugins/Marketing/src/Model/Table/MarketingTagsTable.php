@@ -8,6 +8,7 @@ use Cake\Event\EventInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use Marketing\Model\Entity\MarketingCampaign;
 use Marketing\Model\Entity\MarketingTag;
 
 /**
@@ -76,6 +77,42 @@ class MarketingTagsTable extends Table
         }, 'inUse', ['errorField' => 'id', 'message' => __d('marketing', 'This tag is still in use.')]);
 
         return $rules;
+    }
+
+    /**
+     * Only tracked links increment message clicks. Unsubscribes and test clicks do not.
+     *
+     * @param \Marketing\Model\Entity\MarketingTag $tag New tag.
+     * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign owned by the current company.
+     * @return int|false Number tagged, or false if no tag was created.
+     */
+    public function createForClickers(MarketingTag $tag, MarketingCampaign $campaign): int|false
+    {
+        $db = $this->getConnection();
+
+        return $db->transactional(function () use ($db, $tag, $campaign): int|false {
+            $tag->owner_id = $campaign->owner_id;
+            $tag->color = MarketingTag::DEFAULT_COLOR;
+            if (!$tag->isNew() || !$this->save($tag)) {
+                return false;
+            }
+
+            $count = $db->execute(
+                'INSERT INTO marketing_subscribers_tags (subscriber_id, tag_id)
+                 SELECT DISTINCT s.id, :tag
+                 FROM marketing_messages m
+                 INNER JOIN marketing_subscribers s ON s.id = m.subscriber_id
+                 WHERE m.campaign_id = :campaign AND m.clicks > 0 AND s.owner_id = :owner',
+                ['tag' => $tag->id, 'campaign' => $campaign->id, 'owner' => $campaign->owner_id],
+            )->rowCount();
+            if (!$count) {
+                $tag->setError('name', __d('marketing', 'No subscribers found.'));
+
+                return false;
+            }
+
+            return $count;
+        });
     }
 
     /**

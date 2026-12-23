@@ -870,3 +870,21 @@ msgstr ""
 
 msgid "Tag matching"
 msgstr ""
+
+msgid "Remaining"
+msgstr ""
+
+msgid "Unsent or unconfirmed"
+msgstr ""
+
+msgid "Tag subscribers who clicked"
+msgstr ""
+
+msgid "Tag everyone who clicked a campaign link, excluding unsubscribe links."
+msgstr ""
+
+msgid "Tag name"
+msgstr ""
+
+msgid "Subscribers added to the new tag: {0}."
+msgstr ""

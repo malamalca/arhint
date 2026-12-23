@@ -221,6 +221,37 @@ class CampaignsController extends AppController
     }
 
     /**
+     * Create a new tag for the campaign's clickers from the dialog.
+     *
+     * @param string $id Campaign id.
+     * @return \Cake\Http\Response|null
+     */
+    public function tagClickers(string $id): ?Response
+    {
+        $this->getRequest()->allowMethod(['get', 'post']);
+        $campaign = $this->campaign($id);
+        /** @var \Marketing\Model\Table\MarketingTagsTable $tags */
+        $tags = $this->fetchTable('Marketing.MarketingTags');
+        $tag = $tags->newEmptyEntity();
+        if ($this->getRequest()->is('post')) {
+            $tag = $tags->patchEntity($tag, $this->getRequest()->getData(), ['fields' => ['name']]);
+            $count = $tags->createForClickers($tag, $campaign);
+            if ($count !== false) {
+                $this->Flash->success(__d('marketing', 'Subscribers added to the new tag: {0}.', $count));
+                if ($this->getRequest()->is('ajax')) {
+                    return $this->getResponse()->withType('json')
+                        ->withStringBody((string)json_encode(['count' => $count]));
+                }
+
+                return $this->redirect(['action' => 'view', $id]);
+            }
+        }
+        $this->set(compact('campaign', 'tag'));
+
+        return null;
+    }
+
+    /**
      * Starts sending now, or schedules it when the campaign has a time in the future.
      *
      * @param string $id Campaign id.

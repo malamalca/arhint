@@ -8,17 +8,19 @@
 use Marketing\Model\Entity\MarketingMessage;
 use Marketing\Model\Entity\MarketingSubscriber;
 
-$info = [
-    __d('marketing', 'E-mail') => h($subscriber->email),
-    __d('marketing', 'Status') => h(MarketingSubscriber::statuses()[$subscriber->status] ?? $subscriber->status),
-    __d('marketing', 'Tags') => h(implode(', ', $subscriber->tagList())) ?: '–',
+$infoLines = [
+    ['label' => __d('marketing', 'E-mail') . ':', 'text' => h($subscriber->email)],
+    [
+        'label' => __d('marketing', 'Status') . ':',
+        'text' => h(MarketingSubscriber::statuses()[$subscriber->status] ?? $subscriber->status),
+    ],
+    ['label' => __d('marketing', 'Tags') . ':', 'text' => h(implode(', ', $subscriber->tagList())) ?: '–'],
 ];
 if ($subscriber->notes) {
-    $info[__d('marketing', 'Notes')] = nl2br(h($subscriber->notes));
-}
-$infoRows = [];
-foreach ($info as $label => $value) {
-    $infoRows[] = ['columns' => [h($label), $value]];
+    $infoLines[] = [
+        'label' => __d('marketing', 'Notes') . ':',
+        'text' => '<span>' . nl2br(h($subscriber->notes)) . '</span>',
+    ];
 }
 
 $statuses = MarketingMessage::statuses();
@@ -56,8 +58,10 @@ echo $this->Lil->panels([
             'url' => ['action' => 'edit', $subscriber->id],
         ],
     ],
+    'pre' => '<div class="marketing-view">',
+    'post' => '</div>',
     'panels' => [
-        'info' => ['lines' => [['table' => ['params' => ['class' => 'ledger-table'], 'body' => ['rows' => $infoRows]]]]],
+        'info' => ['lines' => $infoLines],
         'campaigns' => ['lines' => [
             ['html' => '<h3>' . __d('marketing', 'Campaigns') . '</h3>'],
             $history,

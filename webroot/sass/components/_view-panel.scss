@@ -1,3 +1,70 @@
+.marketing-view {
+    > .view-panel:not(#campaign-preview) {
+        max-width: 700px;
+        overflow-wrap: anywhere;
+    }
+
+    .campaign-tag-clickers {
+        margin-bottom: 0.75rem;
+        padding-inline: 0.75rem;
+    }
+
+    .marketing-actions {
+        display: flex;
+        gap: 0.5rem;
+    }
+}
+
+#campaign-sending {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+
+    .view-panel-line .label {
+        width: auto;
+        margin-right: 0.5rem;
+    }
+
+    button.btn {
+        margin-top: 0;
+    }
+
+    .campaign-progress {
+        flex-basis: 100%;
+
+        .bar {
+            display: flex;
+            height: 0.65rem;
+            border-radius: 1rem;
+            overflow: hidden;
+            background: var(--md-sys-color-surface);
+
+            .sent {
+                background: var(--md-sys-color-primary);
+            }
+
+            .other {
+                background: var(--md-sys-color-error);
+            }
+        }
+
+        .counts {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+    }
+}
+
 div.view-panel {
     margin-bottom: 0.5rem;
 

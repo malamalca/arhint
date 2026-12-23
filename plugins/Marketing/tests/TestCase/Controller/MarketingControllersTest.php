@@ -193,6 +193,96 @@ class MarketingControllersTest extends TestCase
     /**
      * @return void
      */
+    public function testSendingPanel(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $campaign = $tables->get('Marketing.MarketingCampaigns')->get(MARKETING_CAMPAIGN_1);
+        (new CampaignSender())->start($campaign);
+        $messages = $tables->get('Marketing.MarketingMessages');
+        $messages->updateAll(['status' => 'sent'], ['subscriber_id' => MARKETING_SUBSCRIBER_1]);
+        $messages->updateAll(['status' => 'processing'], ['subscriber_id' => MARKETING_SUBSCRIBER_2]);
+
+        $url = '/marketing/campaigns/view/' . $campaign->id;
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseRegExp(
+            '~id="campaign-sending".*?/campaigns/pause/.*?/campaigns/cancel/.*?role="progressbar".*?News {{name}}~s',
+        );
+        $this->assertResponseContains('aria-valuenow="1" aria-valuemax="2"');
+        $this->assertResponseContains('<strong>1 / 2</strong>');
+        $this->assertResponseContains('id="campaign-preview"');
+
+        $messages->updateAll(['status' => 'failed'], ['subscriber_id' => MARKETING_SUBSCRIBER_2]);
+        $this->get($url);
+        $this->assertResponseContains('aria-valuenow="2" aria-valuemax="2"');
+        $this->assertResponseContains('<strong>1 / 2</strong>');
+        $this->assertResponseContains('<strong>0</strong>');
+
+        $this->post('/marketing/campaigns/pause/' . $campaign->id);
+        $this->get($url);
+        $this->assertResponseNotContains('id="campaign-sending"');
+        $this->assertResponseContains('/campaigns/resume/');
+    }
+
+    /**
+     * @return void
+     */
+    public function testTagClickers(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $campaigns = $tables->get('Marketing.MarketingCampaigns');
+        $tags = $tables->get('Marketing.MarketingTags');
+        $subscribers = $tables->get('Marketing.MarketingSubscribers');
+        (new CampaignSender())->start($campaigns->get(MARKETING_CAMPAIGN_1));
+        $messages = $tables->get('Marketing.MarketingMessages')->find()->all()->combine('subscriber_id', 'id')->toArray();
+        $url = '/marketing/campaigns/tag-clickers/' . MARKETING_CAMPAIGN_1;
+        $this->login();
+        $this->post($url, ['name' => 'empty']);
+        $this->assertFalse($tags->exists(['name' => 'empty']));
+
+        foreach ($tables->get('Marketing.MarketingLinks')->find() as $link) {
+            $click = Tracking::clickUrl($messages[MARKETING_SUBSCRIBER_1], $link->id);
+            $this->get(parse_url($click, PHP_URL_PATH));
+            $this->assertRedirect();
+        }
+        $unsubscribe = Tracking::unsubscribeUrl($messages[MARKETING_SUBSCRIBER_2]);
+        $this->post(parse_url($unsubscribe, PHP_URL_PATH), ['List-Unsubscribe' => 'One-Click']);
+        $this->get('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
+        $this->assertResponseContains($url);
+        $this->assertResponseContains('$(".campaign-tag-clickers").modalPopup(');
+
+        $ajax = ['headers' => ['X-Requested-With' => 'XMLHttpRequest']];
+        $this->configRequest($ajax);
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('<nav');
+        $this->assertResponseContains('name="name"');
+        $this->assertResponseContains('action="' . $url . '"');
+
+        $this->configRequest($ajax);
+        $this->post($url, ['name' => ' Interested ']);
+        $this->assertResponseOk();
+        $this->assertResponseEquals('{"count":1}');
+        $first = $subscribers->get(MARKETING_SUBSCRIBER_1, contain: ['MarketingTags']);
+        $this->assertSame(['interested', 'news'], $first->tagList());
+        $second = $subscribers->get(MARKETING_SUBSCRIBER_2, contain: ['MarketingTags']);
+        $this->assertSame(['news', 'vip'], $second->tagList());
+        $this->assertSame('unsubscribed', $second->status);
+
+        $this->post($url, ['name' => 'VIP']);
+        $this->assertResponseContains('name="name"');
+        $first = $subscribers->get(MARKETING_SUBSCRIBER_1, contain: ['MarketingTags']);
+        $this->assertSame(['interested', 'news'], $first->tagList());
+        $campaigns->updateAll(['owner_id' => MARKETING_SUBSCRIBER_1], ['id' => MARKETING_CAMPAIGN_1]);
+        $this->post($url, ['name' => 'foreign']);
+        $this->assertResponseCode(404);
+        $this->assertFalse($tags->exists(['name' => 'foreign']));
+    }
+
+    /**
+     * @return void
+     */
     public function testCampaignEditProviderChoices(): void
     {
         $this->login();

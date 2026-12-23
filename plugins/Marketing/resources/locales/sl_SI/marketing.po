@@ -350,7 +350,7 @@ msgid "Tracking disabled"
 msgstr "Sledenje izklopljeno"
 
 msgid "{0} recipients clicked ({1} % of sent)."
-msgstr "Kliknilo je {0} prejemnikov ({1} % poslanih)."
+msgstr "Število prejemnikov s klikom: {0} ({1} % poslanih)."
 
 msgid "Link"
 msgstr "Povezava"
@@ -735,3 +735,21 @@ msgstr "Oznake prejemnikov (prazno pomeni vse naročnike)"
 
 msgid "Tag matching"
 msgstr "Ujemanje oznak"
+
+msgid "Remaining"
+msgstr "Preostalo"
+
+msgid "Unsent or unconfirmed"
+msgstr "Neposlano ali nepotrjeno"
+
+msgid "Tag subscribers who clicked"
+msgstr "Nova oznaka za naročnike s klikom"
+
+msgid "Tag everyone who clicked a campaign link, excluding unsubscribe links."
+msgstr "Oznako bodo dobili vsi naročniki, ki so kliknili na povezavo v tej kampanji. Klik na odjavo se ne upošteva."
+
+msgid "Tag name"
+msgstr "Ime oznake"
+
+msgid "Subscribers added to the new tag: {0}."
+msgstr "Število naročnikov z novo oznako: {0}."
