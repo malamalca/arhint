@@ -15,10 +15,12 @@ $details = __('Details');
     <thead>
         <tr>
             <th scope="col">
-                <form role="search" method="get" action="<?= $this->Url->build(['action' => 'view', $campaign->id, '#' => 'campaign-errors']) ?>">
-                    <i class="material-icons" aria-hidden="true">search</i>
-                    <input type="search" name="email" placeholder="<?= h($search) ?>" aria-label="<?= h($search) ?>"
+                <form role="search" class="input-field" method="get"
+                    action="<?= $this->Url->build(['action' => 'view', $campaign->id, '#' => 'campaign-errors']) ?>">
+                    <i class="material-icons prefix" aria-hidden="true">search</i>
+                    <input type="search" name="email" id="delivery-search" placeholder=" "
                         value="<?= h($email) ?>" autocomplete="off">
+                    <label for="delivery-search"><?= h($search) ?></label>
                 </form>
             </th>
             <th scope="col"><?= __d('marketing', 'Status') ?></th>

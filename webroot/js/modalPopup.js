@@ -18,7 +18,7 @@ jQuery.fn.modalPopup = function(p_options) {
     var oldHeight   = null;
 
     var template = [
-        '<dialog>',
+        '<dialog id="app-modal-popup">',
         '   <div class="dialog-header">',
         '   <a href="#" class="btn-small filled modal-close"><i class="material-icons">close</i></a>',
         '   <h3 id="modal-title">Modal Header</h3>',
@@ -159,7 +159,7 @@ jQuery.fn.modalPopup = function(p_options) {
     // initialization
     $this.options = jQuery().extend(true, {}, default_options, p_options);
 
-    $this.dialog = $("dialog").get(0);
+    $this.dialog = document.getElementById("app-modal-popup");
     if (!$this.dialog) {
         $this.dialog = $(template.join("\n")).appendTo(document.body).get(0);
     }

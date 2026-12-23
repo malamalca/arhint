@@ -30,7 +30,7 @@
             vertical-align: middle;
         }
 
-        form[role="search"], .delivery-footer, .dialog-header {
+        .delivery-footer, .dialog-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -38,11 +38,10 @@
             margin: 0;
         }
 
-        input[type="search"] {
-            width: 100%;
-            min-width: 8rem;
-            height: 2rem;
+        form[role="search"] {
+            min-width: 14rem;
             margin: 0;
+            font-weight: normal;
         }
 
         .delivery-footer {
