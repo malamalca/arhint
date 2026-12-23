@@ -13,7 +13,7 @@ foreach ($templates as $template) {
     $lines[] = sprintf(
         '<div class="panel-row">'
         . '<div class="status grey-text"><i class="material-icons">description</i></div>'
-        . '<div class="title">%1$s<div class="details">%2$s</div></div>'
+        . '<div class="title">%1$s<div class="details marketing-details">%2$s</div></div>'
         . '%3$s'
         . '</div>',
         $this->Html->link($template->title, ['action' => 'edit', $template->id]),

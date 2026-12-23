@@ -122,6 +122,8 @@ class MarketingControllersTest extends TestCase
         $tag = $tags->find()->where(['name' => 'partner', 'owner_id' => COMPANY_FIRST])->firstOrFail();
         $this->get('/marketing/tags?q=PARTNER');
         $this->assertResponseContains('#135abc');
+        $this->assertResponseContains('>edit</i>');
+        $this->assertResponseContains('action="/marketing/tags/delete/' . $tag->id . '"');
         $this->get('/marketing/tags/edit/' . $tag->id);
         $this->assertResponseOk();
         $this->post('/marketing/tags/edit/' . $tag->id, ['name' => 'Client']);
@@ -129,6 +131,9 @@ class MarketingControllersTest extends TestCase
         $this->post('/marketing/tags/delete/' . $tag->id);
         $this->assertFalse($tags->exists(['id' => $tag->id]));
         $news = $tags->find()->where(['name' => 'news'])->firstOrFail();
+        $this->get('/marketing/tags?q=news');
+        $this->assertResponseContains('>edit</i>');
+        $this->assertResponseNotContains('/marketing/tags/delete/' . $news->id);
         $this->post('/marketing/tags/delete/' . $news->id);
         $this->assertTrue($tags->exists(['id' => $news->id]));
     }

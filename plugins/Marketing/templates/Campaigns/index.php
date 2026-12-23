@@ -164,7 +164,7 @@ foreach ($campaigns as $campaign) {
     $tableIndex['panels']['rows']['lines'][] = sprintf(
         '<div class="panel-row %1$s">'
         . '<div class="status %2$s"><i class="material-icons" title="%3$s">%4$s</i></div>'
-        . '<div class="title">%5$s<div class="details">%6$s</div></div>'
+        . '<div class="title">%5$s<div class="details marketing-details">%6$s</div></div>'
         . '<div class="failed">%7$s</div>'
         . '<div class="total">%8$s</div>'
         . '</div>',

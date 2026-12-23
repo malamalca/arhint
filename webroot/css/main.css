@@ -9422,6 +9422,13 @@ div#panel-index div#panel-footer ul li a {
 div#panel-index div#panel-footer ul li a:hover {
   background-color: var(--md-sys-color-surface-container-highest) !important;
 }
+div#panel-index .marketing-details {
+  line-height: 1rem;
+}
+div#panel-index .marketing-details i.material-icons {
+  vertical-align: middle;
+  margin-inline-end: 0.3rem;
+}
 div#panel-index div#panel-list div.panel-row.task-row {
   height: auto;
   min-height: 4rem;

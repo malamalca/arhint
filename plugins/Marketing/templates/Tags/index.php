@@ -13,17 +13,12 @@ foreach ($tags as $tag) {
         '<div class="panel-row">'
         . '<div class="status"><i class="material-icons" style="color:%s">label</i></div>'
         . '<div class="title">%s<div class="details">%s · %s</div></div>'
-        . '<div class="actions">%s &nbsp; %s</div></div>',
+        . '%s</div>',
         h($tag['color']),
         $this->Html->link($tag['name'], $edit),
         h(__d('marketing', 'Subscribers')) . ' ' . $tag['subscribers'],
         h(__d('marketing', 'Campaigns')) . ' ' . $tag['campaigns'],
-        $this->Html->link(__d('marketing', 'Edit'), $edit),
-        $unused ? $this->Form->postLink(
-            __d('marketing', 'Delete'),
-            ['action' => 'delete', $tag['id']],
-            ['confirm' => __d('marketing', 'Delete this record?')],
-        ) : '',
+        $this->element('Marketing.row_actions', ['recordId' => $tag['id'], 'showDelete' => $unused]),
     );
 }
 if (!$lines) {
