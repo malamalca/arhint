@@ -164,6 +164,79 @@ class MarketingControllersTest extends TestCase
     /**
      * @return void
      */
+    public function testCampaignMenuAndTestDialog(): void
+    {
+        $this->login();
+        $this->get('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
+        $this->assertResponseOk();
+        $this->assertResponseRegExp(
+            '~<nav\b.*?/campaigns/duplicate/.*?/campaigns/delete/.*?/campaigns/test/.*?/campaigns/start/.*?</nav>~s',
+        );
+        $this->assertResponseNotContains('name="email"');
+        $this->assertResponseContains('$(".campaign-test").modalPopup(');
+
+        $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest']]);
+        $this->get('/marketing/campaigns/test/' . MARKETING_CAMPAIGN_1);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('<nav');
+        $this->assertResponseContains('name="email"');
+        $this->assertResponseContains('value="admin@arhim.si"');
+        $this->assertResponseContains('action="/marketing/campaigns/test/' . MARKETING_CAMPAIGN_1 . '"');
+        $this->assertCount(0, $this->sender->sent);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCampaignEditProviderChoices(): void
+    {
+        $this->login();
+        $providers = TableRegistry::getTableLocator()->get('Marketing.MarketingProviders');
+        $url = '/marketing/campaigns/edit/' . MARKETING_CAMPAIGN_1;
+        $this->get($url);
+        $this->assertResponseContains('name="provider_id"');
+        $this->assertResponseContains('id="marketing-html"');
+        $this->assertResponseNotContains('for="marketing-html"');
+        $providers->updateAll(['is_default' => true], ['id' => MARKETING_PROVIDER_1]);
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('name="provider_id"');
+        $providers->updateAll(['active' => false], ['id' => MARKETING_PROVIDER_1]);
+        $this->get('/marketing/campaigns/edit');
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('name="provider_id"');
+    }
+
+    /**
+     * @return void
+     */
+    public function testTestLinksRedirectWithoutCampaignStatistics(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $campaign = $tables->get('Marketing.MarketingCampaigns')->get(MARKETING_CAMPAIGN_1);
+        $sender = new CampaignSender();
+        $sender->sendTest($campaign, 'test@example.com');
+        $url = Tracking::testClickUrl('https://example.com/a?x=1&y=2');
+        $this->assertStringContainsString($url, $this->sender->sent[0]->html);
+        $this->assertStringContainsString($url, $this->sender->sent[0]->text);
+        $this->assertStringContainsString('href="mailto:info@example.com"', $this->sender->sent[0]->html);
+        $path = (string)parse_url($url, PHP_URL_PATH);
+        $this->get($path);
+        $this->assertRedirect('https://example.com/a?x=1&y=2');
+        $this->get($path . 'x');
+        $this->assertResponseCode(404);
+        foreach (['MarketingMessages', 'MarketingLinks', 'MarketingClicks'] as $table) {
+            $this->assertSame(0, $tables->get('Marketing.' . $table)->find()->count());
+        }
+
+        $campaign->track_clicks = false;
+        $sender->sendTest($campaign, 'test@example.com');
+        $this->assertStringNotContainsString('/marketing/t/c/', $this->sender->sent[1]->html);
+    }
+
+    /**
+     * @return void
+     */
     public function testCampaignLifecycle(): void
     {
         $this->login();
@@ -493,6 +566,63 @@ class MarketingControllersTest extends TestCase
         $this->get('/marketing/subscribers?q=cene');
         $this->assertResponseContains('value="' . MARKETING_SUBSCRIBER_3 . '"');
         $this->assertResponseNotContains('value="' . MARKETING_SUBSCRIBER_2 . '"');
+    }
+
+    /**
+     * @return void
+     */
+    public function testRowButtonsAndSubscriberLinks(): void
+    {
+        $this->login();
+        $this->get('/marketing/templates');
+        $this->assertResponseContains('>description</i>');
+        $this->assertResponseContains('>visibility</i>');
+        $this->assertResponseContains('target="_blank"');
+        $this->assertResponseContains('action="/marketing/templates/delete/' . MARKETING_TEMPLATE_1 . '"');
+
+        $this->get('/marketing/subscribers');
+        $this->assertResponseContains('/marketing/subscribers/view/' . MARKETING_SUBSCRIBER_1 . '">Ana Novak</a>');
+        $this->assertResponseContains('/marketing/subscribers/view/' . MARKETING_SUBSCRIBER_2 . '">bojan@example.com</a>');
+        $this->assertResponseContains('/marketing/subscribers/edit/' . MARKETING_SUBSCRIBER_1 . '"');
+        $this->assertResponseContains('>edit</i>');
+        $this->assertResponseContains('>delete</i>');
+        $this->assertResponseRegExp('~action="/marketing/subscribers/bulk".*?</form>.*?action="/marketing/subscribers/delete/~s');
+        $this->assertResponseNotRegExp('~action="/marketing/subscribers/bulk"(?:(?!</form>).)*<form\b~s');
+    }
+
+    /**
+     * @return void
+     */
+    public function testSubscriberCampaignHistory(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $campaigns = $tables->get('Marketing.MarketingCampaigns');
+        $sender = new CampaignSender();
+        $sender->start($campaigns->get(MARKETING_CAMPAIGN_1));
+        $sender->run(10);
+        $message = $tables->get('Marketing.MarketingMessages')->find()
+            ->where(['subscriber_id' => MARKETING_SUBSCRIBER_1])->firstOrFail();
+        $link = $tables->get('Marketing.MarketingLinks')->find()->firstOrFail();
+        $this->get(parse_url(Tracking::clickUrl($message->id, $link->id), PHP_URL_PATH));
+        $this->assertRedirect();
+        $campaigns->updateAll(['archived' => DateTime::now()], ['id' => MARKETING_CAMPAIGN_1]);
+
+        $this->login();
+        $url = '/marketing/subscribers/view/';
+        $this->get($url . MARKETING_SUBSCRIBER_1);
+        $this->assertResponseOk();
+        $this->assertResponseContains('ana@example.com');
+        $this->assertResponseContains('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
+        $this->assertResponseRegExp('~December news</a>.*?<td[^>]*>1</td>~s');
+        $this->get($url . MARKETING_SUBSCRIBER_2);
+        $this->assertResponseRegExp('~December news</a>.*?<td[^>]*>0</td>~s');
+        $this->get($url . MARKETING_SUBSCRIBER_3);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('December news');
+
+        $campaigns->updateAll(['owner_id' => MARKETING_SUBSCRIBER_1], ['id' => MARKETING_CAMPAIGN_1]);
+        $this->get($url . MARKETING_SUBSCRIBER_1);
+        $this->assertResponseNotContains('December news');
     }
 
     /**

@@ -13,6 +13,8 @@ use Marketing\Lib\Sender\SendException;
  */
 class Tracking
 {
+    public const TEST_MESSAGE = 'test';
+
     /**
      * @param string ...$parts Signed values.
      * @return string
@@ -45,6 +47,31 @@ class Tracking
             $linkId,
             self::signature('c', $messageId, $linkId),
         );
+    }
+
+    /**
+     * A test has no message or link records. Sign the destination itself so edits to a draft
+     * cannot change the destination of a test that has already been sent.
+     *
+     * @param string $url Original link.
+     * @return string
+     */
+    public static function testClickUrl(string $url): string
+    {
+        $target = rtrim(strtr(base64_encode($url), '+/', '-_'), '=');
+
+        return self::clickUrl(self::TEST_MESSAGE, $target);
+    }
+
+    /**
+     * @param string $target Signed test destination, after signature verification.
+     * @return string|null
+     */
+    public static function testDestination(string $target): ?string
+    {
+        $url = base64_decode(strtr($target, '-_', '+/'), true);
+
+        return $url !== false && preg_match('#^https?://[^\x00-\x1f\x7f]+$#iD', $url) ? $url : null;
     }
 
     /**

@@ -635,7 +635,7 @@ class CampaignSender
     }
 
     /**
-     * Sends a test of the campaign to one address now, marked [TEST], without tracking.
+     * Sends a test with working click redirects that do not affect campaign statistics.
      *
      * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign.
      * @param string $email Address.
@@ -650,7 +650,11 @@ class CampaignSender
         }
         $unsubscribeUrl = Tracking::baseUrl() . '/marketing/t/u/test';
         $renderer = $this->renderer($campaign);
-        $rendered = $renderer->render(['email' => $email, 'name' => null], $unsubscribeUrl);
+        $rendered = $renderer->render(
+            ['email' => $email, 'name' => null],
+            $unsubscribeUrl,
+            $campaign->track_clicks ? Tracking::testClickUrl(...) : null,
+        );
 
         SenderFactory::create($provider)->send(new OutgoingEmail(
             fromEmail: $campaign->from_email,

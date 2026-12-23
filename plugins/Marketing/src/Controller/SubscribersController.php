@@ -46,6 +46,29 @@ class SubscribersController extends AppController
     }
 
     /**
+     * Campaign history includes archived campaigns and follows the subscriber across e-mail changes.
+     *
+     * @param string $id Subscriber id.
+     * @return void
+     */
+    public function view(string $id): void
+    {
+        $subscriber = $this->MarketingSubscribers->find()
+            ->contain(['MarketingTags'])
+            ->where(['id' => $id, 'owner_id' => $this->ownerId()])
+            ->firstOrFail();
+        $messages = $this->fetchTable('Marketing.MarketingMessages')->find()
+            ->select(['MarketingMessages.campaign_id', 'MarketingMessages.status', 'MarketingMessages.sent',
+                'MarketingMessages.clicks'])
+            ->contain(['Campaigns' => ['fields' => ['id', 'name', 'track_clicks']]])
+            ->where(['MarketingMessages.subscriber_id' => $id, 'Campaigns.owner_id' => $this->ownerId()])
+            ->orderBy(['MarketingMessages.created' => 'DESC', 'Campaigns.name' => 'ASC'])
+            ->all();
+
+        $this->set(compact('subscriber', 'messages'));
+    }
+
+    /**
      * Action on the subscribers selected in the list: delete or unsubscribe.
      *
      * An administrator never subscribes someone again from the list: consent comes from the subscriber.

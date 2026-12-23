@@ -479,12 +479,17 @@ msgstr ""
 msgid "Duplicate"
 msgstr ""
 
-#: ./plugins/Marketing/templates/Campaigns/view.php:69
+#: ./plugins/Marketing/templates/Campaigns/send_test.php
 msgid "Send a test to"
 msgstr ""
 
-#: ./plugins/Marketing/templates/Campaigns/view.php:72
+#: ./plugins/Marketing/templates/Campaigns/view.php
+#: ./plugins/Marketing/templates/Campaigns/send_test.php
 msgid "Send test"
+msgstr ""
+
+#: ./plugins/Marketing/templates/Campaigns/send_test.php
+msgid "Test links use redirects. Test clicks do not count towards campaign statistics."
 msgstr ""
 
 #: ./plugins/Marketing/templates/Campaigns/view.php:90
@@ -498,6 +503,10 @@ msgstr ""
 #: ./plugins/Marketing/templates/Campaigns/view.php:113
 #: ./plugins/Marketing/templates/Campaigns/view.php:125
 msgid "Clicks"
+msgstr ""
+
+#: ./plugins/Marketing/templates/Subscribers/view.php
+msgid "Tracking disabled"
 msgstr ""
 
 #: ./plugins/Marketing/templates/Campaigns/view.php:114

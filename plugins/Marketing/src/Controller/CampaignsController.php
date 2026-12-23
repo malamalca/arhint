@@ -134,10 +134,14 @@ class CampaignsController extends AppController
             ->where(['owner_id' => $this->ownerId()])
             ->orderBy(['title' => 'ASC'])
             ->toArray();
-        $providers = $this->MarketingCampaigns->Providers->find('list')
+        $activeProviders = $this->MarketingCampaigns->Providers->find()
+            ->select(['id', 'title', 'is_default'])
             ->where(['owner_id' => $this->ownerId(), 'active' => true])
             ->orderBy(['title' => 'ASC'])
-            ->toArray();
+            ->all();
+        $providers = $activeProviders->count() === 1 && $activeProviders->first()->is_default
+            ? []
+            : $activeProviders->combine('id', 'title')->toArray();
         /** @var \Marketing\Model\Table\MarketingSubscribersTable $Subscribers */
         $Subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
         $tagCounts = $Subscribers->tagCounts($this->ownerId());
@@ -184,14 +188,21 @@ class CampaignsController extends AppController
     }
 
     /**
-     * Sends a test to one address.
+     * Shows the test form and sends a test to one address on submission.
      *
      * @param string $id Campaign id.
      * @return \Cake\Http\Response|null
      */
     public function test(string $id): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'put']);
+        $this->getRequest()->allowMethod(['get', 'post', 'put']);
+        if ($this->getRequest()->is('get')) {
+            $this->set('campaign', $this->campaign($id));
+            $this->viewBuilder()->setTemplate('send_test');
+
+            return null;
+        }
+
         $campaign = $this->campaign($id, ['Templates', 'Providers']);
         $email = trim((string)$this->getRequest()->getData('email'));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {

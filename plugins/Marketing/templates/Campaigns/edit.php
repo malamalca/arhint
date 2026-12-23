@@ -56,12 +56,12 @@ echo $this->Lil->form([
                 'empty' => __d('marketing', '-- no template --'),
                 'label' => __d('marketing', 'Template') . ':',
             ]),
-            'provider_id' => $control('provider_id', [
+            'provider_id' => $providers ? $control('provider_id', [
                 'type' => 'select',
                 'options' => $providers,
                 'empty' => __d('marketing', '-- default --'),
                 'label' => __d('marketing', 'Provider') . ':',
-            ]),
+            ]) : '',
             'track_clicks' => $control('track_clicks', [
                 'type' => 'checkbox',
                 'label' => __d('marketing', 'Track clicks on links'),
@@ -73,7 +73,8 @@ echo $this->Lil->form([
             'content' => $control('content', [
                 'type' => 'textarea',
                 'id' => 'marketing-html',
-                'label' => __d('marketing', 'Content') . ':',
+                'label' => false,
+                'aria-label' => __d('marketing', 'Content'),
             ]),
             'fs_email_end' => '</fieldset>',
 

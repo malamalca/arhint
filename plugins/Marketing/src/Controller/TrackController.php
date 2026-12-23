@@ -15,7 +15,7 @@ use Marketing\Model\Entity\MarketingSubscriber;
 /**
  * Public links of e-mails: tracked clicks and unsubscribe (also the one-click POST of RFC 8058).
  *
- * Links carry a signature, so ids cannot be guessed; a click goes only to the URL stored for the link.
+ * Links carry a signature over the message and link ids or the destination of a test.
  *
  * @property \Authentication\Controller\Component\AuthenticationComponent $Authentication
  */
@@ -46,6 +46,12 @@ class TrackController extends BaseController
         if (!Tracking::verify($sig, 'c', $messageId, $linkId)) {
             throw new NotFoundException();
         }
+        if ($messageId === Tracking::TEST_MESSAGE) {
+            $url = Tracking::testDestination($linkId) ?? throw new NotFoundException();
+
+            return $this->getResponse()->withLocation($url)->withStatus(302);
+        }
+
         $Links = $this->fetchTable('Marketing.MarketingLinks');
         /** @var \Marketing\Model\Entity\MarketingLink|null $link */
         $link = $Links->find()->where(['id' => $linkId])->first();

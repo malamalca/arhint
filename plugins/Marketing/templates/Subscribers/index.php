@@ -217,6 +217,7 @@ foreach ($subscribers as $subscriber) {
         . '<div class="status %5$s"><i class="material-icons" title="%6$s">%7$s</i></div>'
         . '<div class="title">%8$s<div class="details">%9$s</div></div>'
         . '<div class="tags">%10$s</div>'
+        . '%11$s'
         . '</div>',
         h($subscriber->status),
         h($subscriber->id),
@@ -225,9 +226,10 @@ foreach ($subscribers as $subscriber) {
         $iconClass,
         h($statuses[$subscriber->status] ?? $subscriber->status),
         $icon,
-        $this->Html->link($subscriber->name ?: $subscriber->email, ['action' => 'edit', $subscriber->id]),
+        $this->Html->link($subscriber->name ?: $subscriber->email, ['action' => 'view', $subscriber->id]),
         implode(' · ', $details),
         implode(', ', $tags),
+        $this->element('Marketing.row_actions', ['recordId' => $subscriber->id, 'deleteBlock' => 'subscriberDeletes']),
     );
 }
 
@@ -240,6 +242,7 @@ if ($empty) {
 }
 
 echo $this->Lil->panels($tableIndex, 'Marketing.Subscribers.index');
+echo $this->fetch('subscriberDeletes');
 ?>
 <script type="text/javascript">
     document.addEventListener("DOMContentLoaded", function() {

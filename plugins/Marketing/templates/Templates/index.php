@@ -12,21 +12,15 @@ $lines = [];
 foreach ($templates as $template) {
     $lines[] = sprintf(
         '<div class="panel-row">'
-        . '<div class="status grey-text"><i class="material-icons">article</i></div>'
+        . '<div class="status grey-text"><i class="material-icons">description</i></div>'
         . '<div class="title">%1$s<div class="details">%2$s</div></div>'
-        . '<div class="actions">%3$s &nbsp; %4$s &nbsp; %5$s</div>'
+        . '%3$s'
         . '</div>',
         $this->Html->link($template->title, ['action' => 'edit', $template->id]),
         $template->modified
             ? '<i class="material-icons tiny">update</i>' . h($template->modified->i18nFormat('d. M. yyyy HH:mm'))
             : '',
-        $this->Html->link(__d('marketing', 'Preview'), ['action' => 'preview', $template->id], ['target' => '_blank']),
-        $this->Html->link(__d('marketing', 'Edit'), ['action' => 'edit', $template->id]),
-        $this->Form->postLink(
-            __d('marketing', 'Delete'),
-            ['action' => 'delete', $template->id],
-            ['confirm' => __d('marketing', 'Delete this record?')],
-        ),
+        $this->element('Marketing.row_actions', ['recordId' => $template->id, 'showPreview' => true]),
     );
 }
 if ($lines === []) {

@@ -40,16 +40,11 @@ foreach ($info as $label => $value) {
     $infoRows[] = ['columns' => [h($label), $value]];
 }
 
+$panels = [
+    'info' => ['lines' => [['table' => ['params' => ['class' => 'ledger-table'], 'body' => ['rows' => $infoRows]]]]],
+];
+
 $buttons = [];
-if ($campaign->isEditable()) {
-    $buttons[] = $this->Form->postButton(
-        $campaign->scheduled && $campaign->scheduled->isFuture() && $campaign->status === MarketingCampaign::DRAFT
-            ? __d('marketing', 'Schedule')
-            : __d('marketing', 'Start sending'),
-        ['action' => 'start', $campaign->id],
-        ['confirm' => __d('marketing', 'Send the campaign to {0} recipients?', (int)$recipients)],
-    );
-}
 if ($campaign->status === MarketingCampaign::SENDING) {
     $buttons[] = $this->Form->postButton(__d('marketing', 'Pause'), ['action' => 'pause', $campaign->id]);
 }
@@ -63,34 +58,9 @@ if (in_array($campaign->status, [MarketingCampaign::SCHEDULED, MarketingCampaign
         ['confirm' => __d('marketing', 'Cancel the campaign? A message already in progress may still be delivered.')],
     );
 }
-$buttons[] = $this->Form->postButton(__d('marketing', 'Duplicate'), ['action' => 'duplicate', $campaign->id]);
-if (
-    !$campaign->archived && !in_array($campaign->status, [
-    MarketingCampaign::SENDING, MarketingCampaign::SCHEDULED, MarketingCampaign::PAUSED,
-    ], true)
-) {
-    $draft = $campaign->status === MarketingCampaign::DRAFT;
-    $buttons[] = $this->Form->postButton(
-        $draft ? __d('marketing', 'Delete') : __d('marketing', 'Archive campaign'),
-        ['action' => 'delete', $campaign->id],
-        ['confirm' => $draft ? __d('marketing', 'Delete this record?') : __d('marketing', 'Archive this campaign?')],
-    );
+if ($buttons) {
+    $panels['actions'] = ['lines' => [['html' => '<div class="marketing-actions">' . implode(' ', $buttons) . '</div>']]];
 }
-
-$testForm = $this->Form->create(null, ['url' => ['action' => 'test', $campaign->id]])
-    . $this->Form->control('email', [
-        'type' => 'email',
-        'label' => __d('marketing', 'Send a test to'),
-        'value' => $this->getCurrentUser()->email ?? '',
-    ])
-    . $this->Form->button(__d('marketing', 'Send test'))
-    . $this->Form->end();
-
-$panels = [
-    'info' => ['lines' => [['table' => ['params' => ['class' => 'ledger-table'], 'body' => ['rows' => $infoRows]]]]],
-    'actions' => ['lines' => [['html' => '<div class="marketing-actions">' . implode(' ', $buttons) . '</div>']]],
-    'test' => ['lines' => [['html' => $testForm]]],
-];
 
 $total = array_sum($counts);
 if ($total > 0) {
@@ -165,6 +135,7 @@ $panels['preview'] = ['lines' => [['html' => sprintf(
     $this->Url->build(['action' => 'preview', $campaign->id]),
 )]]];
 
+$draft = $campaign->status === MarketingCampaign::DRAFT;
 echo $this->Lil->panels([
     'title_for_layout' => h($campaign->name),
     'menu' => [
@@ -173,6 +144,41 @@ echo $this->Lil->panels([
             'visible' => $campaign->isEditable(),
             'url' => ['action' => 'edit', $campaign->id],
         ],
+        'duplicate' => [
+            'title' => __d('marketing', 'Duplicate'),
+            'visible' => true,
+            'method' => 'post',
+            'url' => ['action' => 'duplicate', $campaign->id],
+        ],
+        'delete' => [
+            'title' => $draft ? __d('marketing', 'Delete') : __d('marketing', 'Archive campaign'),
+            'visible' => ($draft && !$campaign->archived) || $campaign->canArchive(),
+            'method' => 'post',
+            'url' => ['action' => 'delete', $campaign->id],
+            'params' => [
+                'confirm' => $draft ? __d('marketing', 'Delete this record?') : __d('marketing', 'Archive this campaign?'),
+            ],
+        ],
+        'test' => [
+            'title' => __d('marketing', 'Send test'),
+            'visible' => true,
+            'url' => ['action' => 'test', $campaign->id],
+            'params' => ['class' => 'campaign-test'],
+        ],
+        'start' => [
+            'title' => $draft && $campaign->scheduled?->isFuture()
+                ? __d('marketing', 'Schedule')
+                : __d('marketing', 'Start sending'),
+            'visible' => $campaign->isEditable(),
+            'method' => 'post',
+            'url' => ['action' => 'start', $campaign->id],
+            'params' => ['confirm' => __d('marketing', 'Send the campaign to {0} recipients?', (int)$recipients)],
+        ],
     ],
     'panels' => $panels,
 ], 'Marketing.Campaigns.view');
+
+$this->Lil->jsReady(sprintf(
+    '$(".campaign-test").modalPopup({title:%s});',
+    json_encode(__d('marketing', 'Send test')),
+));

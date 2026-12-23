@@ -334,6 +334,9 @@ msgstr "Pošlji test na"
 msgid "Send test"
 msgstr "Pošlji test"
 
+msgid "Test links use redirects. Test clicks do not count towards campaign statistics."
+msgstr "Povezave v testnem sporočilu uporabljajo preusmeritve. Testni kliki se ne štejejo v statistiko kampanje."
+
 msgid "Total"
 msgstr "Skupaj"
 
@@ -342,6 +345,9 @@ msgstr "Sporočila"
 
 msgid "Clicks"
 msgstr "Kliki"
+
+msgid "Tracking disabled"
+msgstr "Sledenje izklopljeno"
 
 msgid "{0} recipients clicked ({1} % of sent)."
 msgstr "Kliknilo je {0} prejemnikov ({1} % poslanih)."
