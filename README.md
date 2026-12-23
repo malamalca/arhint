@@ -29,32 +29,41 @@ Other environment agnostic settings can be changed in `config/app.php`.
 
 ## Deployment
 
-After `git pull` on the server, run as the deploy user (owner of the checkout,
-not root) `bin/deploy.sh`, or `bin/deploy.sh --pull` to pull first. It runs
+Run `bin/deploy.sh --pull` as the deploy user who owns the checkout. The script
+pauses installed `arhint.timer` and `arhint-*.timer` units, including both
+`arhint-marketing.timer` and `arhint-hourly.timer`, before pulling code or
+installing dependencies. It waits for their running oneshot jobs to finish.
+The shared timeout defaults to 3600 seconds. Set `TIMER_WAIT_SECONDS` to change it.
+If you already pulled the code, use `bin/deploy.sh`.
+
+The script runs
 `composer install --no-dev -o --no-scripts`, stops the installed systemd units
 `arhint.service` and `arhint-*.service` (oneshot units of timers excepted), runs as
 `www-data` the migrations of the app and of every plugin (`--no-lock`),
 `cache clear_all` and `schema_cache clear`, reloads `php8.4-fpm` (else
-`apache2`) for opcache and starts the units again. The timers `arhint.timer` and
-`arhint-*.timer` are paused meanwhile, so no job starts during the migrations; a
-job that is already running is left to finish (with a warning). Settings: `APP_USER`, `PHP_BIN`,
-`PHP_FPM`, `COMPOSER`, `APP_NAME`, `WORKERS` (units to restart instead of the
-discovered ones), `PLUGINS`; options in `bin/deploy.sh --help`. A
-queue worker started outside systemd must be restarted by hand.
+`apache2`) for opcache and starts the workers again. It then resumes timers
+that were active or are enabled. On timeout or migration failure, timers stay
+paused. Fix the issue and rerun the script. Use `--no-restart` only if you
+manage the timers, services and PHP reload yourself.
+
+Settings include `APP_USER`, `PHP_BIN`, `PHP_FPM`, `COMPOSER`, `APP_NAME`,
+`WORKERS` (explicit worker list, still excluding oneshot jobs) and `PLUGINS`.
+See `bin/deploy.sh --help` for options. Restart a queue worker started outside
+systemd by hand.
+Run `bash tests/deploy.sh` to check the deployment flow with simulated systemd units.
 
 ### Hourly heartbeat
 
-`bin/cake hourly` sends the hourly e-mails and then runs the hourly work: the
-mail fetch of Documents (`Documents.mailFetch`), the knowledge base of Projects
-and the MCP cleanup. Nothing in the app starts it; install the systemd timer in
-`config/systemd/` (set `WorkingDirectory` and the PHP path in the service first):
+`bin/cake hourly` sends hourly emails, runs Marketing delivery, fetches Documents
+mail, updates the Projects knowledge base and cleans up MCP data. Install the
+timer once, after deployment and configuration. Check `WorkingDirectory` and
+the PHP path in the service first.
 
 ```sh
-sudo cp config/systemd/arhint-hourly.service config/systemd/arhint-hourly.timer /etc/systemd/system/
+sudo install -m 0644 config/systemd/arhint-hourly.service config/systemd/arhint-hourly.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now arhint-hourly.timer
-sudo systemctl start arhint-hourly.service   # one run now
-journalctl -u arhint-hourly -n 50
+sudo journalctl -u arhint-hourly.service -n 50 --no-pager
 ```
 
 It runs as `www-data`; never run `bin/cake hourly` as root, or the lock files in
@@ -73,11 +82,19 @@ sends, so campaigns still go out (slowly) without it. A file lock in `tmp/`
 keeps two runs from sending at once.
 
 ```sh
-sudo cp config/systemd/arhint-marketing.service config/systemd/arhint-marketing.timer /etc/systemd/system/
+sudo install -m 0644 config/systemd/arhint-marketing.service config/systemd/arhint-marketing.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now arhint-marketing.timer
-bin/cake marketing send --verbose   # one run by hand
+systemctl list-timers --all 'arhint-*.timer'
+sudo journalctl -u arhint-marketing.service -n 50 --no-pager
 ```
+
+The supplied services use `/var/www/arhint`, `/usr/bin/php` and `www-data`.
+Adjust the installed copies for your server before enabling the timers. Both
+services can send real campaigns. The marketing timer runs every minute.
+The optional hourly timer above also runs other ARHINT jobs. Install each pair
+once on the same host. The deploy script manages installed units and leaves
+their server-specific settings intact.
 
 Tracking and unsubscribe links in e-mails are built from `App.fullBaseUrl`, or
 from `Marketing.baseUrl` when it is set (the command runs without a request).

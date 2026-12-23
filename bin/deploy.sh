@@ -6,27 +6,27 @@
 # not root and not www-data), after `git pull` or with --pull:
 #
 #   bin/deploy.sh            # after a manual git pull
-#   bin/deploy.sh --pull     # git pull --ff-only first
+#   bin/deploy.sh --pull     # pause timers before git pull --ff-only
 #
-# Steps: composer install, stop the app's services, migrations of the app and
+# Steps: pause timers, wait for their jobs, pull if requested, composer install,
+# stop the app's services, migrations of the app and
 # of every plugin in PLUGINS, cache clear_all, schema_cache clear, php-fpm
 # reload (opcache), start the services.
 #
 # Services are the installed systemd units APP_NAME.service and
 # APP_NAME-*.service that are not oneshot (a oneshot belongs to a timer;
-# restarting it would run its job), or exactly the units listed in WORKERS.
+# restarting it would run its job). WORKERS can select a subset or instances.
 #
-# Timers APP_NAME.timer and APP_NAME-*.timer (such as arhint-hourly.timer) are
-# paused for the deployment, so no job starts during the migrations, and are
-# started again at the end; a timer catches up on a run it missed. A job that
-# is already running is left to finish, with a warning: it keeps the old code.
+# Includes arhint-marketing.timer (every minute) and arhint-hourly.timer
+# (also sends campaigns). Pause all timers before waiting for any job.
+# Leave them paused on failure. Only persistent timers catch up on missed runs.
 #
 # The bin/cake commands run as APP_USER, so cache and queue files keep the
 # owner of the web server. systemctl and `sudo -u` need sudo rights.
 #
 # Settings (environment variables):
 #   APP_USER=www-data  PHP_BIN=/usr/bin/php  PHP_FPM=php8.4-fpm
-#   COMPOSER=composer  APP_NAME=arhint  WORKERS=
+#   COMPOSER=composer  APP_NAME=arhint  WORKERS=  TIMER_WAIT_SECONDS=3600
 #   PLUGINS="Crm Expenses"  (default: every plain plugin of config/plugins.php)
 
 set -Eeuo pipefail
@@ -38,6 +38,7 @@ PHP_FPM="${PHP_FPM:-php8.4-fpm}"
 COMPOSER="${COMPOSER:-composer}"
 APP_NAME="${APP_NAME:-arhint}"
 WORKERS="${WORKERS:-}"
+TIMER_WAIT_SECONDS="${TIMER_WAIT_SECONDS:-3600}"
 # Default is read from config/plugins.php at the Migrations step, after the
 # pull, so a new plugin needs no change here. PLUGINS overrides the order.
 PLUGINS="${PLUGINS:-}"
@@ -50,9 +51,9 @@ usage() {
     sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
     cat <<'EOF'
 Options:
-  --pull           git pull --ff-only before the other steps
+  --pull           git pull --ff-only after pausing timers
   --no-composer    skip composer install
-  --no-restart     do not stop/start the services and do not reload php-fpm
+  --no-restart     leave timers, services and php-fpm alone
   -h, --help       this help
 EOF
 }
@@ -105,22 +106,54 @@ unit_exists() {
 
 discover_workers() {
     local file unit
-    systemctl list-unit-files --type=service --no-legend "$APP_NAME.service" "$APP_NAME-*.service" 2>/dev/null |
+    systemctl list-unit-files --type=service --no-legend |
         while read -r file _; do
+            [[ "$file" == "$APP_NAME.service" || "$file" == "$APP_NAME-"*.service ]] || continue
             unit="${file%.service}"
             # Templates (name@.service) run only as instances, which WORKERS must name.
             [[ "$unit" == *@ ]] && continue
-            [ "$(systemctl show -p Type --value "$unit" 2>/dev/null)" = oneshot ] || echo "$unit"
-        done || true
+            echo "$unit"
+        done
 }
 
 discover_timers() {
     local file
-    systemctl list-unit-files --type=timer --no-legend "$APP_NAME.timer" "$APP_NAME-*.timer" 2>/dev/null |
+    systemctl list-unit-files --type=timer --no-legend |
         while read -r file _; do
+            [[ "$file" == "$APP_NAME.timer" || "$file" == "$APP_NAME-"*.timer ]] || continue
             [[ "$file" == *@.timer ]] && continue
-            echo "${file%.timer}"
-        done || true
+            echo "$file"
+        done
+}
+
+wait_for_timer_job() {
+    local timer="$1" deadline="$2" job type state announced=0
+    job="$(systemctl show -p Unit --value "$timer")"
+    job="${job:-${timer%.timer}.service}"
+    [[ "$job" == *.service ]] || return 0
+    type="$(systemctl show -p Type --value "$job")"
+    [ "$type" = oneshot ] || return 0
+
+    # Type=oneshot is normally "activating" for the entire ExecStart.
+    # Stopping the service could interrupt an email delivery.
+    while true; do
+        state="$(systemctl show -p ActiveState --value "$job")"
+        case "$state" in
+            inactive|failed) return 0 ;;
+            active)
+                # RemainAfterExit=yes keeps a completed job active.
+                [ "$(systemctl show -p SubState --value "$job")" != exited ] || return 0 ;;
+        esac
+        if (( SECONDS >= deadline )); then
+            warn "Timed out waiting for $job ($state). Check: systemctl status $job"
+            return 1
+        fi
+        if [ "$announced" -eq 0 ]; then
+            echo "waiting for $job to finish ($state)"
+            announced=1
+        fi
+        sleep 1
+    done
 }
 
 [ "$(id -u)" -ne 0 ] || fail "Do not run as root: composer and git would leave root-owned files. Run as the deploy user."
@@ -133,6 +166,26 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     warn "The working tree has local changes:"
     git status --short --untracked-files=no >&2
 fi
+if [ "$DO_RESTART" -eq 1 ]; then
+    [[ "$TIMER_WAIT_SECONDS" =~ ^[0-9]+$ ]] || fail "TIMER_WAIT_SECONDS must be a non-negative integer"
+    step "Pause timers"
+    TIMERS="$(discover_timers)"
+    [ -n "$TIMERS" ] || echo "no $APP_NAME.timer or $APP_NAME-*.timer units installed"
+    for timer in $TIMERS; do
+        state="$(systemctl show -p ActiveState --value "$timer")"
+        case "$state" in
+            inactive|failed) continue ;;
+        esac
+        sudo systemctl stop "$timer"
+        PAUSED+=("$timer")
+        echo "paused $timer"
+    done
+    deadline=$((SECONDS + 10#$TIMER_WAIT_SECONDS))
+    for timer in $TIMERS; do
+        wait_for_timer_job "$timer" "$deadline"
+    done
+fi
+
 if [ "$DO_PULL" -eq 1 ]; then
     git pull --ff-only
 fi
@@ -150,31 +203,16 @@ if [ "$DO_COMPOSER" -eq 1 ]; then
 fi
 
 if [ "$DO_RESTART" -eq 1 ]; then
-    step "Pause timers"
-    TIMERS="$(discover_timers | tr '\n' ' ')"
-    [ -n "${TIMERS// /}" ] || echo "no $APP_NAME.timer or $APP_NAME-*.timer units installed"
-    for timer in $TIMERS; do
-        if systemctl is-active --quiet "$timer.timer"; then
-            sudo systemctl stop "$timer.timer"
-            PAUSED+=("$timer.timer")
-            echo "paused $timer.timer"
-        else
-            echo "$timer.timer is not active"
-        fi
-        # The job of the timer (by default the service of the same name) may be running now.
-        job="$(systemctl show -p Unit --value "$timer.timer" 2>/dev/null || true)"
-        job="${job:-$timer.service}"
-        if systemctl is-active --quiet "$job"; then
-            warn "$job is running; it finishes with the old code (left running, a stop could break its work)."
-        fi
-    done
-
     step "Stop services"
-    [ -n "$WORKERS" ] || WORKERS="$(discover_workers | tr '
-' ' ')"
+    [ -n "$WORKERS" ] || WORKERS="$(discover_workers)"
+    WORKER_UNITS=()
     [ -n "${WORKERS// /}" ] || echo "no $APP_NAME.service or $APP_NAME-*.service units installed"
     for unit in $WORKERS; do
+        unit="${unit%.service}"
         if unit_exists "$unit.service"; then
+            type="$(systemctl show -p Type --value "$unit.service")"
+            [ "$type" != oneshot ] || continue
+            WORKER_UNITS+=("$unit")
             if systemctl is-active --quiet "$unit"; then
                 sudo systemctl stop "$unit"
                 STOPPED+=("$unit")
@@ -222,7 +260,7 @@ if [ "$DO_RESTART" -eq 1 ]; then
 
     step "Start services"
     STARTED=()
-    for unit in $WORKERS; do
+    for unit in "${WORKER_UNITS[@]}"; do
         if [[ " ${STOPPED[*]} " == *" $unit "* ]] ||
             { unit_exists "$unit.service" && systemctl is-enabled --quiet "$unit"; }; then
             sudo systemctl restart "$unit"
@@ -244,9 +282,9 @@ if [ "$DO_RESTART" -eq 1 ]; then
     step "Resume timers"
     for timer in $TIMERS; do
         # Also an enabled timer that a failed earlier run of this script left paused.
-        if [[ " ${PAUSED[*]} " == *" $timer.timer "* ]] || systemctl is-enabled --quiet "$timer.timer"; then
-            sudo systemctl start "$timer.timer"
-            echo "resumed $timer.timer"
+        if [[ " ${PAUSED[*]} " == *" $timer "* ]] || systemctl is-enabled --quiet "$timer"; then
+            sudo systemctl start "$timer"
+            echo "resumed $timer"
         fi
     done
     PAUSED=()
