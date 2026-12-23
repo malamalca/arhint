@@ -200,7 +200,9 @@ class TasksUtils
      */
     public static function assignment(Task $task, array $users, string $currentUserId): ?string
     {
-        $name = fn(?string $id): string => (string)($id && isset($users[$id]) ? $users[$id]->name : __d('tasks', 'Unknown'));
+        $name = fn(?string $id): string => $id && isset($users[$id])
+            ? (string)$users[$id]->name
+            : __d('tasks', 'Unknown');
 
         if (empty($task->tasker_id)) {
             // own tasks for anyone are the usual case and need no label

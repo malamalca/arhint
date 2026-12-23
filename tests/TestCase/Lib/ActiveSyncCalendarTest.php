@@ -6,7 +6,6 @@ namespace App\Test\TestCase\Lib;
 use App\Lib\ActiveSyncCalendar;
 use App\Lib\SabreDAVSyncCalendars;
 use App\Model\Table\EventsTable;
-use Cake\Core\Configure;
 use Cake\TestSuite\TestCase;
 use DateTime;
 use DOMDocument;
@@ -43,7 +42,6 @@ class ActiveSyncCalendarTest extends TestCase
     public function setUp(): void
     {
         parent::setUp();
-        Configure::write('App.defaultTimezone', 'Europe/Ljubljana');
         $this->events = $this->getTableLocator()->get('Events');
         $this->registry = Syncroton_Registry::getInstance();
         Syncroton_Registry::_unsetInstance();

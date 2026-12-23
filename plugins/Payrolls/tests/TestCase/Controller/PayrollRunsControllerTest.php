@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Payrolls\Test\TestCase\Controller;
 
+use Cake\Core\Configure;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -43,6 +44,8 @@ class PayrollRunsControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Configure::write('Pdf.pdfEngine', 'TCPDF');
+        Configure::write('Pdf.TCPDF', []);
         $this->session(['Auth' => TableRegistry::getTableLocator()->get('Users')->get(USER_ADMIN)]);
         $this->enableCsrfToken();
         $this->enableSecurityToken();

@@ -6,7 +6,6 @@ namespace App\Test\TestCase\Lib;
 use App\Lib\ActiveSyncTasks;
 use App\Model\Table\TasksFoldersTable;
 use App\Model\Table\TasksTable;
-use Cake\Core\Configure;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
 use DateTime;
@@ -196,7 +195,6 @@ class ActiveSyncTasksTest extends TestCase
 
     public function testTaskRoundTripAndPartialChanges(): void
     {
-        Configure::write('App.defaultTimezone', 'Europe/Ljubljana');
         $entry = new Syncroton_Model_Task(new SimpleXMLElement(
             '<ApplicationData xmlns:t="uri:Tasks" xmlns:b="uri:AirSyncBase">' .
             '<t:Subject>Poskus</t:Subject><t:Importance>2</t:Importance><t:Complete>1</t:Complete>' .
@@ -342,7 +340,6 @@ class ActiveSyncTasksTest extends TestCase
 
     public function testChangeWindowIncludesOnlyTheFinalBoundary(): void
     {
-        Configure::write('App.defaultTimezone', 'Europe/Ljubljana');
         $time = new DateTime('2015-12-07T16:05:06Z');
         $this->assertSame(
             [self::TASK],

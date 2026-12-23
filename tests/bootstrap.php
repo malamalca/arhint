@@ -22,6 +22,10 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 
 require dirname(__DIR__) . '/config/bootstrap.php';
 
+// ActiveSync fixtures use Ljubljana wall time. Set both defaults before the ORM initializes its datetime types.
+Configure::write('App.defaultTimezone', 'Europe/Ljubljana');
+date_default_timezone_set(Configure::read('App.defaultTimezone'));
+
 // Test translations must not create or clear cache files used by the web application.
 Cache::drop('_cake_translations_');
 Cache::setConfig('_cake_translations_', ['className' => 'Null']);

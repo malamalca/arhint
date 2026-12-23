@@ -119,7 +119,11 @@ class TasksFoldersController extends AppController
             if ($saved) {
                 $this->Flash->success(__d('tasks', 'The folder has been saved.'));
 
-                return $this->redirect(['controller' => 'Tasks', 'action' => 'index', '?' => ['folder' => $folder->id]]);
+                return $this->redirect([
+                    'controller' => 'Tasks',
+                    'action' => 'index',
+                    '?' => ['folder' => $folder->id],
+                ]);
             } else {
                 $this->Flash->error(__d('tasks', 'The folder could not be saved. Please, try again.'));
             }

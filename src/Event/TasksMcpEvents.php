@@ -35,7 +35,8 @@ class TasksMcpEvents implements EventListenerInterface
     public function mcpInstructions(Event $event, ArrayObject $instructions): void
     {
         $instructions->append(
-            '- Tasks: personal to-do tasks live in folders (list_task_folders); a new task without a folder goes to the default folder. '
+            '- Tasks: personal to-do tasks live in folders (list_task_folders); '
+            . 'a new task without a folder goes to the default folder. '
             . 'These are not the tasks of a project (get_project_tasks). To assign a task use a user id from '
             . 'list_users, never a name.',
         );

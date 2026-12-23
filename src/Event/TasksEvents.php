@@ -67,8 +67,9 @@ class TasksEvents implements EventListenerInterface
     {
         /** @var \App\View\AppView $view */
         $view = $event->getSubject();
-        $controller = $view->getRequest()->getParam('controller');
-        if ($view->getRequest()->getParam('plugin') || !in_array($controller, ['Pages', 'Tasks', 'TasksFolders'], true)) {
+        $request = $view->getRequest();
+        $controller = $request->getParam('controller');
+        if ($request->getParam('plugin') || !in_array($controller, ['Pages', 'Tasks', 'TasksFolders'], true)) {
             return;
         }
 
