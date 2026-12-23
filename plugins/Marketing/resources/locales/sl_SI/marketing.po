@@ -574,6 +574,12 @@ msgstr "Skrivni dostopni ključ"
 msgid "Configuration set (optional)"
 msgstr "Configuration set (neobvezno)"
 
+msgid "SNS Topic ARN"
+msgstr "ARN teme SNS"
+
+msgid "For bounce and complaint notifications, enter the topic ARN from the same region as SES and disable raw message delivery in SNS. Leave blank to disable SES notifications."
+msgstr "Za obvestila o zavrnitvah in pritožbah vnesite ARN teme iz iste regije kot SES in v SNS izklopite možnost »Raw message delivery«. Če polje pustite prazno, bodo obvestila SES izklopljena."
+
 msgid "Sending domain"
 msgstr "Domena pošiljanja"
 

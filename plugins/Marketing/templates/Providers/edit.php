@@ -38,6 +38,13 @@ foreach (MarketingProvider::FIELDS as $kind => $fields) {
             'autocomplete' => $secret ? 'new-password' : 'off',
         ]);
     }
+    if ($kind === MarketingProvider::SES) {
+        $lines['ses_topic_help'] = sprintf('<p><small>%s</small></p>', __d(
+            'marketing',
+            'For bounce and complaint notifications, enter the topic ARN from the same region as SES and disable '
+                . 'raw message delivery in SNS. Leave blank to disable SES notifications.',
+        ));
+    }
     $lines['fs_' . $kind . '_end'] = '</fieldset>';
 }
 

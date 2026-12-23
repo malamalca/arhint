@@ -9,6 +9,7 @@
         "ext-intl": "*",
         "ext-json": "*",
         "ext-mbstring": "*",
+        "aws/aws-php-sns-message-validator": "~1.10.3",
         "bacon/bacon-qr-code": "^3.0",
         "cakephp/authentication": "^3.0.0",
         "cakephp/authorization": "^3.0.0",

@@ -12,6 +12,7 @@ use Marketing\Lib\Sender\SenderFactory;
 use Marketing\Lib\Tracking;
 use Marketing\Model\Entity\MarketingProvider;
 use Marketing\Test\TestSuite\FakeSender;
+use Marketing\Test\TestSuite\SignedSnsTrait;
 
 /**
  * Admin pages, public tracking links and provider notifications.
@@ -19,6 +20,7 @@ use Marketing\Test\TestSuite\FakeSender;
 class MarketingControllersTest extends TestCase
 {
     use IntegrationTestTrait;
+    use SignedSnsTrait;
 
     /**
      * @var array<string>
@@ -407,14 +409,25 @@ class MarketingControllersTest extends TestCase
 
         $data['credentials']['ses']['secret_key'] = '';
         $data['credentials']['ses']['region'] = 'eu-central-1';
+        $data['credentials']['ses']['sns_topic_arn'] = self::TOPIC;
         $this->post('/marketing/providers/edit/' . MARKETING_PROVIDER_1, $data);
         $credentials = $Providers->get(MARKETING_PROVIDER_1)->credentials();
         $this->assertSame('SK1', $credentials['secret_key']);
         $this->assertSame('eu-central-1', $credentials['region']);
+        $this->assertSame(self::TOPIC, $credentials['sns_topic_arn']);
         $this->assertNull($Providers->get(MARKETING_PROVIDER_1)->per_hour);
 
         $this->get('/marketing/providers/edit/' . MARKETING_PROVIDER_1);
         $this->assertResponseNotContains('SK1');
+        $this->assertResponseContains('credentials-ses-sns_topic_arn');
+        $this->assertResponseContains(self::TOPIC);
+
+        foreach (['wrong', str_replace('eu-central-1', 'eu-west-1', self::TOPIC)] as $invalid) {
+            $data['credentials']['ses']['sns_topic_arn'] = $invalid;
+            $this->post('/marketing/providers/edit/' . MARKETING_PROVIDER_1, $data);
+            $this->assertResponseOk();
+            $this->assertSame(self::TOPIC, $Providers->get(MARKETING_PROVIDER_1)->credentials()['sns_topic_arn']);
+        }
     }
 
     /**
@@ -462,21 +475,93 @@ class MarketingControllersTest extends TestCase
     /**
      * @return void
      */
+    private function configureSns(): void
+    {
+        $providers = TableRegistry::getTableLocator()->get('Marketing.MarketingProviders');
+        $provider = $providers->get(MARKETING_PROVIDER_1);
+        $provider->setCredentials([
+            'region' => 'eu-central-1', 'access_key' => 'AK', 'secret_key' => 'SK', 'sns_topic_arn' => self::TOPIC,
+        ]);
+        $providers->saveOrFail($provider);
+    }
+
+    /**
+     * @return void
+     */
     public function testWebhook(): void
     {
-        $body = (string)json_encode(['Type' => 'Notification', 'Message' => json_encode([
+        $this->mockSnsCertificate();
+        $url = '/marketing/hooks/' . MARKETING_PROVIDER_1 . '/secret-token-1';
+        $message = (string)json_encode([
             'notificationType' => 'Complaint',
             'complaint' => ['complainedRecipients' => [['emailAddress' => 'cene@example.com']]],
-        ])]);
+        ]);
+        $fields = ['Message' => $message, 'Subject' => 'SES complaint'];
+        $signed = $this->signedSns($fields);
+        $body = (string)json_encode($signed);
 
         $this->configRequest(['headers' => ['Content-Type' => 'text/plain']]);
         $this->post('/marketing/hooks/' . MARKETING_PROVIDER_1 . '/wrong-token', $body);
         $this->assertResponseCode(404);
 
-        $this->post('/marketing/hooks/' . MARKETING_PROVIDER_1 . '/secret-token-1', $body);
+        $this->post($url, $body);
+        $this->assertResponseCode(403);
+        $this->configureSns();
+        foreach ([
+            $message,
+            json_encode(['Type' => 'Notification', 'Message' => $message, 'TopicArn' => self::TOPIC]),
+            json_encode($this->signedSns($fields + ['TopicArn' => self::TOPIC . '-other'])),
+            json_encode(['Subject' => 'changed'] + $signed),
+            json_encode(['SigningCertURL' => 'https://example.org/cert.pem'] + $signed),
+            json_encode(['SignatureVersion' => '3'] + $signed),
+        ] as $invalid) {
+            $this->post($url, $invalid);
+            $this->assertResponseCode(403);
+        }
+        $this->assertSame('subscribed', TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers')
+            ->get(MARKETING_SUBSCRIBER_3)->status);
+        $this->post($url, $body);
         $this->assertResponseOk();
         $this->assertSame('complained', TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers')
             ->get(MARKETING_SUBSCRIBER_3)->status);
+    }
+
+    /**
+     * @return void
+     */
+    public function testSnsConfirmationRequiresValidSignatureAndTopic(): void
+    {
+        $this->mockSnsCertificate();
+        $this->configureSns();
+        $url = '/marketing/hooks/' . MARKETING_PROVIDER_1 . '/secret-token-1';
+        $subscribe = 'https://sns.eu-central-1.amazonaws.com/?Action=ConfirmSubscription&Token=test&TopicArn='
+            . rawurlencode(self::TOPIC);
+        $confirmed = 0;
+        $this->mockClientGet($subscribe, $this->newClientResponse(), [
+            'match' => function () use (&$confirmed) {
+                $confirmed++;
+
+                return true;
+            },
+        ]);
+        $fields = [
+            'Type' => 'SubscriptionConfirmation', 'SubscribeURL' => $subscribe,
+            'Token' => 'test', 'Message' => 'Confirm subscription',
+        ];
+        $signed = $this->signedSns($fields);
+        $this->configRequest(['headers' => ['Content-Type' => 'text/plain']]);
+        foreach ([
+            ['Token' => 'changed'] + $signed,
+            $this->signedSns($fields + ['TopicArn' => self::TOPIC . '-other']),
+            $this->signedSns(['SubscribeURL' => 'https://example.org/?Action=ConfirmSubscription'] + $fields),
+        ] as $invalid) {
+            $this->post($url, (string)json_encode($invalid));
+            $this->assertResponseCode(403);
+        }
+        $this->assertSame(0, $confirmed);
+        $this->post($url, (string)json_encode($signed));
+        $this->assertResponseOk();
+        $this->assertSame(1, $confirmed);
     }
 
     /**

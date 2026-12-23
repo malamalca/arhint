@@ -6,6 +6,7 @@ namespace Marketing\Model\Entity;
 use Cake\Mailer\TransportFactory;
 use Cake\ORM\Entity;
 use Cake\Utility\Security;
+use Marketing\Lib\SnsWebhook;
 
 /**
  * A provider that sends the e-mails of campaigns, with its credentials and rate limits.
@@ -56,6 +57,7 @@ class MarketingProvider extends Entity
             'access_key' => ['label' => 'Access key ID'],
             'secret_key' => ['label' => 'Secret access key', 'secret' => true],
             'configuration_set' => ['label' => 'Configuration set (optional)'],
+            'sns_topic_arn' => ['label' => 'SNS Topic ARN'],
         ],
         self::MAILGUN => [
             'domain' => ['label' => 'Sending domain'],
@@ -171,6 +173,12 @@ class MarketingProvider extends Entity
         }
         if ($this->kind === self::SES && !preg_match('/^[a-z0-9-]+$/D', $data['region'])) {
             return 'Region';
+        }
+        if (
+            $this->kind === self::SES && ($data['sns_topic_arn'] ?? '') !== ''
+            && SnsWebhook::topicRegion($data['sns_topic_arn']) !== $data['region']
+        ) {
+            return 'SNS Topic ARN';
         }
         if ($this->kind === self::MAILGUN) {
             if (!filter_var($data['domain'], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {

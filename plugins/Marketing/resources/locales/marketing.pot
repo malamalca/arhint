@@ -580,6 +580,14 @@ msgstr ""
 msgid "Messages per day"
 msgstr ""
 
+#: ./plugins/Marketing/src/Model/Entity/MarketingProvider.php
+msgid "SNS Topic ARN"
+msgstr ""
+
+#: ./plugins/Marketing/templates/Providers/edit.php
+msgid "For bounce and complaint notifications, enter the topic ARN from the same region as SES and disable raw message delivery in SNS. Leave blank to disable SES notifications."
+msgstr ""
+
 #: ./plugins/Marketing/templates/Providers/edit.php:65
 msgid "Default provider of campaigns"
 msgstr ""

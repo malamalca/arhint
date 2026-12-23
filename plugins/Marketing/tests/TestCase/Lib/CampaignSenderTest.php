@@ -16,6 +16,7 @@ use Marketing\Lib\Tracking;
 use Marketing\Model\Entity\MarketingCampaign;
 use Marketing\Model\Entity\MarketingMessage;
 use Marketing\Test\TestSuite\FakeSender;
+use Marketing\Test\TestSuite\SignedSnsTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
@@ -24,6 +25,8 @@ use RuntimeException;
  */
 class CampaignSenderTest extends TestCase
 {
+    use SignedSnsTrait;
+
     /**
      * @var array<string>
      */
@@ -277,16 +280,18 @@ class CampaignSenderTest extends TestCase
      */
     public function testSesFeedback(): void
     {
+        $this->mockSnsCertificate();
         $provider = TableRegistry::getTableLocator()->get('Marketing.MarketingProviders')->get(MARKETING_PROVIDER_1);
+        $provider->setCredentials(['sns_topic_arn' => self::TOPIC]);
         $feedback = new Feedback($provider);
-        $sns = fn(array $message) => (string)json_encode(['Type' => 'Notification', 'Message' => json_encode($message)]);
+        $sns = fn(array $message) => (string)json_encode($this->signedSns(['Message' => json_encode($message)]));
 
         $this->assertSame(0, $feedback->handle($sns([
             'notificationType' => 'Bounce',
             'bounce' => ['bounceType' => 'Transient', 'bouncedRecipients' => [['emailAddress' => 'ana@example.com']]],
         ])));
         $this->assertSame(1, $feedback->handle($sns([
-            'notificationType' => 'Bounce',
+            'eventType' => 'Bounce',
             'bounce' => ['bounceType' => 'Permanent', 'bouncedRecipients' => [['emailAddress' => 'Ana@Example.com']]],
         ])));
         $this->assertSame(1, $feedback->handle($sns([

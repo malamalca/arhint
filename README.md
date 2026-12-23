@@ -105,6 +105,13 @@ the URL shown on the provider's page (SNS for SES, webhooks for Mailgun,
 SendGrid and Brevo). Limits of CakePHP e-mail without a provider are in
 `Marketing.default`.
 
+For Amazon SES, save the **SNS Topic ARN** in Marketing → Providers → Edit
+before subscribing the webhook URL. Use a standard SNS topic in the SES region
+for both Bounce and Complaint, an HTTPS subscription and **Raw message delivery**
+turned off. Arhint verifies the SNS signature and the exact topic before confirming
+the subscription or processing events. Existing SES providers can keep sending
+with a blank ARN, but their webhook rejects all notifications until you set it.
+
 Admins can use the [Marketing MCP tools](docs/MCP.md#marketing) to prepare and
 preview campaigns and templates, manage subscribers, inspect delivery and click
 history, and check provider quotas. Sending, including test messages, and

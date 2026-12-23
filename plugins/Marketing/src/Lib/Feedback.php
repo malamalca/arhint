@@ -10,7 +10,6 @@ use Cake\ORM\Locator\LocatorAwareTrait;
 use Marketing\Model\Entity\MarketingMessage;
 use Marketing\Model\Entity\MarketingProvider;
 use Marketing\Model\Entity\MarketingSubscriber;
-use Throwable;
 
 /**
  * Bounce, complaint and unsubscribe notifications of providers (webhooks).
@@ -28,7 +27,7 @@ class Feedback
 
     /**
      * @param \Marketing\Model\Entity\MarketingProvider $provider Provider whose URL was called.
-     * @param \Cake\Http\Client|null $client HTTP client for the SNS subscription confirmation.
+     * @param \Cake\Http\Client|null $client HTTP client for SNS certificates and confirmations.
      */
     public function __construct(private MarketingProvider $provider, private ?Client $client = null)
     {
@@ -42,6 +41,14 @@ class Feedback
      */
     public function handle(string $body): int
     {
+        if ($this->provider->kind === MarketingProvider::SES) {
+            $sns = new SnsWebhook($this->client ?? new Client());
+            $payload = $sns->receive($body, $this->provider->credentials()['sns_topic_arn'] ?? '');
+            if ($payload === null) {
+                return 0;
+            }
+            $body = $payload;
+        }
         $data = json_decode($body, true);
         if (!is_array($data)) {
             return 0;
@@ -64,23 +71,11 @@ class Feedback
     }
 
     /**
-     * @param array<string, mixed> $data SNS message.
+     * @param array<string, mixed> $message Verified SES event.
      * @return array<array{type: string, email: string, reference?: string|null, reason: string}>
      */
-    private function ses(array $data): array
+    private function ses(array $message): array
     {
-        $type = (string)($data['Type'] ?? '');
-        if ($type === 'SubscriptionConfirmation') {
-            $this->confirmSns((string)($data['SubscribeURL'] ?? ''));
-
-            return [];
-        }
-        // Raw message delivery sends the SES notification without the SNS envelope.
-        $message = $type === 'Notification' ? json_decode((string)($data['Message'] ?? ''), true) : $data;
-        if (!is_array($message)) {
-            return [];
-        }
-
         $kind = (string)($message['notificationType'] ?? $message['eventType'] ?? '');
         $reference = null;
         foreach ((array)($message['mail']['tags']['marketing_message'] ?? []) as $tag) {
@@ -111,27 +106,6 @@ class Feedback
         }
 
         return $events;
-    }
-
-    /**
-     * Confirms the SNS subscription; only a URL of Amazon SNS is called.
-     *
-     * @param string $url SubscribeURL.
-     * @return void
-     */
-    private function confirmSns(string $url): void
-    {
-        $host = (string)parse_url($url, PHP_URL_HOST);
-        if (parse_url($url, PHP_URL_SCHEME) !== 'https' || !preg_match('/^sns\.[a-z0-9-]+\.amazonaws\.com$/', $host)) {
-            Log::warning('Marketing: SNS confirmation with an unexpected URL was ignored.');
-
-            return;
-        }
-        try {
-            ($this->client ?? new Client(['timeout' => 15]))->get($url);
-        } catch (Throwable $e) {
-            Log::error('Marketing: SNS confirmation failed: ' . $e->getMessage());
-        }
     }
 
     /**
