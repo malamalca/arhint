@@ -55,6 +55,7 @@ echo $this->Lil->form($payment_edit, 'Expenses.Expenses.import_sepa_link');
 <script type="text/javascript">
     $(document).ready(function() {
         var elems = document.querySelectorAll('#title');
+        const submit = $("#payment_id").closest("form").find(":submit");
 
         var instances = M.Autocomplete.init(elems, {
             allowUnsafeHTML: true,
@@ -62,7 +63,7 @@ echo $this->Lil->form($payment_edit, 'Expenses.Expenses.import_sepa_link');
                 $.get("<?= Router::url(['controller' => 'Payments', 'action' => 'autocomplete', '_ext' => 'json'], true); ?>?term=" + text).done(function(data) {
                     if (data.length > 1 || (data.length == 1 && text != data[0].value)) {
                         autocomplete.setMenuItems(data);
-                        $("button[type=submit").prop("disabled", true);
+                        submit.prop("disabled", true);
                     }
                 });
             },
@@ -71,12 +72,12 @@ echo $this->Lil->form($payment_edit, 'Expenses.Expenses.import_sepa_link');
                     let item = entries[0];
                     $("#payment_id").val(item.id);
                     $("#title").val(item.descript);
-                    $("button[type=submit").prop("disabled", false);
+                    submit.prop("disabled", false);
                 }
             }
         });
 
-        $("button[type=submit").prop("disabled", true);
+        submit.prop("disabled", true);
 
     });
 

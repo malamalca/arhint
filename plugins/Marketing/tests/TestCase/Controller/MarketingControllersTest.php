@@ -97,6 +97,11 @@ class MarketingControllersTest extends TestCase
         ) {
             $this->get($url);
             $this->assertResponseOk($url);
+            if (str_contains($url, '/edit')) {
+                $this->assertResponseContains('type="submit" value="' . __d('marketing', 'Save') . '"', $url);
+            } elseif ($url === '/marketing/subscribers/import') {
+                $this->assertResponseContains('type="submit" value="' . __d('marketing', 'Import') . '"', $url);
+            }
         }
     }
 
@@ -225,6 +230,64 @@ class MarketingControllersTest extends TestCase
         $this->get($url);
         $this->assertResponseNotContains('id="campaign-sending"');
         $this->assertResponseContains('/campaigns/resume/');
+    }
+
+    /**
+     * @return void
+     */
+    public function testDeliveryProblemPages(): void
+    {
+        $this->login();
+        $messages = TableRegistry::getTableLocator()->get('Marketing.MarketingMessages');
+        for ($i = 1; $i <= 21; $i++) {
+            $messages->saveOrFail($messages->newEntity([
+                'campaign_id' => MARKETING_CAMPAIGN_1,
+                'email' => "failed$i@example.com",
+                'status' => 'failed',
+                'modified' => sprintf('2026-12-01 10:00:%02d', $i),
+            ]));
+        }
+        $url = '/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1;
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseContains($url . '?page=2#campaign-errors');
+        $this->assertResponseContains('failed21@example.com');
+        $this->assertResponseNotContains('failed1@example.com');
+        $this->get($url . '?page=2');
+        $this->assertResponseOk();
+        $this->assertResponseContains('failed1@example.com');
+        $this->assertResponseNotContains('failed21@example.com');
+    }
+
+    /**
+     * @return void
+     */
+    public function testLinkClickers(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $campaign = $tables->get('Marketing.MarketingCampaigns')->get(MARKETING_CAMPAIGN_1);
+        (new CampaignSender())->start($campaign);
+        $messages = $tables->get('Marketing.MarketingMessages')->find()->all()->combine('subscriber_id', 'id')->toArray();
+        [$first, $second] = $tables->get('Marketing.MarketingLinks')->find()->all()->toList();
+        $url = '/marketing/campaigns/clickers/' . $campaign->id . '/';
+        $this->get('/marketing/campaigns/view/' . $campaign->id);
+        $this->assertResponseContains($url . $first->id);
+        $this->assertResponseContains($url . $second->id);
+        $this->get($url . $second->id);
+        $this->assertResponseContains(__d('marketing', 'No subscribers found.'));
+
+        $click = Tracking::clickUrl($messages[MARKETING_SUBSCRIBER_1], $first->id);
+        $this->get(parse_url($click, PHP_URL_PATH));
+        $this->get(parse_url($click, PHP_URL_PATH));
+        $this->get(parse_url(Tracking::clickUrl($messages[MARKETING_SUBSCRIBER_2], $second->id), PHP_URL_PATH));
+        $this->get($url . $first->id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('/marketing/subscribers/view/' . MARKETING_SUBSCRIBER_1);
+        $this->assertSame(1, substr_count((string)$this->_response->getBody(), 'ana@example.com'));
+        $this->assertResponseNotContains('bojan@example.com');
+        $this->get($url . MARKETING_CAMPAIGN_1);
+        $this->assertResponseCode(404);
     }
 
     /**

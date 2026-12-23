@@ -10427,7 +10427,7 @@ h3 .small {
   margin: 0;
 }
 
-button.btn[type=submit] {
+.btn[type=submit] {
   margin-top: 20px;
 }
 

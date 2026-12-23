@@ -115,10 +115,20 @@ foreach ($links as $link) {
         $this->Html->link(mb_strimwidth($link->url, 0, 90, '…'), $link->url, ['target' => '_blank', 'rel' => 'noopener']),
         ['html' => (string)$link->clicks, 'params' => $right],
         ['html' => (string)$link->unique_clicks, 'params' => $right],
+        ['html' => $this->Html->link(
+            '<i class="material-icons on-primary-text" aria-hidden="true">group</i>',
+            ['action' => 'clickers', $campaign->id, $link->id],
+            [
+                'class' => 'btn-small filled',
+                'escapeTitle' => false,
+                'title' => __d('marketing', 'Subscribers'),
+                'aria-label' => __d('marketing', 'Subscribers') . ' – ' . $link->url,
+            ],
+        ), 'params' => $right],
     ]];
 }
 if ($linkRows) {
-    $panels['links'] = ['lines' => [
+    $panels['links'] = ['id' => 'campaign-links', 'lines' => [
         ['html' => sprintf(
             '<h3>%s</h3><p>%s</p>',
             __d('marketing', 'Clicks'),
@@ -140,6 +150,7 @@ if ($linkRows) {
                 __d('marketing', 'Link'),
                 ['html' => __d('marketing', 'Clicks'), 'params' => $right],
                 ['html' => __d('marketing', 'Unique'), 'params' => $right],
+                '',
             ]]]],
             'body' => ['rows' => $linkRows],
         ]],
@@ -155,9 +166,10 @@ foreach ($errors as $message) {
     ]];
 }
 if ($errorRows) {
-    $panels['errors'] = ['lines' => [
+    $panels['errors'] = ['id' => 'campaign-errors', 'lines' => [
         ['html' => sprintf('<h3>%s</h3>', __d('marketing', 'Delivery problems'))],
         ['table' => ['params' => ['class' => 'ledger-table'], 'body' => ['rows' => $errorRows]]],
+        $this->element('Marketing.campaign_paginator', ['anchor' => 'campaign-errors']),
     ]];
 }
 

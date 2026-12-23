@@ -72,18 +72,43 @@ class CampaignsController extends AppController
         $clickers = $this->MarketingCampaigns->Messages->find()
             ->where(['campaign_id' => $campaign->id, 'clicks >' => 0])
             ->count();
-        $errors = $this->MarketingCampaigns->Messages->find()
+        $problems = $this->MarketingCampaigns->Messages->find()
             ->where([
                 'campaign_id' => $campaign->id,
                 'status IN' => [MarketingMessage::FAILED, MarketingMessage::BOUNCED,
                     MarketingMessage::COMPLAINED, MarketingMessage::UNKNOWN],
             ])
-            ->orderBy(['modified' => 'DESC'])
-            ->limit(50)
-            ->all();
+            ->orderBy(['modified' => 'DESC', 'id' => 'ASC']);
+        $errors = $this->paginate($problems, ['limit' => 20]);
         $recipients = $campaign->isEditable() ? $this->recipientCount($campaign) : null;
 
         $this->set(compact('campaign', 'counts', 'links', 'clickers', 'errors', 'recipients'));
+    }
+
+    /**
+     * @param string $id Campaign id.
+     * @param string $linkId Tracked link id.
+     * @return void
+     */
+    public function clickers(string $id, string $linkId): void
+    {
+        $campaign = $this->campaign($id);
+        $link = $this->MarketingCampaigns->Links->find()
+            ->where(['campaign_id' => $campaign->id, 'id' => $linkId])
+            ->firstOrFail();
+        $clicked = $this->fetchTable('Marketing.MarketingClicks')->find()
+            ->select(['message_id'])
+            ->where(['campaign_id' => $campaign->id, 'link_id' => $link->id]);
+        $messages = $this->MarketingCampaigns->Messages->find()
+            ->select(['subscriber_id'])
+            ->where(['campaign_id' => $campaign->id, 'id IN' => $clicked]);
+        $query = $this->MarketingCampaigns->Messages->Subscribers->find()
+            ->select(['id', 'email', 'name'])
+            ->where(['owner_id' => $this->ownerId(), 'id IN' => $messages])
+            ->orderBy(['email' => 'ASC', 'id' => 'ASC']);
+        $subscribers = $this->paginate($query, ['limit' => 50]);
+
+        $this->set(compact('campaign', 'link', 'subscribers'));
     }
 
     /**
