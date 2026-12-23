@@ -622,6 +622,21 @@ msgstr "Preverite dostavo"
 msgid "Delivery problems"
 msgstr "Težave z dostavo"
 
+msgid "Search by e-mail"
+msgstr "Iskanje po e-naslovu"
+
+msgid "No delivery problems found."
+msgstr "Ni najdenih težav z dostavo."
+
+msgid "No error message available."
+msgstr "Sporočilo o napaki ni na voljo."
+
+msgid "Could not load delivery problems. Please try again."
+msgstr "Težav z dostavo ni bilo mogoče naložiti. Poskusite znova."
+
+msgid "Close"
+msgstr "Zapri"
+
 msgid "Cancel the campaign? A message already in progress may still be delivered."
 msgstr "Želite preklicati kampanjo? Sporočilo, ki je že v postopku pošiljanja, bo morda še dostavljeno."
 

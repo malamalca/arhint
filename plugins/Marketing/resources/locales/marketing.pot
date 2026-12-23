@@ -816,6 +816,21 @@ msgstr ""
 msgid "Delivery problems"
 msgstr ""
 
+msgid "Search by e-mail"
+msgstr ""
+
+msgid "No delivery problems found."
+msgstr ""
+
+msgid "No error message available."
+msgstr ""
+
+msgid "Could not load delivery problems. Please try again."
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
 msgid "Cancel the campaign? A message already in progress may still be delivered."
 msgstr ""
 

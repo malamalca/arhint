@@ -251,14 +251,40 @@ class MarketingControllersTest extends TestCase
         $url = '/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1;
         $this->get($url);
         $this->assertResponseOk();
-        $this->assertResponseContains($url . '?page=2#campaign-errors');
-        $this->assertResponseContains('failed21@example.com<br><small>Rejected &lt;550&gt;</small>');
+        $this->assertResponseRegExp('~<thead>.*?type="search" name="email".*?</thead>~s');
+        $this->assertResponseRegExp('~<tfoot>.*?page=2#campaign-errors.*?</tfoot>~s');
+        $this->assertResponseContains('1–10 / 21');
+        $this->assertResponseContains('data-error="Rejected &lt;550&gt;"');
+        $this->assertResponseContains('id="delivery-dialog"');
+        $this->assertSame(10, substr_count((string)$this->_response->getBody(), 'aria-haspopup="dialog"'));
         $this->assertResponseContains('failed20@example.com</td>');
-        $this->assertResponseNotContains('failed1@example.com');
+        $this->assertResponseNotContains('failed11@example.com');
         $this->get($url . '?page=2');
         $this->assertResponseOk();
-        $this->assertResponseContains('failed1@example.com');
+        $this->assertResponseContains('failed11@example.com');
         $this->assertResponseNotContains('failed21@example.com');
+
+        $ajax = ['headers' => ['X-Requested-With' => 'XMLHttpRequest']];
+        $this->configRequest($ajax);
+        $this->get($url . '?email=failed1&limit=100');
+        $this->assertResponseOk();
+        $this->assertResponseContains('id="delivery-problems"');
+        $this->assertResponseNotContains('id="campaign-preview"');
+        $this->assertResponseNotContains('id="delivery-dialog"');
+        $this->assertResponseContains('1–10 / 11');
+        $this->assertResponseContains('email=failed1&amp;page=2#campaign-errors');
+        $this->assertResponseContains('failed19@example.com');
+        $this->assertResponseNotContains('failed20@example.com');
+        $this->configRequest($ajax);
+        $this->get($url . '?email=failed1&page=2');
+        $this->assertResponseOk();
+        $this->assertResponseContains('failed1@example.com');
+        $this->assertResponseContains('11–11 / 11');
+        $this->configRequest($ajax);
+        $this->get($url . '?email=%25');
+        $this->assertResponseOk();
+        $this->assertResponseContains(__d('marketing', 'No delivery problems found.'));
+        $this->assertResponseNotContains('failed1@example.com');
     }
 
     /**

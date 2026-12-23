@@ -63,7 +63,29 @@ class CampaignsController extends AppController
      */
     public function view(string $id): void
     {
-        $campaign = $this->campaign($id, ['Templates', 'Providers']);
+        $ajax = $this->getRequest()->is('ajax');
+        $campaign = $this->campaign($id, $ajax ? [] : ['Templates', 'Providers']);
+        $email = $this->getRequest()->getQuery('email');
+        $email = is_string($email) ? trim($email) : '';
+        $problems = $this->MarketingCampaigns->Messages->find()
+            ->select(['email', 'status', 'error'])
+            ->where([
+                'campaign_id' => $campaign->id,
+                'status IN' => [MarketingMessage::FAILED, MarketingMessage::BOUNCED,
+                    MarketingMessage::COMPLAINED, MarketingMessage::UNKNOWN],
+            ])
+            ->orderBy(['modified' => 'DESC', 'id' => 'ASC']);
+        if ($email !== '') {
+            $problems->where(['email LIKE' => '%' . addcslashes($email, '%_\\') . '%']);
+        }
+        $errors = $this->paginate($problems, ['limit' => 10, 'maxLimit' => 10]);
+        $this->set(compact('campaign', 'errors', 'email'));
+        if ($ajax) {
+            $this->viewBuilder()->disableAutoLayout()->setTemplatePath('element')->setTemplate('delivery_problems');
+
+            return;
+        }
+
         $this->refreshClicks($campaign->id);
         $counts = $this->MarketingCampaigns->Messages->statusCounts($campaign->id);
         $links = $this->MarketingCampaigns->Links->find()
@@ -73,17 +95,9 @@ class CampaignsController extends AppController
         $clickers = $this->MarketingCampaigns->Messages->find()
             ->where(['campaign_id' => $campaign->id, 'clicks >' => 0])
             ->count();
-        $problems = $this->MarketingCampaigns->Messages->find()
-            ->where([
-                'campaign_id' => $campaign->id,
-                'status IN' => [MarketingMessage::FAILED, MarketingMessage::BOUNCED,
-                    MarketingMessage::COMPLAINED, MarketingMessage::UNKNOWN],
-            ])
-            ->orderBy(['modified' => 'DESC', 'id' => 'ASC']);
-        $errors = $this->paginate($problems, ['limit' => 20]);
         $recipients = $campaign->isEditable() ? $this->recipientCount($campaign) : null;
 
-        $this->set(compact('campaign', 'counts', 'links', 'clickers', 'errors', 'recipients'));
+        $this->set(compact('counts', 'links', 'clickers', 'recipients'));
     }
 
     /**

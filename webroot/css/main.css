@@ -8953,8 +8953,36 @@ div.timepanel span:last-child {
   overflow-wrap: normal;
   padding-inline: 0.6rem;
 }
-.marketing-view #campaign-errors td {
-  vertical-align: top;
+.marketing-view #campaign-errors td, .marketing-view #campaign-errors th {
+  vertical-align: middle;
+}
+.marketing-view #campaign-errors form[role=search], .marketing-view #campaign-errors .delivery-footer, .marketing-view #campaign-errors .dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+}
+.marketing-view #campaign-errors input[type=search] {
+  width: 100%;
+  min-width: 8rem;
+  height: 2rem;
+  margin: 0;
+}
+.marketing-view #campaign-errors .delivery-footer {
+  flex-wrap: wrap;
+}
+.marketing-view #campaign-errors table[aria-busy] tbody {
+  opacity: 0.6;
+}
+.marketing-view #campaign-errors dialog {
+  min-width: 0;
+  width: min(32rem, 92vw);
+  overflow-wrap: anywhere;
+}
+.marketing-view #campaign-errors .dialog-content {
+  padding-top: 1rem;
+  white-space: pre-wrap;
 }
 .marketing-view .marketing-actions {
   display: flex;

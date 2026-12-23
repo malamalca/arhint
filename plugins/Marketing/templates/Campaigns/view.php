@@ -7,7 +7,8 @@
  * @var array<string, int> $counts
  * @var iterable<\Marketing\Model\Entity\MarketingLink> $links
  * @var int $clickers
- * @var iterable<\Marketing\Model\Entity\MarketingMessage> $errors
+ * @var \Cake\Datasource\Paging\PaginatedInterface $errors
+ * @var string $email
  * @var int|null $recipients
  */
 
@@ -164,19 +165,10 @@ if ($linkRows) {
     ]];
 }
 
-$errorRows = [];
-foreach ($errors as $message) {
-    $detail = trim((string)$message->error);
-    $errorRows[] = ['columns' => [
-        h($message->email) . ($detail !== '' ? '<br><small>' . h($detail) . '</small>' : ''),
-        ['html' => h($messageStatuses[$message->status] ?? $message->status), 'params' => $right],
-    ]];
-}
-if ($errorRows) {
+if (count($errors) || $email !== '') {
     $panels['errors'] = ['id' => 'campaign-errors', 'lines' => [
         ['html' => sprintf('<h3>%s</h3>', __d('marketing', 'Delivery problems'))],
-        ['table' => ['params' => ['class' => 'ledger-table'], 'body' => ['rows' => $errorRows]]],
-        $this->element('Marketing.campaign_paginator', ['anchor' => 'campaign-errors']),
+        $this->element('Marketing.delivery_problems'),
     ]];
 }
 
