@@ -35,7 +35,6 @@ msgid "The event could not be saved. Please, try again."
 msgstr "Dogodka ni mogoče shraniti. Preverite vpisana polja."
 
 #: src/Event/CalendarEvents.php:45
-#: src/Lib/CalendarSidebar.php:35
 msgid "Calendar"
 msgstr "Koledar"
 

@@ -33,7 +33,6 @@ msgid "The event could not be saved. Please, try again."
 msgstr ""
 
 #: src/Event/CalendarEvents.php:45
-#: src/Lib/CalendarSidebar.php:35
 msgid "Calendar"
 msgstr ""
 

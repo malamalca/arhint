@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Event;
 
 use App\AppPluginsEnum;
-use App\Lib\CalendarSidebar;
 use App\Lib\CalendarUtils;
 use ArrayObject;
 use Cake\Event\Event;
@@ -22,7 +21,6 @@ class CalendarEvents implements EventListenerInterface
         return [
             'App.dashboard' => 'dashboardPanels',
             'View.beforeRender' => 'addScripts',
-            'App.Sidebar.beforeRender' => 'modifySidebar',
         ];
     }
 
@@ -84,17 +82,5 @@ class CalendarEvents implements EventListenerInterface
         if ($request->getParam('controller') == 'Events') {
             $view->set('admin_title', __d('calendar', 'Calendar'));
         }
-    }
-
-    /**
-     * Add Calendar items to sidebar
-     *
-     * @param \Cake\Event\Event $event Event object
-     * @param \ArrayObject $sidebar Sidebar array;
-     * @return void
-     */
-    public function modifySidebar(Event $event, ArrayObject $sidebar): void
-    {
-        CalendarSidebar::setAdminSidebar($event, $sidebar);
     }
 }

@@ -160,6 +160,8 @@ class EventsControllerTest extends TestCase
 
         $this->get('/');
         $this->assertResponseOk();
+        $sidebarUrls = array_column($this->viewVariable('sidebar'), 'url');
+        $this->assertNotContains('Events', array_column($sidebarUrls, 'controller'));
         $this->assertResponseContains('id="dashboard-calendar"');
         $this->assertResponseContains('aria-controls="calendar-links"');
         $this->assertResponseContains('<dialog id="calendar-links"');
