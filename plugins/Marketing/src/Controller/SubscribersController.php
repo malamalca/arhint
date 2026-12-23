@@ -57,6 +57,9 @@ class SubscribersController extends AppController
             ->contain(['MarketingTags'])
             ->where(['id' => $id, 'owner_id' => $this->ownerId()])
             ->firstOrFail();
+        /** @var \Marketing\Model\Table\MarketingClicksTable $clicks */
+        $clicks = $this->fetchTable('Marketing.MarketingClicks');
+        $clicks->analyzeCampaigns(subscriberId: $subscriber->id);
         $messages = $this->fetchTable('Marketing.MarketingMessages')->find()
             ->select(['MarketingMessages.campaign_id', 'MarketingMessages.status', 'MarketingMessages.sent',
                 'MarketingMessages.clicks'])

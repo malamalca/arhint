@@ -9,6 +9,26 @@
         padding-inline: 0.75rem;
     }
 
+    #campaign-links, #campaign-errors {
+        overflow-x: auto;
+    }
+
+    #campaign-links table, #campaign-errors table {
+        width: 100%;
+        table-layout: auto;
+
+        th:not(:first-child), td:not(:first-child) {
+            width: 1%;
+            white-space: nowrap;
+            overflow-wrap: normal;
+            padding-inline: 0.6rem;
+        }
+    }
+
+    #campaign-errors td {
+        vertical-align: top;
+    }
+
     .marketing-actions {
         display: flex;
         gap: 0.5rem;

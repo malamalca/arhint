@@ -105,6 +105,23 @@ the URL shown on the provider's page (SNS for SES, webhooks for Mailgun,
 SendGrid and Brevo). Limits of CakePHP e-mail without a provider are in
 `Marketing.default`.
 
+Marketing retains the original click records. The campaign view shows excluded
+clicks under **Bots**. Select the count to see affected subscribers. The regular
+click counts, subscriber history, clicker tags and MCP results exclude those
+events. A later ordinary visit by the same recipient still counts.
+
+Known automated clients are filtered immediately. The campaign also checks for
+the same user agent visiting every tracked link (at least two) within
+`Marketing.clickWindowSeconds` (5 seconds) across `Marketing.clickMinMessages`
+(at least 2 distinct messages). When the send time is available, the scan must
+finish within `Marketing.clickAfterSendSeconds` (30 seconds) of sending.
+An empty user agent or a single fast visit alone does not exclude a click.
+The stored score is a rule weight, not a probability.
+
+The marketing timer and reports process pending clicks. After changing the
+rules, run `bin/cake marketing analyze_clicks` to recalculate historical counts.
+This command does not send mail or change previously assigned tags.
+
 For Amazon SES, save the **SNS Topic ARN** in Marketing → Providers → Edit
 before subscribing the webhook URL. Use a standard SNS topic in the SES region
 for both Bounce and Complaint, an HTTPS subscription and **Raw message delivery**

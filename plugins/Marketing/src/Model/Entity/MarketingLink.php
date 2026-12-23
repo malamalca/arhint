@@ -15,6 +15,7 @@ use Cake\ORM\Entity;
  * @property int $position
  * @property int $clicks
  * @property int $unique_clicks
+ * @property int $bot_clicks
  * @property \Cake\I18n\DateTime|null $created
  */
 class MarketingLink extends Entity

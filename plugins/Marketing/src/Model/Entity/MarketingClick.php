@@ -14,6 +14,10 @@ use Cake\ORM\Entity;
  * @property string $message_id
  * @property string|null $ip
  * @property string|null $user_agent
+ * @property bool $is_bot
+ * @property string|null $bot_reason
+ * @property int $bot_score
+ * @property bool $analyzed
  * @property \Cake\I18n\DateTime|null $created
  */
 class MarketingClick extends Entity

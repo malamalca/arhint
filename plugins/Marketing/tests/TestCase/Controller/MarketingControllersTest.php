@@ -244,6 +244,7 @@ class MarketingControllersTest extends TestCase
                 'campaign_id' => MARKETING_CAMPAIGN_1,
                 'email' => "failed$i@example.com",
                 'status' => 'failed',
+                'error' => $i === 21 ? 'Rejected <550>' : null,
                 'modified' => sprintf('2026-12-01 10:00:%02d', $i),
             ]));
         }
@@ -251,7 +252,8 @@ class MarketingControllersTest extends TestCase
         $this->get($url);
         $this->assertResponseOk();
         $this->assertResponseContains($url . '?page=2#campaign-errors');
-        $this->assertResponseContains('failed21@example.com');
+        $this->assertResponseContains('failed21@example.com<br><small>Rejected &lt;550&gt;</small>');
+        $this->assertResponseContains('failed20@example.com</td>');
         $this->assertResponseNotContains('failed1@example.com');
         $this->get($url . '?page=2');
         $this->assertResponseOk();
@@ -270,8 +272,13 @@ class MarketingControllersTest extends TestCase
         (new CampaignSender())->start($campaign);
         $messages = $tables->get('Marketing.MarketingMessages')->find()->all()->combine('subscriber_id', 'id')->toArray();
         [$first, $second] = $tables->get('Marketing.MarketingLinks')->find()->all()->toList();
+        $longUrl = 'https://example.com/marketing/news/2026/december/products/our-latest-offer';
+        $tables->get('Marketing.MarketingLinks')->updateAll(['url' => $longUrl], ['id' => $first->id]);
         $url = '/marketing/campaigns/clickers/' . $campaign->id . '/';
         $this->get('/marketing/campaigns/view/' . $campaign->id);
+        $this->assertResponseContains('href="' . $longUrl . '"');
+        $this->assertResponseContains('title="' . $longUrl . '"');
+        $this->assertResponseContains('>…' . mb_substr($longUrl, -40) . '</a>');
         $this->assertResponseContains($url . $first->id);
         $this->assertResponseContains($url . $second->id);
         $this->get($url . $second->id);
@@ -288,6 +295,61 @@ class MarketingControllersTest extends TestCase
         $this->assertResponseNotContains('bojan@example.com');
         $this->get($url . MARKETING_CAMPAIGN_1);
         $this->assertResponseCode(404);
+    }
+
+    /**
+     * @return void
+     */
+    public function testBotFilteringAndLaterRealClick(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $campaign = $tables->get('Marketing.MarketingCampaigns')->get(MARKETING_CAMPAIGN_1);
+        (new CampaignSender())->start($campaign);
+        $clicks = $tables->get('Marketing.MarketingClicks');
+        $messages = $tables->get('Marketing.MarketingMessages');
+        $links = $tables->get('Marketing.MarketingLinks');
+        $first = $links->find()->firstOrFail();
+        $ana = $messages->find()->where(['subscriber_id' => MARKETING_SUBSCRIBER_1])->firstOrFail();
+        $url = parse_url(Tracking::clickUrl($ana->id, $first->id), PHP_URL_PATH);
+        $this->configRequest(['headers' => ['User-Agent' => 'python-requests/2.34.2']]);
+        $this->get($url);
+        $this->assertRedirect($first->url);
+        $this->assertSame(0, $links->get($first->id)->unique_clicks);
+        $this->assertSame(1, $links->get($first->id)->bot_clicks);
+
+        foreach ($messages->find() as $message) {
+            foreach ($links->find() as $link) {
+                $this->configRequest(['headers' => ['User-Agent' => 'Example Browser/113']]);
+                $this->get(parse_url(Tracking::clickUrl($message->id, $link->id), PHP_URL_PATH));
+                $this->assertRedirect();
+            }
+        }
+        $this->post('/marketing/campaigns/tag-clickers/' . $campaign->id, ['name' => 'robots']);
+        $this->assertFalse($tables->get('Marketing.MarketingTags')->exists(['name' => 'robots']));
+        $this->assertSame(4, $clicks->find()->where(['bot_reason' => 'repeated_scan'])->count());
+        $this->assertSame(0, $messages->get($ana->id)->clicks);
+        $this->assertSame(0, $links->get($first->id)->unique_clicks);
+        $this->assertSame(3, $links->get($first->id)->bot_clicks);
+        $list = '/marketing/campaigns/clickers/' . $campaign->id . '/' . $first->id;
+        $this->get($list);
+        $this->assertResponseNotContains('ana@example.com');
+        $this->get($list . '?bots=1');
+        $this->assertResponseContains('ana@example.com');
+
+        $this->configRequest(['headers' => ['User-Agent' => 'Mobile Browser/159']]);
+        $this->get($url);
+        $this->assertSame(1, $links->get($first->id)->unique_clicks);
+        $this->assertSame(1, $clicks->analyzeCampaigns());
+        $this->assertSame(0, $clicks->analyzeCampaigns());
+        $this->assertSame(1, $clicks->analyzeCampaigns(all: true));
+        $this->assertSame(6, $clicks->find()->count());
+        $this->assertSame(1, $messages->get($ana->id)->clicks);
+        $this->assertSame(1, $links->get($first->id)->clicks);
+        $this->assertSame(1, $links->get($first->id)->unique_clicks);
+        $this->get($list);
+        $this->assertResponseContains('ana@example.com');
+        $this->assertResponseNotContains('bojan@example.com');
     }
 
     /**

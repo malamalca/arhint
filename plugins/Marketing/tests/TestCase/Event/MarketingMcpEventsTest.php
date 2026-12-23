@@ -545,6 +545,11 @@ class MarketingMcpEventsTest extends TestCase
         $detail = $this->callTool('get_marketing_campaign', ['id' => MARKETING_CAMPAIGN_1]);
         $link = $detail['data']['links'][0]['id'];
         $clicks = $tables->get('Marketing.MarketingClicks');
+        $other = $messages->find()->where(['subscriber_id' => MARKETING_SUBSCRIBER_2])->firstOrFail();
+        $clicks->saveOrFail($clicks->newEntity([
+            'campaign_id' => MARKETING_CAMPAIGN_1, 'link_id' => $link, 'message_id' => $other->id,
+            'user_agent' => 'python-requests/2.34.2',
+        ]));
         foreach ([1, 2] as $i) {
             $clicks->saveOrFail($clicks->newEntity([
                 'campaign_id' => MARKETING_CAMPAIGN_1, 'link_id' => $link, 'message_id' => $message->id,
@@ -557,5 +562,8 @@ class MarketingMcpEventsTest extends TestCase
         $this->assertSame(1, $result['data']['total']);
         $this->assertSame($message->id, $result['data']['recipients'][0]['message_id']);
         $this->assertSame('unknown', $result['data']['recipients'][0]['status']);
+        $detail = $this->callTool('get_marketing_campaign', ['id' => MARKETING_CAMPAIGN_1]);
+        $this->assertSame(1, $detail['data']['links'][0]['bot_clicks']);
+        $this->assertSame(2, $detail['data']['links'][0]['clicks']);
     }
 }

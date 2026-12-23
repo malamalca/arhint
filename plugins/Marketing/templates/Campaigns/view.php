@@ -111,10 +111,16 @@ if ($total > 0) {
 
 $linkRows = [];
 foreach ($links as $link) {
+    $caption = mb_strlen($link->url) > 40 ? '…' . mb_substr($link->url, -40) : $link->url;
     $linkRows[] = ['columns' => [
-        $this->Html->link(mb_strimwidth($link->url, 0, 90, '…'), $link->url, ['target' => '_blank', 'rel' => 'noopener']),
+        $this->Html->link($caption, $link->url, ['target' => '_blank', 'rel' => 'noopener', 'title' => $link->url]),
         ['html' => (string)$link->clicks, 'params' => $right],
         ['html' => (string)$link->unique_clicks, 'params' => $right],
+        ['html' => $link->bot_clicks ? $this->Html->link(
+            (string)$link->bot_clicks,
+            ['action' => 'clickers', $campaign->id, $link->id, '?' => ['bots' => 1]],
+            ['title' => __d('marketing', 'Show bot clicks')],
+        ) : '0', 'params' => $right],
         ['html' => $this->Html->link(
             '<i class="material-icons on-primary-text" aria-hidden="true">group</i>',
             ['action' => 'clickers', $campaign->id, $link->id],
@@ -150,6 +156,7 @@ if ($linkRows) {
                 __d('marketing', 'Link'),
                 ['html' => __d('marketing', 'Clicks'), 'params' => $right],
                 ['html' => __d('marketing', 'Unique'), 'params' => $right],
+                ['html' => __d('marketing', 'Bots'), 'params' => $right],
                 '',
             ]]]],
             'body' => ['rows' => $linkRows],
@@ -159,10 +166,10 @@ if ($linkRows) {
 
 $errorRows = [];
 foreach ($errors as $message) {
+    $detail = trim((string)$message->error);
     $errorRows[] = ['columns' => [
-        h($message->email),
-        h($messageStatuses[$message->status] ?? $message->status),
-        ['html' => h((string)$message->error), 'params' => ['style' => 'width: 55%']],
+        h($message->email) . ($detail !== '' ? '<br><small>' . h($detail) . '</small>' : ''),
+        ['html' => h($messageStatuses[$message->status] ?? $message->status), 'params' => $right],
     ]];
 }
 if ($errorRows) {

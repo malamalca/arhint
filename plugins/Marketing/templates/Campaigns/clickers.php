@@ -3,6 +3,7 @@
  * @var \App\View\AppView $this
  * @var \Marketing\Model\Entity\MarketingCampaign $campaign
  * @var \Marketing\Model\Entity\MarketingLink $link
+ * @var bool $bots
  * @var iterable<\Marketing\Model\Entity\MarketingSubscriber> $subscribers
  */
 $rows = [];
@@ -24,7 +25,10 @@ echo $this->Lil->panels([
             ['label' => __d('marketing', 'Link') . ':', 'text' => h($link->url)],
         ]],
         'subscribers' => ['lines' => [
-            ['html' => sprintf('<h3>%s</h3>', __d('marketing', 'Subscribers'))],
+            ['html' => sprintf(
+                '<h3>%s</h3>',
+                $bots ? __d('marketing', 'Subscribers with bot clicks') : __d('marketing', 'Subscribers'),
+            )],
             $rows ? ['table' => [
                 'params' => ['class' => 'ledger-table'],
                 'head' => ['rows' => [['columns' => [__d('marketing', 'E-mail'), __d('marketing', 'Name')]]]],

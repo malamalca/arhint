@@ -64,6 +64,7 @@ class CampaignsController extends AppController
     public function view(string $id): void
     {
         $campaign = $this->campaign($id, ['Templates', 'Providers']);
+        $this->refreshClicks($campaign->id);
         $counts = $this->MarketingCampaigns->Messages->statusCounts($campaign->id);
         $links = $this->MarketingCampaigns->Links->find()
             ->where(['campaign_id' => $campaign->id])
@@ -96,9 +97,11 @@ class CampaignsController extends AppController
         $link = $this->MarketingCampaigns->Links->find()
             ->where(['campaign_id' => $campaign->id, 'id' => $linkId])
             ->firstOrFail();
+        $this->refreshClicks($campaign->id);
+        $bots = $this->getRequest()->getQuery('bots') === '1';
         $clicked = $this->fetchTable('Marketing.MarketingClicks')->find()
             ->select(['message_id'])
-            ->where(['campaign_id' => $campaign->id, 'link_id' => $link->id]);
+            ->where(['campaign_id' => $campaign->id, 'link_id' => $link->id, 'is_bot' => $bots]);
         $messages = $this->MarketingCampaigns->Messages->find()
             ->select(['subscriber_id'])
             ->where(['campaign_id' => $campaign->id, 'id IN' => $clicked]);
@@ -108,7 +111,18 @@ class CampaignsController extends AppController
             ->orderBy(['email' => 'ASC', 'id' => 'ASC']);
         $subscribers = $this->paginate($query, ['limit' => 50]);
 
-        $this->set(compact('campaign', 'link', 'subscribers'));
+        $this->set(compact('campaign', 'link', 'subscribers', 'bots'));
+    }
+
+    /**
+     * @param string $id Campaign id.
+     * @return void
+     */
+    private function refreshClicks(string $id): void
+    {
+        /** @var \Marketing\Model\Table\MarketingClicksTable $clicks */
+        $clicks = $this->fetchTable('Marketing.MarketingClicks');
+        $clicks->analyze($id);
     }
 
     /**
@@ -259,6 +273,7 @@ class CampaignsController extends AppController
         $tags = $this->fetchTable('Marketing.MarketingTags');
         $tag = $tags->newEmptyEntity();
         if ($this->getRequest()->is('post')) {
+            $this->refreshClicks($campaign->id);
             $tag = $tags->patchEntity($tag, $this->getRequest()->getData(), ['fields' => ['name']]);
             $count = $tags->createForClickers($tag, $campaign);
             if ($count !== false) {

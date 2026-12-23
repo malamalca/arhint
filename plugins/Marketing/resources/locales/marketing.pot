@@ -505,6 +505,15 @@ msgstr ""
 msgid "Clicks"
 msgstr ""
 
+msgid "Bots"
+msgstr ""
+
+msgid "Show bot clicks"
+msgstr ""
+
+msgid "Subscribers with bot clicks"
+msgstr ""
+
 #: ./plugins/Marketing/templates/Subscribers/view.php
 msgid "Tracking disabled"
 msgstr ""

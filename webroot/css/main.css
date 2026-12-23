@@ -8940,6 +8940,22 @@ div.timepanel span:last-child {
   margin-bottom: 0.75rem;
   padding-inline: 0.75rem;
 }
+.marketing-view #campaign-links, .marketing-view #campaign-errors {
+  overflow-x: auto;
+}
+.marketing-view #campaign-links table, .marketing-view #campaign-errors table {
+  width: 100%;
+  table-layout: auto;
+}
+.marketing-view #campaign-links table th:not(:first-child), .marketing-view #campaign-links table td:not(:first-child), .marketing-view #campaign-errors table th:not(:first-child), .marketing-view #campaign-errors table td:not(:first-child) {
+  width: 1%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  padding-inline: 0.6rem;
+}
+.marketing-view #campaign-errors td {
+  vertical-align: top;
+}
 .marketing-view .marketing-actions {
   display: flex;
   gap: 0.5rem;

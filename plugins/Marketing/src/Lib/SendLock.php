@@ -4,7 +4,10 @@ declare(strict_types=1);
 namespace Marketing\Lib;
 
 use Cake\Core\Configure;
+use Cake\Log\Log;
+use Cake\ORM\TableRegistry;
 use RuntimeException;
+use Throwable;
 
 /**
  * One sending run at a time: the minute timer and the hourly heartbeat must not send the same messages twice.
@@ -38,7 +41,16 @@ class SendLock
                 throw new RuntimeException('Cannot acquire the marketing send lock.');
             }
 
-            return (new CampaignSender())->run($maxSeconds, $log);
+            $totals = (new CampaignSender())->run($maxSeconds, $log);
+            try {
+                /** @var \Marketing\Model\Table\MarketingClicksTable $clicks */
+                $clicks = TableRegistry::getTableLocator()->get('Marketing.MarketingClicks');
+                $clicks->analyzeCampaigns(limit: 5);
+            } catch (Throwable $e) {
+                Log::error('Marketing click analysis failed: ' . $e->getMessage());
+            }
+
+            return $totals;
         } finally {
             if ($locked) {
                 flock($handle, LOCK_UN);

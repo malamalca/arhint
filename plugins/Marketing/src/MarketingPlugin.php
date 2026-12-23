@@ -33,6 +33,9 @@ class MarketingPlugin extends BasePlugin
             'maxAttempts' => 5,
             // Base URL of tracking and unsubscribe links when the command runs without a request (CLI).
             'baseUrl' => null,
+            'clickWindowSeconds' => 5,
+            'clickMinMessages' => 2,
+            'clickAfterSendSeconds' => 30,
         ]);
     }
 

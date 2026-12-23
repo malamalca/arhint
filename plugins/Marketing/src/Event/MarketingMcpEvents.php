@@ -25,6 +25,7 @@ use Marketing\Model\Entity\MarketingProvider;
 use Marketing\Model\Entity\MarketingSubscriber;
 use Marketing\Model\Entity\MarketingTag;
 use Marketing\Model\Entity\MarketingTemplate;
+use Marketing\Model\Table\MarketingClicksTable;
 use Marketing\Model\Table\MarketingTagsTable;
 use RuntimeException;
 
@@ -559,6 +560,7 @@ class MarketingMcpEvents implements EventListenerInterface
         if ($campaign === null) {
             return ['error' => 'There is no such campaign.'];
         }
+        $this->clicksTable()->analyze($campaign->id);
         $links = $this->fetchTable('Marketing.MarketingLinks')->find()
             ->where(['campaign_id' => $campaign->id])
             ->orderBy(['position' => 'ASC'])
@@ -568,6 +570,7 @@ class MarketingMcpEvents implements EventListenerInterface
                 'url' => $link->url,
                 'clicks' => (int)$link->clicks,
                 'unique_clicks' => (int)$link->unique_clicks,
+                'bot_clicks' => (int)$link->bot_clicks,
             ])
             ->toList();
 
@@ -608,6 +611,7 @@ class MarketingMcpEvents implements EventListenerInterface
         if ($campaign === null) {
             return ['error' => 'There is no such campaign.'];
         }
+        $this->clicksTable()->analyze($campaign->id);
         $query = $this->fetchTable('Marketing.MarketingMessages')->find()
             ->where(['campaign_id' => $campaign->id])
             ->orderBy(['email' => 'ASC']);
@@ -623,9 +627,9 @@ class MarketingMcpEvents implements EventListenerInterface
             $query->where(['OR' => ['email LIKE' => $like, 'name LIKE' => $like]]);
         }
         if (isset($args['link_id'])) {
-            $clicks = $this->fetchTable('Marketing.MarketingClicks')->find()
+            $clicks = $this->clicksTable()->find()
                 ->select(['message_id'])
-                ->where(['campaign_id' => $campaign->id, 'link_id' => $args['link_id']]);
+                ->where(['campaign_id' => $campaign->id, 'link_id' => $args['link_id'], 'is_bot' => false]);
             $query->where(['id IN' => $clicks]);
         }
         if (!empty($args['clicked'])) {
@@ -715,6 +719,7 @@ class MarketingMcpEvents implements EventListenerInterface
         if (!$subscriber instanceof MarketingSubscriber) {
             return ['error' => 'There is no such subscriber.'];
         }
+        $this->clicksTable()->analyzeCampaigns(subscriberId: $subscriber->id);
         $messages = $this->fetchTable('Marketing.MarketingMessages')->find()
             ->contain(['Campaigns' => fn($q) => $q->select(['id', 'name', 'status'])])
             ->where(['MarketingMessages.subscriber_id' => $subscriber->id, 'Campaigns.owner_id' => $user->company_id])
@@ -738,6 +743,17 @@ class MarketingMcpEvents implements EventListenerInterface
             'notes' => $subscriber->notes,
             'campaigns' => $messages,
         ];
+    }
+
+    /**
+     * @return \Marketing\Model\Table\MarketingClicksTable
+     */
+    private function clicksTable(): MarketingClicksTable
+    {
+        /** @var \Marketing\Model\Table\MarketingClicksTable $clicks */
+        $clicks = $this->fetchTable('Marketing.MarketingClicks');
+
+        return $clicks;
     }
 
     /**

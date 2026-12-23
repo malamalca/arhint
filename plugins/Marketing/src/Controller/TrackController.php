@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace Marketing\Controller;
 
 use App\Controller\AppController as BaseController;
-use Cake\Database\Expression\QueryExpression;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\I18n\DateTime;
+use Cake\Log\Log;
 use Marketing\Lib\Tracking;
 use Marketing\Model\Entity\MarketingSubscriber;
+use Throwable;
 
 /**
  * Public links of e-mails: tracked clicks and unsubscribe (also the one-click POST of RFC 8058).
@@ -62,21 +63,20 @@ class TrackController extends BaseController
         $Messages = $this->fetchTable('Marketing.MarketingMessages');
         /** @var \Marketing\Model\Entity\MarketingMessage|null $message */
         $message = $Messages->find()->where(['id' => $messageId, 'campaign_id' => $link->campaign_id])->first();
-        if ($message !== null) {
-            $Clicks = $this->fetchTable('Marketing.MarketingClicks');
-            $first = !$Clicks->exists(['link_id' => $link->id, 'message_id' => $message->id]);
-            $Clicks->save($Clicks->newEntity([
-                'campaign_id' => $link->campaign_id,
-                'link_id' => $link->id,
-                'message_id' => $message->id,
-                'ip' => mb_substr((string)$this->getRequest()->clientIp(), 0, 45),
-                'user_agent' => mb_substr($this->getRequest()->getHeaderLine('User-Agent'), 0, 500),
-            ]));
-            $Links->updateAll(
-                new QueryExpression('clicks = clicks + 1' . ($first ? ', unique_clicks = unique_clicks + 1' : '')),
-                ['id' => $link->id],
-            );
-            $Messages->updateAll(new QueryExpression('clicks = clicks + 1'), ['id' => $message->id]);
+        if ($message !== null && $this->getRequest()->is('get')) {
+            /** @var \Marketing\Model\Table\MarketingClicksTable $clicks */
+            $clicks = $this->fetchTable('Marketing.MarketingClicks');
+            try {
+                $clicks->record([
+                    'campaign_id' => $link->campaign_id,
+                    'link_id' => $link->id,
+                    'message_id' => $message->id,
+                    'ip' => mb_substr((string)$this->getRequest()->clientIp(), 0, 45),
+                    'user_agent' => mb_substr($this->getRequest()->getHeaderLine('User-Agent'), 0, 500),
+                ]);
+            } catch (Throwable $e) {
+                Log::error('Marketing click could not be recorded: ' . $e->getMessage());
+            }
         }
 
         return $this->getResponse()->withLocation($link->url)->withStatus(302);

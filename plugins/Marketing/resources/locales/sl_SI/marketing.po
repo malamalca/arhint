@@ -346,6 +346,15 @@ msgstr "Sporočila"
 msgid "Clicks"
 msgstr "Kliki"
 
+msgid "Bots"
+msgstr "Boti"
+
+msgid "Show bot clicks"
+msgstr "Prikaži robotske klike"
+
+msgid "Subscribers with bot clicks"
+msgstr "Naročniki z robotskimi kliki"
+
 msgid "Tracking disabled"
 msgstr "Sledenje izklopljeno"
 
