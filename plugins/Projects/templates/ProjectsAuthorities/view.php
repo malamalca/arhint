@@ -15,7 +15,7 @@ if ($canUseCalendar && ($calendarLink || ($last && $last->date_due))) {
 }
 if ($calendarLink && $calendarLink->event_id && $last && $last->date_due) {
     $calendarActions[] = $this->Html->link(__d('projects', 'Open calendar'), [
-        'plugin' => 'Calendar', 'controller' => 'Events', 'action' => 'index',
+        'plugin' => false, 'controller' => 'Events', 'action' => 'index',
         '?' => ['month' => $last->date_due->format('Y-m')],
     ], ['class' => 'btn-small tonal']);
 }

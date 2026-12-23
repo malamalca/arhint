@@ -32,7 +32,7 @@ class KbCalendarTest extends TestCase
         'plugin.Projects.ProjectsUsers',
         'plugin.Projects.ProjectsKbRevisions',
         'plugin.Projects.ProjectsKbCalendarLinks',
-        'plugin.Calendar.Events',
+        'app.Events',
     ];
 
     private KnowledgeBaseCalendarEvents $listener;
@@ -100,7 +100,7 @@ class KbCalendarTest extends TestCase
      */
     private function events(): object
     {
-        return $this->getTableLocator()->get('Calendar.Events');
+        return $this->getTableLocator()->get('Events');
     }
 
     /**

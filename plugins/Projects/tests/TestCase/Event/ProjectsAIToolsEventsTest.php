@@ -33,7 +33,7 @@ class ProjectsAIToolsEventsTest extends TestCase
         'plugin.Projects.ProjectsAuthorityEventDocuments',
         'plugin.Projects.ProjectsAuthorityReviews',
         'plugin.Projects.ProjectsAuthorityCalendarLinks',
-        'plugin.Calendar.Events',
+        'app.Events',
         'plugin.Documents.Documents',
         'plugin.Documents.DocumentsCounters',
         'app.Attachments',

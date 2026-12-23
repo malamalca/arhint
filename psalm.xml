@@ -12,12 +12,11 @@
         <directory name="plugins/Expenses/src" />
         <directory name="plugins/Documents/src" />
         <directory name="plugins/Projects/src" />
-        <directory name="plugins/Tasks/src" />
         <ignoreFiles>
             <directory name="vendor" />
             <file name="plugins/Crm/src/Lib/ActiveSyncContacts.php" />
-            <file name="plugins/Tasks/src/Lib/ActiveSyncTasks.php" />
-            <file name="plugins/Calendar/src/Lib/ActiveSyncCalendar.php" />
+            <file name="src/Lib/ActiveSyncTasks.php" />
+            <file name="src/Lib/ActiveSyncCalendar.php" />
         </ignoreFiles>
     </projectFiles>
     <stubs>

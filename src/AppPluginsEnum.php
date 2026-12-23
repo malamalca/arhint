@@ -10,7 +10,6 @@ enum AppPluginsEnum
     case Documents;
     case Expenses;
     case Projects;
-    case Tasks;
 
     /**
      * Vrne index elementa znotraj enuma

@@ -34,7 +34,7 @@ class ProjectsKnowledgeControllerTest extends TestCase
         'plugin.Projects.ProjectsUsers',
         'plugin.Projects.ProjectsKbRevisions',
         'plugin.Projects.ProjectsKbCalendarLinks',
-        'plugin.Calendar.Events',
+        'app.Events',
     ];
 
     /**

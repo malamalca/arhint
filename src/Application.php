@@ -6,6 +6,11 @@ namespace App;
 use App\Command\HeartBeatCommand;
 use App\Event\AppAIToolsEvents;
 use App\Event\AppEvents;
+use App\Event\CalendarAIToolsEvents;
+use App\Event\CalendarEvents;
+use App\Event\CalendarMcpEvents;
+use App\Event\TasksEvents;
+use App\Event\TasksMcpEvents;
 use App\Middleware\McpCorsMiddleware;
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
@@ -101,6 +106,12 @@ class Application extends BaseApplication implements
             $builder->connect('/oauth/token', ['prefix' => 'Mcp', 'controller' => 'OAuth', 'action' => 'token']);
             $builder->connect('/oauth/revoke', ['prefix' => 'Mcp', 'controller' => 'OAuth', 'action' => 'revoke']);
 
+            $builder->connect('/calendar/events', [
+                'controller' => 'Events', 'action' => 'index', 'legacyCalendar' => true,
+            ]);
+            $builder->connect('/calendar/events/{action}/*', ['controller' => 'Events', 'legacyCalendar' => true])
+                ->setPatterns(['action' => 'index|view|edit|delete']);
+
             $builder->fallbacks();
         });
     }
@@ -138,7 +149,7 @@ class Application extends BaseApplication implements
                 ['controller' => 'Projects', 'action' => 'linkEmail'],
                 ['controller' => ['Invoices', 'Documents'], 'action' => 'edit', $request->hasHeader('Lil-Scan')],
                 [
-                    'plugin' => 'Tasks',
+                    'plugin' => null,
                     'controller' => 'Tasks',
                     'action' => 'edit',
                     $request->getHeaderLine('Content-Type') === 'application/json',
@@ -208,6 +219,11 @@ class Application extends BaseApplication implements
     {
         $eventManager->on(new AppEvents());
         $eventManager->on(new AppAIToolsEvents());
+        $eventManager->on(new TasksEvents());
+        $eventManager->on(new TasksMcpEvents());
+        $eventManager->on(new CalendarEvents());
+        $eventManager->on(new CalendarAIToolsEvents());
+        $eventManager->on(new CalendarMcpEvents());
 
         return $eventManager;
     }
@@ -272,8 +288,8 @@ class Application extends BaseApplication implements
             ['controller' => 'ProjectsTasks', 'action' => 'edit'],
             ['controller' => 'ProjectsLogs', 'action' => 'edit'],
             ['controller' => ['Invoices', 'Documents'], 'action' => 'edit'],
-            ['plugin' => 'Tasks', 'controller' => 'Tasks', 'action' => 'edit'],
-            ['plugin' => 'Tasks', 'controller' => 'TasksFolders', 'action' => 'index'],
+            ['plugin' => null, 'controller' => 'Tasks', 'action' => 'edit'],
+            ['plugin' => null, 'controller' => 'TasksFolders', 'action' => 'index'],
             ])
         ) {
             $service->loadAuthenticator('Authentication.HttpBasic', ['realm' => 'intranet', 'fields' => $fields]);

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Projects\Event;
 
+use App\Model\Table\EventsTable;
 use ArrayObject;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\Event;
@@ -10,7 +11,6 @@ use Cake\Event\EventListenerInterface;
 use Cake\Log\Log;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
-use Calendar\Model\Table\EventsTable;
 use Projects\Lib\KnowledgeBase\KbCalendar;
 use Projects\Lib\KnowledgeBase\KbDocument;
 use Throwable;

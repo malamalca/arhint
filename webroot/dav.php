@@ -4,7 +4,7 @@ declare(strict_types=1);
 use App\Lib\DAV\ArhintBasicAuth;
 use App\Lib\DAV\ArhintPrincipalBackend;
 use Cake\Core\Configure;
-use Calendar\Lib\SabreDAVSyncCalendars;
+use App\Lib\SabreDAVSyncCalendars;
 use Crm\Lib\SabreDAVSyncContacts;
 use Sabre\CalDAV;
 use Sabre\CalDAV\ICSExportPlugin;
@@ -38,7 +38,7 @@ set_error_handler('exception_error_handler');
 
 // Files we need
 require dirname(__DIR__) . '/vendor/autoload.php';
-require dirname(__DIR__) . '/config/bootstrap.php';
+require dirname(__DIR__) . '/config/sync_bootstrap.php';
 
 // The application bootstrap resets the error level from its configuration.
 error_reporting($errorLevel);
@@ -65,7 +65,8 @@ $server = new DAV\Server($tree);
 $server->setBaseUri(Configure::read('Dav.baseUrl'));
 
 // Authentication plugin
-$authPlugin = new DAV\Auth\Plugin($authBackend, 'ArhintDAV');
+$authBackend->setRealm('ArhintDAV');
+$authPlugin = new DAV\Auth\Plugin($authBackend);
 $server->addPlugin($authPlugin);
 
 // CalDAV plugin

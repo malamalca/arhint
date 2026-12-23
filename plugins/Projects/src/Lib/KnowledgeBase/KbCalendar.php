@@ -180,7 +180,7 @@ class KbCalendar
             return;
         }
 
-        $events = $tables->get('Calendar.Events');
+        $events = $tables->get('Events');
         $entry = $link->event_id ? $events->find()->where([
             'id' => $link->event_id, 'calendar_id' => $link->calendar_id,
         ])->first() : null;
@@ -257,7 +257,7 @@ class KbCalendar
     private function removeEvent(EntityInterface $link): void
     {
         if ($link->event_id) {
-            $events = TableRegistry::getTableLocator()->get('Calendar.Events');
+            $events = TableRegistry::getTableLocator()->get('Events');
             $entry = $events->find()->where(['id' => $link->event_id, 'calendar_id' => $link->calendar_id])->first();
             if ($entry) {
                 $events->deleteOrFail($entry, ['kbCalendarSync' => true]);

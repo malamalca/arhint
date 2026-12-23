@@ -22,8 +22,6 @@
       <exclude>plugins/Documents/tests/TestCase/Event/DocumentsAIToolsEventsTest.php</exclude>
       <directory>plugins/Projects/tests/TestCase/</directory>
       <exclude>plugins/Projects/tests/TestCase/Event/ProjectsAIToolsEventsTest.php</exclude>
-      <directory>plugins/Tasks/tests/TestCase/</directory>
-      <directory>plugins/Calendar/tests/TestCase/</directory>
     </testsuite>
   </testsuites>
   <!-- ChromaDB tests need a live vector DB server; run them with the "group chromadb" option of phpunit -->
@@ -42,8 +40,6 @@
       <directory suffix=".php">plugins/Expenses/src/</directory>
       <directory suffix=".php">plugins/Documents/src/</directory>
       <directory suffix=".php">plugins/Projects/src/</directory>
-      <directory suffix=".php">plugins/Tasks/src/</directory>
-      <directory suffix=".php">plugins/Calendar/src/</directory>
     </include>
     <exclude>
       <file>src/Console/Installer.php</file>

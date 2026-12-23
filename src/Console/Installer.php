@@ -50,8 +50,6 @@ class Installer
         'Expenses',
         'Documents',
         'Projects',
-        'Tasks',
-        'Calendar',
     ];
 
     /**

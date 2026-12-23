@@ -1,0 +1,638 @@
+/* Tasks: dashboard card, tasks page and task lists manager */
+
+.dashboard-panel.dashboard-tasks {
+    padding: 0 !important;
+    position: relative;
+    /* stretched to the height of the calendar card next to it; the list takes the free space */
+    display: flex;
+    flex-direction: column;
+}
+
+.tasks-card {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    transition: opacity .15s;
+}
+.tasks-card.is-loading .tasks-card-list {
+    opacity: .5;
+}
+
+/* --- head ------------------------------------------------------------------------------------ */
+.tasks-card-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .75rem .75rem .5rem 1.25rem;
+}
+.dashboard-panel .tasks-card-head h5 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+.tasks-card-tools {
+    display: flex;
+    gap: .125rem;
+}
+.tasks-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--md-sys-color-outline);
+    cursor: pointer;
+    transition: background-color .15s, color .15s;
+}
+.tasks-tool i.material-icons {
+    font-size: 1.25rem;
+}
+.tasks-tool:hover,
+.tasks-tool:focus-visible {
+    background: var(--md-sys-color-surface-variant);
+    color: var(--md-sys-color-on-surface);
+}
+/* filter is on: dark button */
+.tasks-tool.tasks-filter-toggle.is-active {
+    background: var(--md-sys-color-on-surface);
+    color: var(--md-sys-color-surface);
+}
+
+.tasks-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.4rem;
+    height: 1.4rem;
+    padding: 0 .4rem;
+    border-radius: .7rem;
+    background: var(--md-sys-color-surface-variant);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1;
+}
+.tasks-count[hidden] {
+    display: none;
+}
+
+/* --- filter popup ---------------------------------------------------------------------------- */
+.tasks-filter {
+    position: absolute;
+    top: calc(100% - .25rem);
+    right: .75rem;
+    z-index: 20;
+    width: min(22rem, calc(100% - 1.5rem));
+    padding: 1rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-large);
+    background: var(--md-sys-color-surface);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .14);
+}
+.tasks-filter[hidden] {
+    display: none;
+}
+.tasks-filter fieldset {
+    border: 0;
+    margin: 0 0 .75rem;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+.tasks-filter legend,
+.tasks-filter-label {
+    display: block;
+    width: 100%;
+    margin-bottom: .375rem;
+    padding: 0;
+    font-size: .75rem;
+    font-weight: 500;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--md-sys-color-outline);
+}
+.tasks-chip {
+    position: relative;
+    cursor: pointer;
+}
+.tasks-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.tasks-chip span {
+    display: inline-block;
+    padding: .25rem .75rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 1rem;
+    font-size: .85rem;
+    color: var(--md-sys-color-on-surface);
+    transition: background-color .15s, border-color .15s;
+}
+.tasks-chip:hover span {
+    background: var(--md-sys-color-surface-variant);
+}
+.tasks-chip input:checked + span {
+    background: var(--md-sys-color-on-surface);
+    border-color: var(--md-sys-color-on-surface);
+    color: var(--md-sys-color-surface);
+}
+.tasks-chip input:focus-visible + span {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 1px;
+}
+.tasks-filter-folder {
+    display: block;
+    margin-bottom: .75rem;
+}
+.tasks-filter select.browser-default,
+.tasks-page-folder select.browser-default {
+    width: 100%;
+    height: 2.25rem;
+    padding: 0 .5rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-medium);
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    font-size: .9rem;
+}
+.tasks-switch {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    cursor: pointer;
+    font-size: .9rem;
+    color: var(--md-sys-color-on-surface);
+}
+.tasks-switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.tasks-switch-track {
+    position: relative;
+    flex: none;
+    width: 2.25rem;
+    height: 1.25rem;
+    border-radius: .625rem;
+    background: var(--md-sys-color-outline-variant);
+    transition: background-color .15s;
+}
+.tasks-switch-track::after {
+    content: "";
+    position: absolute;
+    top: .1875rem;
+    left: .1875rem;
+    width: .875rem;
+    height: .875rem;
+    border-radius: 50%;
+    background: var(--md-sys-color-surface);
+    transition: transform .15s;
+}
+.tasks-switch input:checked + .tasks-switch-track {
+    background: var(--md-sys-color-on-surface);
+}
+.tasks-switch input:checked + .tasks-switch-track::after {
+    transform: translateX(1rem);
+}
+.tasks-switch input:focus-visible + .tasks-switch-track {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+}
+.tasks-filter-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: .75rem;
+}
+.tasks-filter-actions .btn-flat {
+    height: 2rem;
+    line-height: 2rem;
+    padding: 0 .75rem;
+    font-size: .85rem;
+}
+
+.tasks-card-summary {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    margin: 0 1.25rem .25rem;
+    font-size: .8rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+.tasks-card-summary button {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+.tasks-card-summary i.material-icons {
+    font-size: 1rem;
+}
+
+/* --- list ------------------------------------------------------------------------------------ */
+.tasks-card-list {
+    flex: 1 1 auto;
+    padding: 0 .5rem;
+    max-height: 32rem;
+    overflow-y: auto;
+    transition: opacity .15s;
+}
+.tasks-group + .tasks-group {
+    margin-top: .5rem;
+}
+.dashboard-panel .tasks-group-title,
+.tasks-group-title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: .5rem .75rem .25rem;
+    font-size: .75rem;
+    font-weight: 500;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--md-sys-color-outline);
+}
+.tasks-group-title .tasks-count {
+    min-width: 1.15rem;
+    height: 1.15rem;
+    font-size: .7rem;
+}
+.tasks-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .5rem .75rem;
+    border-radius: var(--md-sys-shape-corner-large);
+    transition: background-color .15s, opacity .25s, transform .25s;
+}
+.task-item:hover {
+    background: var(--md-sys-color-surface-variant);
+}
+.task-item.is-leaving {
+    opacity: 0;
+    transform: translateX(1rem);
+}
+
+.task-check {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: .125rem;
+    padding: 0;
+    border: 2px solid var(--md-sys-color-outline);
+    border-radius: 50%;
+    background: transparent;
+    color: transparent;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.task-check i.material-icons {
+    font-size: .875rem;
+    font-weight: 700;
+}
+.task-check:hover {
+    border-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-primary);
+}
+.task-item.is-important .task-check {
+    border-color: var(--md-sys-color-error);
+}
+.task-item.is-done .task-check {
+    border-color: var(--md-sys-color-primary);
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+}
+
+.task-body {
+    flex: 1;
+    min-width: 0;
+}
+.task-title {
+    display: block;
+    color: var(--md-sys-color-on-surface);
+    font-size: .95rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.task-title:hover {
+    color: var(--md-sys-color-primary);
+}
+.task-item.is-done .task-title {
+    color: var(--md-sys-color-outline);
+    text-decoration: line-through;
+}
+.task-descript {
+    margin-top: .125rem;
+    font-size: .8rem;
+    color: var(--md-sys-color-on-surface-variant);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: pre-line;
+}
+.task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    margin-top: .25rem;
+    font-size: .75rem;
+    color: var(--md-sys-color-outline);
+}
+.task-meta > span {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+}
+.task-meta i.material-icons {
+    font-size: .875rem;
+}
+.task-due-overdue {
+    color: var(--md-sys-color-error);
+    font-weight: 500;
+}
+.task-due-today {
+    color: var(--md-sys-color-primary);
+    font-weight: 500;
+}
+.task-item.is-done .task-due {
+    color: var(--md-sys-color-outline);
+    font-weight: normal;
+}
+.task-folder {
+    padding: 0 .4rem;
+    border-radius: var(--md-sys-shape-corner-small);
+    background: var(--md-sys-color-surface-variant);
+}
+
+.task-actions {
+    flex: none;
+    display: flex;
+    gap: .125rem;
+    opacity: 0;
+    transition: opacity .15s;
+}
+.task-item:hover .task-actions,
+.task-item:focus-within .task-actions {
+    opacity: 1;
+}
+.task-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    color: var(--md-sys-color-outline);
+}
+.task-action i.material-icons {
+    font-size: 1.05rem;
+}
+.task-action:hover {
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+}
+.task-action.task-delete:hover {
+    color: var(--md-sys-color-error);
+}
+@media (hover: none) {
+    .task-actions {
+        opacity: 1;
+    }
+    .task-action.task-edit {
+        display: none;
+    }
+}
+
+.tasks-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--md-sys-color-outline);
+}
+.tasks-empty i.material-icons {
+    font-size: 2.5rem;
+    opacity: .6;
+}
+.tasks-empty p {
+    margin: .5rem 0 0;
+    font-size: .9rem;
+}
+
+/* --- foot ------------------------------------------------------------------------------------ */
+.tasks-card-foot {
+    margin-top: auto;
+    padding: .25rem .75rem .75rem;
+}
+.tasks-card-foot .tasks-add {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    height: 2.25rem;
+    padding: 0 .875rem 0 .625rem;
+    border-radius: 1.125rem;
+    color: var(--md-sys-color-primary);
+    font-weight: 500;
+    text-transform: none;
+}
+.tasks-card-foot .tasks-add i.material-icons {
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+/* --- tasks page (panel-index, like the travel orders list) ----------------------------------- */
+#panel-index.tasks-page #panel-list .task-row .status {
+    min-width: 2.5rem;
+    display: flex;
+    justify-content: center;
+}
+#panel-index.tasks-page #panel-list .task-row .status .task-check i.material-icons {
+    font-size: .875rem;
+    display: inline;
+}
+#panel-index.tasks-page #panel-list .task-row .title {
+    font-size: 1rem;
+}
+#panel-index.tasks-page #panel-list .task-row .title > a {
+    white-space: normal;
+}
+#panel-index.tasks-page #panel-list .task-row .details > span {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+}
+#panel-index.tasks-page #panel-list .task-row .details i.material-icons.tiny {
+    font-size: .875rem;
+}
+#panel-index.tasks-page #panel-list .task-row .task-descript-inline {
+    max-width: 40rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block !important;
+    vertical-align: bottom;
+}
+#panel-index.tasks-page #panel-list .task-row.is-done > .title > a {
+    color: var(--md-sys-color-outline);
+    text-decoration: line-through;
+}
+#panel-index.tasks-page #panel-list .task-row.is-done .task-due {
+    color: var(--md-sys-color-outline);
+    font-weight: normal;
+}
+#panel-index.tasks-page #panel-list .task-row.is-important .task-check {
+    border-color: var(--md-sys-color-error);
+}
+#panel-index.tasks-page #panel-list .task-row.is-done .task-check {
+    border-color: var(--md-sys-color-primary);
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+}
+#panel-index.tasks-page #panel-list .task-row > .actions {
+    display: flex;
+    gap: .125rem;
+    padding-left: .5rem;
+    opacity: 0;
+    transition: opacity .15s;
+}
+#panel-index.tasks-page #panel-list .task-row:hover > .actions,
+#panel-index.tasks-page #panel-list .task-row:focus-within > .actions {
+    opacity: 1;
+}
+#panel-index.tasks-page #panel-list .task-row.is-leaving {
+    opacity: 0;
+    transition: opacity .25s;
+}
+#panel-index.tasks-page #panel-filters i.material-icons {
+    vertical-align: middle;
+    font-size: 1.1rem;
+}
+#panel-index.tasks-page #panel-footer .tasks-footer-count {
+    font-size: .85rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+@media (hover: none) {
+    #panel-index.tasks-page #panel-list .task-row > .actions {
+        opacity: 1;
+    }
+}
+
+/* --- task lists manager (popup) -------------------------------------------------------------- */
+.tasks-folders {
+    min-width: min(28rem, 80vw);
+}
+.tasks-folders-help {
+    margin: 0 0 1rem;
+    font-size: .8rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+.tasks-folders-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.tasks-folder {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    border-radius: var(--md-sys-shape-corner-medium);
+    transition: background-color .3s, box-shadow .15s;
+}
+.tasks-folder .input-field {
+    flex: 1;
+    margin: .375rem 0;
+}
+.tasks-folder.is-busy {
+    opacity: .6;
+}
+.tasks-folder.is-saved .input-field input {
+    background-color: var(--md-sys-color-primary-container);
+}
+.tasks-folder.is-dragging {
+    position: relative;
+    z-index: 1;
+    background: var(--md-sys-color-surface);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+}
+.tasks-folder-handle {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.tasks-folder.is-dragging .tasks-folder-handle {
+    cursor: grabbing;
+}
+.tasks-folder-new {
+    gap: .75rem;
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 0;
+}
+.tasks-folder-new .btn-small {
+    flex: none;
+}
+
+/* --- foot alignment ------------------------------------------------------------------------- */
+.tasks-card-foot {
+    display: flex;
+    justify-content: flex-start;
+}
+
+/* --- reset Materialize radio/checkbox styles inside the filter popup -------------------------- */
+.tasks-filter .tasks-chip input[type="radio"] + span {
+    height: auto;
+    padding: .25rem .75rem;
+    font-size: .85rem;
+    line-height: 1.4;
+}
+.tasks-filter .tasks-chip input[type="radio"] + span::before,
+.tasks-filter .tasks-chip input[type="radio"] + span::after,
+.tasks-filter .tasks-switch input[type="checkbox"] + span.tasks-switch-track::before {
+    content: none !important;
+    display: none !important;
+}
+.tasks-filter .tasks-switch input[type="checkbox"] + span.tasks-switch-track {
+    position: relative;
+    display: inline-block;
+    width: 2.25rem;
+    height: 1.25rem;
+    padding: 0;
+    line-height: 1;
+}
+.tasks-filter .tasks-switch input[type="checkbox"] + span.tasks-switch-track::after {
+    content: "" !important;
+    position: absolute !important;
+    top: .1875rem !important;
+    left: .1875rem !important;
+    width: .875rem !important;
+    height: .875rem !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: var(--md-sys-color-surface) !important;
+    transform: none;
+    transition: transform .15s !important;
+}
+.tasks-filter .tasks-switch input[type="checkbox"]:checked + span.tasks-switch-track::after {
+    transform: translateX(1rem) !important;
+}

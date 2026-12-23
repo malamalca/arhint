@@ -16,7 +16,5 @@ return [
     'Expenses',
     'Documents',
     'Projects',
-    'Tasks',
-    'Calendar',
     'Payrolls',
 ];

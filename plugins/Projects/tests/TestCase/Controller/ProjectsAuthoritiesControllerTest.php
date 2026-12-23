@@ -25,7 +25,7 @@ class ProjectsAuthoritiesControllerTest extends TestCase
         'plugin.Crm.Contacts', 'plugin.Projects.ProjectsAuthorityCases',
         'plugin.Projects.ProjectsAuthorityEvents', 'plugin.Projects.ProjectsAuthorityEventDocuments',
         'plugin.Projects.ProjectsAuthorityReviews',
-        'plugin.Projects.ProjectsAuthorityCalendarLinks', 'plugin.Calendar.Events',
+        'plugin.Projects.ProjectsAuthorityCalendarLinks', 'app.Events',
         'plugin.Documents.Documents', 'plugin.Documents.DocumentsCounters',
     ];
 
@@ -75,7 +75,7 @@ class ProjectsAuthoritiesControllerTest extends TestCase
         $this->assertResponseCode(302);
         $source = $this->getTableLocator()->get('Projects.ProjectsAuthorityEvents')->find()->where(['case_id' => $id])->firstOrFail();
         $links = $this->getTableLocator()->get('Projects.ProjectsAuthorityCalendarLinks');
-        $events = $this->getTableLocator()->get('Calendar.Events');
+        $events = $this->getTableLocator()->get('Events');
         $this->assertSame(0, $links->find()->count());
         foreach ([1, 2] as $attempt) {
             $this->post('/projects/projects-authorities/calendar/' . $id, ['calendar_id' => USER_COMMON]);
@@ -91,7 +91,7 @@ class ProjectsAuthoritiesControllerTest extends TestCase
         $entry->title = 'Independent edit';
         $this->assertFalse($events->save($entry));
         $this->assertFalse($events->delete($entry));
-        $this->get('/calendar/events/edit/' . $entry->id);
+        $this->get('/events/edit/' . $entry->id);
         $this->assertRedirect('/projects/projects-authorities/view/' . $id);
         $this->post('/projects/projects-authorities/edit-event/' . $source->id, [
             'kind' => 'submission', 'event_date' => '2026-10-13', 'date_due' => '2026-10-22',
@@ -161,7 +161,7 @@ class ProjectsAuthoritiesControllerTest extends TestCase
         $this->assertNotNull($link->event_id);
         $members->deleteOrFail($member);
         $this->assertFalse($links->exists(['id' => $link->id]));
-        $this->assertFalse($this->getTableLocator()->get('Calendar.Events')->exists(['id' => $link->event_id]));
+        $this->assertFalse($this->getTableLocator()->get('Events')->exists(['id' => $link->event_id]));
     }
 
     /**

@@ -28,7 +28,7 @@ class ArhintBasicAuth extends AbstractBasic
         $Users = TableRegistry::getTableLocator()->get('Users');
         $user = $Users->find()
             ->select()
-            ->where(['username' => $username])
+            ->where(['username' => $username, 'active' => true])
             ->first();
 
         if (!$user) {

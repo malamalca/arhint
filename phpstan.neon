@@ -28,10 +28,8 @@ parameters:
         - src/Console/Installer.php
     paths:
         - src/
-        - plugins/Calendar/src/
         - plugins/Payrolls/src/
         - plugins/Crm/src/
         - plugins/Documents/src/
         - plugins/Expenses/src/
         - plugins/Projects/src/
-        - plugins/Tasks/src/

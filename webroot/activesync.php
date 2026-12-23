@@ -21,14 +21,14 @@ set_include_path(get_include_path() . PATH_SEPARATOR . dirname(__DIR__) . '/vend
 
 // Use composer to load the autoloader.
 require dirname(__DIR__) . '/vendor/autoload.php';
-require dirname(__DIR__) . '/config/bootstrap.php';
+require dirname(__DIR__) . '/config/sync_bootstrap.php';
 
 $Hasher = PasswordHasherFactory::build(['className' => 'Authentication\PasswordHasher\DefaultPasswordHasher', 'hashType' => PASSWORD_BCRYPT, 'hashOptions' => ['salt' => Security::getSalt()]]);
 
 $Users = TableRegistry::getTableLocator()->get('Users');
 $user = $Users->find()
     ->select()
-    ->where(['username' => $_SERVER['PHP_AUTH_USER']])
+    ->where(['username' => $_SERVER['PHP_AUTH_USER'], 'active' => true])
     ->first();
 
 if (!$user) {
@@ -65,13 +65,14 @@ Syncroton_Registry::setDatabase($db);
 
 if (Configure::read('debug')) {
     $writer = new Zend_Log_Writer_Stream(LOGS . 'syncroton.log');
-    $writer->addFilter(new Zend_Log_Filter_Priority(Zend_Log::DEBUG));
+    // Syncroton's debug level dumps complete request and response bodies, including private events.
+    $writer->addFilter(new Zend_Log_Filter_Priority(Zend_Log::WARN));
     Syncroton_Registry::set('loggerBackend', new Zend_Log($writer));
 }
 
 Syncroton_Registry::setContactsDataClass('\Crm\Lib\ActiveSyncContacts');
-Syncroton_Registry::setTasksDataClass('\Tasks\Lib\ActiveSyncTasks');
-Syncroton_Registry::setCalendarDataClass('\Calendar\Lib\ActiveSyncCalendar');
+Syncroton_Registry::setTasksDataClass('\App\Lib\ActiveSyncTasks');
+Syncroton_Registry::setCalendarDataClass('\App\Lib\ActiveSyncCalendar');
 //Syncroton_Registry::setEmailDataClass('Syncroton_Data_Email');
 
 $server = new Syncroton_Server($_SERVER['PHP_AUTH_USER']);

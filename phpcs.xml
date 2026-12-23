@@ -13,8 +13,6 @@
 	<file>src/</file>
 	<file>tests/</file>
 
-	<file>plugins/Calendar/src/</file>
-	<file>plugins/Calendar/tests/</file>
 
 	<file>plugins/Crm/src/</file>
 	<file>plugins/Crm/tests/</file>
@@ -28,8 +26,6 @@
 	<file>plugins/Projects/src/</file>
 	<file>plugins/Projects/tests/</file>
 
-	<file>plugins/Tasks/src/</file>
-	<file>plugins/Tasks/tests/</file>
 
 	<file>plugins/Payrolls/src/</file>
 	<file>plugins/Payrolls/tests/</file>
