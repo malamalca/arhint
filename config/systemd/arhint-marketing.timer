@@ -1,0 +1,11 @@
+# Runs arhint-marketing.service every minute; see README.md (Marketing campaigns).
+
+[Unit]
+Description=Send marketing campaigns every minute
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

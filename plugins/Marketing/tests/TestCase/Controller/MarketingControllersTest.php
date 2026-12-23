@@ -1,0 +1,544 @@
+<?php
+declare(strict_types=1);
+
+namespace Marketing\Test\TestCase\Controller;
+
+use Cake\I18n\DateTime;
+use Cake\ORM\TableRegistry;
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+use Marketing\Lib\CampaignSender;
+use Marketing\Lib\Sender\SenderFactory;
+use Marketing\Lib\Tracking;
+use Marketing\Model\Entity\MarketingProvider;
+use Marketing\Test\TestSuite\FakeSender;
+
+/**
+ * Admin pages, public tracking links and provider notifications.
+ */
+class MarketingControllersTest extends TestCase
+{
+    use IntegrationTestTrait;
+
+    /**
+     * @var array<string>
+     */
+    protected array $fixtures = [
+        'app.Users',
+        'plugin.Crm.Contacts',
+        'plugin.Crm.ContactsEmails',
+        'plugin.Marketing.MarketingSubscribers',
+        'plugin.Marketing.MarketingTemplates',
+        'plugin.Marketing.MarketingProviders',
+        'plugin.Marketing.MarketingCampaigns',
+        'plugin.Marketing.MarketingTags',
+        'plugin.Marketing.MarketingSubscribersTags',
+        'plugin.Marketing.MarketingCampaignsTags',
+        'plugin.Marketing.MarketingMessages',
+        'plugin.Marketing.MarketingLinks',
+        'plugin.Marketing.MarketingClicks',
+    ];
+
+    private FakeSender $sender;
+
+    /**
+     * @return void
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->sender = new FakeSender();
+        SenderFactory::$overrides = [MARKETING_PROVIDER_1 => $this->sender];
+    }
+
+    /**
+     * @return void
+     */
+    protected function tearDown(): void
+    {
+        SenderFactory::$overrides = [];
+        parent::tearDown();
+    }
+
+    /**
+     * @param string $userId User.
+     * @return void
+     */
+    private function login(string $userId = USER_ADMIN): void
+    {
+        $this->session(['Auth' => TableRegistry::getTableLocator()->get('Users')->get($userId)]);
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+    }
+
+    /**
+     * @return void
+     */
+    public function testPagesForAdmins(): void
+    {
+        $this->login();
+        foreach (
+            [
+            '/marketing', '/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1,
+            '/marketing/campaigns/edit/' . MARKETING_CAMPAIGN_1, '/marketing/campaigns/edit',
+            '/marketing/subscribers', '/marketing/subscribers?q=' . urlencode('tag:news status:subscribed sort:name ana'),
+            '/marketing/subscribers?q=status:inactive', '/marketing/campaigns?q=status:finished',
+            '/marketing/campaigns?q=' . urlencode('status:active sort:name News'), '/marketing/campaigns?archive=1',
+            '/marketing/templates?q=x', '/marketing/providers?q=SES', '/marketing/tags', '/marketing/tags/edit',
+            '/marketing/subscribers/edit/' . MARKETING_SUBSCRIBER_1, '/marketing/subscribers/import',
+            '/marketing/templates', '/marketing/templates/edit/' . MARKETING_TEMPLATE_1,
+            '/marketing/templates/preview/' . MARKETING_TEMPLATE_1,
+            '/marketing/campaigns/preview/' . MARKETING_CAMPAIGN_1,
+            '/marketing/providers', '/marketing/providers/edit/' . MARKETING_PROVIDER_1,
+            '/marketing/providers/edit?kind=mailgun',
+            ] as $url
+        ) {
+            $this->get($url);
+            $this->assertResponseOk($url);
+        }
+    }
+
+    /**
+     * @return void
+     */
+    public function testNoAccessForOthers(): void
+    {
+        $this->login(USER_COMMON);
+        $this->get('/marketing/campaigns');
+        $this->assertResponseCode(403);
+        $this->get('/marketing/tags');
+        $this->assertResponseCode(403);
+    }
+
+    /**
+     * @return void
+     */
+    public function testManageTags(): void
+    {
+        $this->login();
+        $tags = TableRegistry::getTableLocator()->get('Marketing.MarketingTags');
+        $this->post('/marketing/tags/edit', ['name' => ' Partner ', 'color' => '#135abc']);
+        $this->assertRedirect();
+        $tag = $tags->find()->where(['name' => 'partner', 'owner_id' => COMPANY_FIRST])->firstOrFail();
+        $this->get('/marketing/tags?q=PARTNER');
+        $this->assertResponseContains('#135abc');
+        $this->get('/marketing/tags/edit/' . $tag->id);
+        $this->assertResponseOk();
+        $this->post('/marketing/tags/edit/' . $tag->id, ['name' => 'Client']);
+        $this->assertSame('client', $tags->get($tag->id)->name);
+        $this->post('/marketing/tags/delete/' . $tag->id);
+        $this->assertFalse($tags->exists(['id' => $tag->id]));
+        $news = $tags->find()->where(['name' => 'news'])->firstOrFail();
+        $this->post('/marketing/tags/delete/' . $news->id);
+        $this->assertTrue($tags->exists(['id' => $news->id]));
+    }
+
+    /**
+     * @return void
+     */
+    public function testTagLinksPersistAndCascade(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $subscribers = $tables->get('Marketing.MarketingSubscribers');
+        $edit = '/marketing/subscribers/edit/' . MARKETING_SUBSCRIBER_1;
+        $this->get($edit);
+        $this->assertResponseContains('data-tag="vip"');
+        $this->assertResponseContains('id="marketing-tag-names"');
+        $this->post($edit, ['tags' => 'VIP, vip, Special']);
+        $this->assertRedirect();
+        $get = fn() => $subscribers->get(MARKETING_SUBSCRIBER_1, contain: ['MarketingTags'])->tagList();
+        $this->assertSame(['special', 'vip'], $get());
+        $this->post($edit, ['name' => 'New name']);
+        $this->assertSame(['special', 'vip'], $get());
+        $this->post($edit, ['tags' => '']);
+        $this->assertSame([], $get());
+        $subscribers->bulk(COMPANY_FIRST, [MARKETING_SUBSCRIBER_2], 'delete');
+        $this->assertSame(['news' => 1, 'special' => 0, 'vip' => 1], $subscribers->tagCounts(COMPANY_FIRST));
+        $this->assertSame(
+            ['news' => 0, 'special' => 0, 'vip' => 1],
+            $subscribers->tagCounts(COMPANY_FIRST, 'subscribed'),
+        );
+    }
+
+    /**
+     * @return void
+     */
+    public function testCampaignLifecycle(): void
+    {
+        $this->login();
+        $this->post('/marketing/campaigns/edit', [
+            'name' => 'New', 'subject' => 'Subject', 'from_email' => 'info@example.com', 'from_name' => 'Info',
+            'reply_to' => '', 'template_id' => MARKETING_TEMPLATE_1, 'provider_id' => MARKETING_PROVIDER_1,
+            'tags' => 'VIP', 'track_clicks' => '1', 'content' => '<p>Hi <a href="https://example.com">x</a></p>',
+            'scheduled' => '',
+        ]);
+        $Campaigns = TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns');
+        $campaign = $Campaigns->find()->where(['name' => 'New'])->firstOrFail();
+        $this->assertRedirect(['plugin' => 'Marketing', 'controller' => 'Campaigns', 'action' => 'view', $campaign->id]);
+        $this->assertSame(['vip'], $Campaigns->get($campaign->id, contain: ['MarketingTags'])->tagList());
+        $this->assertSame(COMPANY_FIRST, $campaign->owner_id);
+
+        $this->post('/marketing/campaigns/test/' . $campaign->id, ['email' => 'me@example.com']);
+        $this->assertCount(1, $this->sender->sent);
+        $this->assertSame('[TEST] Subject', $this->sender->sent[0]->subject);
+
+        $this->post('/marketing/campaigns/start/' . $campaign->id);
+        $this->assertSame('sending', $Campaigns->get($campaign->id)->status);
+        $this->assertSame(2, TableRegistry::getTableLocator()->get('Marketing.MarketingMessages')
+            ->find()->where(['campaign_id' => $campaign->id])->count());
+
+        $this->post('/marketing/campaigns/pause/' . $campaign->id);
+        $this->assertSame('paused', $Campaigns->get($campaign->id)->status);
+        $this->post('/marketing/campaigns/cancel/' . $campaign->id);
+        $this->assertSame('cancelled', $Campaigns->get($campaign->id)->status);
+        $this->assertSame(2, TableRegistry::getTableLocator()->get('Marketing.MarketingMessages')
+            ->find()->where(['campaign_id' => $campaign->id, 'status' => 'skipped'])->count());
+    }
+
+    /**
+     * @return void
+     */
+    public function testSubscriberImport(): void
+    {
+        $this->login();
+        $this->post('/marketing/subscribers/import', [
+            'source' => 'csv',
+            'csv' => "ana@example.com;;vip\nnew@example.com;New One;news\nbad@;x\ndana@example.com;Dana;vip",
+            'tags' => 'imported',
+        ]);
+        $this->assertRedirect(['plugin' => 'Marketing', 'controller' => 'Subscribers', 'action' => 'index']);
+
+        $Subscribers = TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers');
+        $this->assertSame(
+            ['imported', 'news', 'vip'],
+            $Subscribers->get(MARKETING_SUBSCRIBER_1, contain: ['MarketingTags'])->tagList(),
+        );
+        $new = $Subscribers->find()->where(['email' => 'new@example.com'])->firstOrFail();
+        $this->assertSame('New One', $new->name);
+        $this->assertSame(['imported', 'news'], $Subscribers->get($new->id, contain: ['MarketingTags'])->tagList());
+        // An import never subscribes again someone who has unsubscribed.
+        $this->assertSame('unsubscribed', $Subscribers->get(MARKETING_SUBSCRIBER_4)->status);
+    }
+
+    /**
+     * @return void
+     */
+    public function testProviderCredentialsKeepSecrets(): void
+    {
+        $this->login();
+        $data = [
+            'title' => 'SES', 'kind' => 'ses', 'per_second' => '14', 'per_hour' => '', 'per_day' => '50000',
+            'is_default' => '1', 'active' => '1',
+            'credentials' => ['ses' => ['region' => 'eu-west-1', 'access_key' => 'AK', 'secret_key' => 'SK1',
+                'configuration_set' => '']],
+        ];
+        $this->post('/marketing/providers/edit/' . MARKETING_PROVIDER_1, $data);
+        $Providers = TableRegistry::getTableLocator()->get('Marketing.MarketingProviders');
+        $this->assertSame('SK1', $Providers->get(MARKETING_PROVIDER_1)->credentials()['secret_key']);
+
+        $data['credentials']['ses']['secret_key'] = '';
+        $data['credentials']['ses']['region'] = 'eu-central-1';
+        $this->post('/marketing/providers/edit/' . MARKETING_PROVIDER_1, $data);
+        $credentials = $Providers->get(MARKETING_PROVIDER_1)->credentials();
+        $this->assertSame('SK1', $credentials['secret_key']);
+        $this->assertSame('eu-central-1', $credentials['region']);
+        $this->assertNull($Providers->get(MARKETING_PROVIDER_1)->per_hour);
+
+        $this->get('/marketing/providers/edit/' . MARKETING_PROVIDER_1);
+        $this->assertResponseNotContains('SK1');
+    }
+
+    /**
+     * Clicks are counted per link and recipient; the redirect goes only to the stored URL.
+     *
+     * @return void
+     */
+    public function testClickAndUnsubscribe(): void
+    {
+        $Campaigns = TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns');
+        (new CampaignSender())->start($Campaigns->get(MARKETING_CAMPAIGN_1));
+        $message = TableRegistry::getTableLocator()->get('Marketing.MarketingMessages')->find()
+            ->where(['email' => 'ana@example.com'])->firstOrFail();
+        $link = TableRegistry::getTableLocator()->get('Marketing.MarketingLinks')->find()
+            ->where(['url' => 'https://example.com/a?x=1&y=2'])->firstOrFail();
+
+        $url = parse_url(Tracking::clickUrl($message->id, $link->id), PHP_URL_PATH);
+        $this->get($url);
+        $this->assertRedirect('https://example.com/a?x=1&y=2');
+        $this->get($url);
+
+        $link = TableRegistry::getTableLocator()->get('Marketing.MarketingLinks')->get($link->id);
+        $this->assertSame(2, $link->clicks);
+        $this->assertSame(1, $link->unique_clicks);
+        $this->assertSame(2, TableRegistry::getTableLocator()->get('Marketing.MarketingMessages')
+            ->get($message->id)->clicks);
+        $this->assertSame(2, TableRegistry::getTableLocator()->get('Marketing.MarketingClicks')->find()->count());
+
+        $this->get(substr((string)$url, 0, -3) . 'xyz');
+        $this->assertResponseCode(404);
+
+        // Unsubscribe: the page asks, the one-click POST of mail clients unsubscribes without a session.
+        $unsubscribe = (string)parse_url(Tracking::unsubscribeUrl($message->id), PHP_URL_PATH);
+        $this->get($unsubscribe);
+        $this->assertResponseOk();
+        $this->assertResponseContains('ana@example.com');
+
+        $this->post($unsubscribe, ['List-Unsubscribe' => 'One-Click']);
+        $this->assertResponseOk();
+        $subscriber = TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers')->get(MARKETING_SUBSCRIBER_1);
+        $this->assertSame('unsubscribed', $subscriber->status);
+        $this->assertSame('one-click', $subscriber->status_reason);
+    }
+
+    /**
+     * @return void
+     */
+    public function testWebhook(): void
+    {
+        $body = (string)json_encode(['Type' => 'Notification', 'Message' => json_encode([
+            'notificationType' => 'Complaint',
+            'complaint' => ['complainedRecipients' => [['emailAddress' => 'cene@example.com']]],
+        ])]);
+
+        $this->configRequest(['headers' => ['Content-Type' => 'text/plain']]);
+        $this->post('/marketing/hooks/' . MARKETING_PROVIDER_1 . '/wrong-token', $body);
+        $this->assertResponseCode(404);
+
+        $this->post('/marketing/hooks/' . MARKETING_PROVIDER_1 . '/secret-token-1', $body);
+        $this->assertResponseOk();
+        $this->assertSame('complained', TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers')
+            ->get(MARKETING_SUBSCRIBER_3)->status);
+    }
+
+    /**
+     * @return void
+     */
+    public function testDeletionRequiresPostOrDelete(): void
+    {
+        $this->login();
+        foreach (
+            [
+            'campaigns' => MARKETING_CAMPAIGN_1,
+            'providers' => MARKETING_PROVIDER_1,
+            'templates' => MARKETING_TEMPLATE_1,
+            'subscribers' => MARKETING_SUBSCRIBER_1,
+            ] as $controller => $id
+        ) {
+            $url = '/marketing/' . $controller . '/delete/' . $id;
+            $this->get($url);
+            $this->assertResponseCode(405);
+            $table = TableRegistry::getTableLocator()->get('Marketing.Marketing' . ucfirst($controller));
+            $this->assertTrue($table->exists(['id' => $id]));
+            $this->post($url);
+            $this->assertRedirect();
+            $this->assertFalse($table->exists(['id' => $id]));
+        }
+    }
+
+    /**
+     * @return void
+     */
+    public function testArchivePreservesLinksAndQuota(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $campaigns = $tables->get('Marketing.MarketingCampaigns');
+        $sender = new CampaignSender();
+        $sender->start($campaigns->get(MARKETING_CAMPAIGN_1));
+        $this->assertSame(2, $sender->run(10)['sent']);
+        $this->post('/marketing/campaigns/delete/' . MARKETING_CAMPAIGN_1);
+        $this->assertRedirect();
+        $this->assertNotNull($campaigns->get(MARKETING_CAMPAIGN_1)->archived);
+        $this->get('/marketing/campaigns');
+        $this->assertResponseNotContains('December news');
+        $this->get('/marketing/campaigns?archive=1');
+        $this->assertResponseContains('December news');
+
+        $this->post('/marketing/campaigns/duplicate/' . MARKETING_CAMPAIGN_1);
+        $copy = $campaigns->find()->where(['status' => 'draft'])->firstOrFail();
+        $sender->start($copy);
+        $this->assertSame(1, $sender->run(10)['sent']);
+
+        $id = $this->sender->sent[0]->reference;
+        $link = $tables->get('Marketing.MarketingLinks')->find()
+            ->where(['campaign_id' => MARKETING_CAMPAIGN_1, 'position' => 0])->firstOrFail();
+        $this->get(parse_url(Tracking::clickUrl($id, $link->id), PHP_URL_PATH));
+        $this->assertRedirect('https://example.com/a?x=1&y=2');
+        $this->post(parse_url(Tracking::unsubscribeUrl($id), PHP_URL_PATH), ['List-Unsubscribe' => 'One-Click']);
+        $this->assertResponseOk();
+        $this->assertSame('unsubscribed', $tables->get('Marketing.MarketingSubscribers')
+            ->get(MARKETING_SUBSCRIBER_1)->status);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCrmImportOnlyPrimaryWithDocumentedConsent(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $emails = $tables->get('Crm.ContactsEmails');
+        $emails->insertQuery()->insert(['id', 'contact_id', 'email', 'primary', 'kind'])->values([
+            'id' => '00000009-0000-0000-0000-000000000001',
+            'contact_id' => COMPANY_FIRST,
+            'email' => 'secondary@example.com',
+            'primary' => false,
+            'kind' => 'W',
+        ])->execute();
+        $this->post('/marketing/subscribers/import', [
+            'source' => 'crm', 'kind' => 'C', 'tags' => 'clients',
+            'consent_source' => 'Signed form', 'consent_at' => '2025-01-03T10:20',
+        ]);
+        $this->assertRedirect();
+        $subscribers = $tables->get('Marketing.MarketingSubscribers');
+        $this->assertFalse($subscribers->exists(['email' => 'secondary@example.com']));
+        $primary = $subscribers->find()->where(['contact_id' => COMPANY_FIRST])->firstOrFail();
+        $this->assertSame('info@arhim.si', $primary->email);
+        $this->assertSame('Signed form', $primary->consent_source);
+        $this->assertSame('2025-01-03 10:20', $primary->consent_at->format('Y-m-d H:i'));
+        $this->post('/marketing/subscribers/import', [
+            'source' => 'csv', 'csv' => 'info@arhim.si;;new',
+            'consent_source' => 'Another list', 'consent_at' => '2026-01-03T10:20',
+        ]);
+        $this->assertSame('Signed form', $subscribers->get($primary->id)->consent_source);
+    }
+
+    /**
+     * @return void
+     */
+    public function testManualConsentAndAddressChange(): void
+    {
+        $this->login();
+        $table = TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers');
+        $url = '/marketing/subscribers/edit/' . MARKETING_SUBSCRIBER_1;
+        $this->post($url, ['consent_source' => 'Form', 'consent_at' => '']);
+        $this->assertResponseOk();
+        $this->assertNull($table->get(MARKETING_SUBSCRIBER_1)->consent_source);
+        $this->post($url, ['consent_source' => 'Form', 'consent_at' => '2025-03-01T14:00']);
+        $this->assertRedirect();
+        $this->assertSame('Form', $table->get(MARKETING_SUBSCRIBER_1)->consent_source);
+        $this->post($url, ['email' => 'other@example.com']);
+        $this->assertRedirect();
+        $this->assertNull($table->get(MARKETING_SUBSCRIBER_1)->consent_at);
+        $this->assertNull($table->get(MARKETING_SUBSCRIBER_1)->consent_source);
+    }
+
+    /**
+     * @return void
+     */
+    public function testProviderRejectsMissingSettings(): void
+    {
+        $this->login();
+        foreach (array_keys(MarketingProvider::kinds()) as $kind) {
+            $this->post('/marketing/providers/edit', [
+                'title' => 'Incomplete', 'kind' => $kind, 'per_second' => '1',
+                'credentials' => [$kind => []],
+            ]);
+            $this->assertResponseOk();
+        }
+        $this->assertFalse(TableRegistry::getTableLocator()->get('Marketing.MarketingProviders')
+            ->exists(['title' => 'Incomplete']));
+    }
+
+    /**
+     * @return void
+     */
+    public function testIncompleteConsentStopsImport(): void
+    {
+        $this->login();
+        $this->post('/marketing/subscribers/import', [
+            'source' => 'csv', 'csv' => 'new@example.com;;new', 'consent_source' => 'Form',
+        ]);
+        $this->assertResponseOk();
+        $this->assertFalse(TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers')
+            ->exists(['email' => 'new@example.com']));
+    }
+
+    /**
+     * @return void
+     */
+    public function testScheduleAndCancel(): void
+    {
+        $this->login();
+        $table = TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns');
+        $table->updateAll(['scheduled' => DateTime::now()->addDays(1)], ['id' => MARKETING_CAMPAIGN_1]);
+        $this->post('/marketing/campaigns/start/' . MARKETING_CAMPAIGN_1);
+        $this->assertRedirect();
+        $this->assertSame('scheduled', $table->get(MARKETING_CAMPAIGN_1)->status);
+        $this->post('/marketing/campaigns/cancel/' . MARKETING_CAMPAIGN_1);
+        $this->assertSame('draft', $table->get(MARKETING_CAMPAIGN_1)->status);
+    }
+
+    /**
+     * The list filters by tag, status and text, and counts subscribed and inactive subscribers.
+     *
+     * @return void
+     */
+    public function testSubscribersListFilter(): void
+    {
+        $this->login();
+        $this->get('/marketing/subscribers?q=' . urlencode('tag:news status:subscribed'));
+        $this->assertResponseContains('value="' . MARKETING_SUBSCRIBER_1 . '"');
+        $this->assertResponseContains('value="' . MARKETING_SUBSCRIBER_2 . '"');
+        $this->assertResponseNotContains('value="' . MARKETING_SUBSCRIBER_3 . '"');
+        $this->assertResponseNotContains('value="' . MARKETING_SUBSCRIBER_4 . '"');
+        $this->assertResponseContains('<span class="badge">3</span>');
+        $this->assertResponseContains('<span class="badge">1</span>');
+
+        $this->get('/marketing/subscribers?q=status:inactive');
+        $this->assertResponseContains('value="' . MARKETING_SUBSCRIBER_4 . '"');
+        $this->assertResponseNotContains('value="' . MARKETING_SUBSCRIBER_1 . '"');
+
+        $this->get('/marketing/subscribers?q=cene');
+        $this->assertResponseContains('value="' . MARKETING_SUBSCRIBER_3 . '"');
+        $this->assertResponseNotContains('value="' . MARKETING_SUBSCRIBER_2 . '"');
+    }
+
+    /**
+     * Bulk actions change only the selected subscribers of the owner; unsubscribe never touches inactive ones.
+     *
+     * @return void
+     */
+    public function testSubscribersBulk(): void
+    {
+        $this->login();
+        $table = TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers');
+
+        $this->post('/marketing/subscribers/bulk', [
+            'action' => 'unsubscribe',
+            'ids' => [MARKETING_SUBSCRIBER_1, MARKETING_SUBSCRIBER_4],
+        ]);
+        $this->assertRedirect();
+        $this->assertSame('unsubscribed', $table->get(MARKETING_SUBSCRIBER_1)->status);
+        $this->assertSame('admin', $table->get(MARKETING_SUBSCRIBER_1)->status_reason);
+        $this->assertNotSame('admin', $table->get(MARKETING_SUBSCRIBER_4)->status_reason);
+        $this->assertSame('subscribed', $table->get(MARKETING_SUBSCRIBER_2)->status);
+
+        $this->post('/marketing/subscribers/bulk', ['action' => 'delete', 'ids' => [MARKETING_SUBSCRIBER_2]]);
+        $this->assertFalse($table->exists(['id' => MARKETING_SUBSCRIBER_2]));
+        $this->assertTrue($table->exists(['id' => MARKETING_SUBSCRIBER_3]));
+
+        $this->post('/marketing/subscribers/bulk', ['action' => 'subscribe', 'ids' => [MARKETING_SUBSCRIBER_1]]);
+        $this->assertSame('unsubscribed', $table->get(MARKETING_SUBSCRIBER_1)->status);
+
+        $this->login(USER_COMMON);
+        $this->post('/marketing/subscribers/bulk', ['action' => 'delete', 'ids' => [MARKETING_SUBSCRIBER_3]]);
+        $this->assertTrue($table->exists(['id' => MARKETING_SUBSCRIBER_3]));
+    }
+
+    /**
+     * The campaign list filters by active and finished campaigns.
+     *
+     * @return void
+     */
+    public function testCampaignsListFilter(): void
+    {
+        $this->login();
+        $this->get('/marketing/campaigns?q=status:active');
+        $this->assertResponseContains('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
+        $this->get('/marketing/campaigns?q=status:finished');
+        $this->assertResponseNotContains('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
+        $this->assertResponseContains('id="no-rows-found"');
+    }
+}

@@ -1,0 +1,20 @@
+# Sending of marketing campaigns: `bin/cake marketing send` starts due campaigns and sends queued
+# e-mails within the rate limits of the providers, for at most Marketing.maxSeconds (50 s).
+# Started every minute by arhint-marketing.timer; see README.md (Marketing campaigns).
+#
+# Set WorkingDirectory to the checkout and ExecStart to the PHP of the server.
+
+[Unit]
+Description=ARHINT marketing campaign sending
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The owner of the web server, so the lock in tmp/ keeps one owner.
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/arhint
+ExecStart=/usr/bin/php bin/cake.php marketing send
+TimeoutStartSec=300
+Nice=10

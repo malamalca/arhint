@@ -61,3 +61,60 @@ It runs as `www-data`; never run `bin/cake hourly` as root, or the lock files in
 `tmp/` become root's and the hourly work is skipped without a message. The
 service is oneshot, so `bin/deploy.sh` does not restart it; it pauses the timer
 during the deployment, and a run missed meanwhile follows when the timer resumes.
+
+### Marketing campaigns
+
+The Marketing plugin (admins only) sends e-mail campaigns to subscribers chosen
+by tags. `bin/cake marketing send` starts the scheduled campaigns that are due
+and sends queued e-mails for at most `Marketing.maxSeconds` (50 s), no faster
+than the provider allows per second and within its hourly and daily quota. Run
+it every minute with the timer in `config/systemd/`; the hourly heartbeat also
+sends, so campaigns still go out (slowly) without it. A file lock in `tmp/`
+keeps two runs from sending at once.
+
+```sh
+sudo cp config/systemd/arhint-marketing.service config/systemd/arhint-marketing.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now arhint-marketing.timer
+bin/cake marketing send --verbose   # one run by hand
+```
+
+Tracking and unsubscribe links in e-mails are built from `App.fullBaseUrl`, or
+from `Marketing.baseUrl` when it is set (the command runs without a request).
+Every e-mail carries `List-Unsubscribe` with one-click unsubscribe (RFC 8058),
+as Google and Yahoo require of bulk senders; the sender's domain still needs
+SPF, DKIM and DMARC at the provider. Bounce and complaint notifications go to
+the URL shown on the provider's page (SNS for SES, webhooks for Mailgun,
+SendGrid and Brevo). Limits of CakePHP e-mail without a provider are in
+`Marketing.default`.
+
+Admins can use the [Marketing MCP tools](docs/MCP.md#marketing) to prepare and
+preview campaigns and templates, manage subscribers, inspect delivery and click
+history, and check provider quotas. Sending, including test messages, and
+managing provider credentials stay in the web application.
+
+Run `bin/cake migrations migrate --plugin Marketing` before enabling the timer.
+For upgrades, pause the timer, heartbeat and Marketing writes during migration.
+The tag migration copies existing names and memberships into `marketing_tags`,
+`marketing_subscribers_tags` and `marketing_campaigns_tags` before removing the old
+text columns. It stops before creating tables if an individual tag exceeds 700 characters.
+Existing campaigns keep their original match mode (any). An empty tag list
+selects all subscribed addresses. Admins can rename and color tags in Marketing → Tags.
+Rolling back restores name lists only. Colors and unused tags have no legacy equivalent.
+
+Set an absolute HTTP(S) base URL, including any application subdirectory.
+Keep the timer and heartbeat on the same host with access to the same writable
+lock file. Sending stops if the lock cannot be opened.
+
+The sender freezes the template HTML and CSS when it queues recipients, then
+checks the campaign and subscription again before each delivery. Pausing or
+cancelling stops new deliveries. A send already in progress may still finish.
+If the provider response is lost, check its delivery log before resuming the
+campaign. The next run marks claims older than 15 minutes as unknown. Unknown
+messages count towards quota and are never automatically resent. The campaign
+shows **Check delivery** when the rest of the queue finishes.
+
+Only drafts can be deleted. Archive completed or cancelled campaigns to keep
+clicks, unsubscribe links and quota history. CRM import uses primary addresses
+only. Record the consent source and time together if documented. An import
+never creates proof of consent from the import time or replaces existing records.

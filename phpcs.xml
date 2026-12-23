@@ -29,4 +29,6 @@
 
 	<file>plugins/Payrolls/src/</file>
 	<file>plugins/Payrolls/tests/</file>
+	<file>plugins/Marketing/src/</file>
+	<file>plugins/Marketing/tests/</file>
 </ruleset>

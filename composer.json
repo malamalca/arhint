@@ -78,7 +78,8 @@
             "Expenses\\": "plugins/Expenses/src/",
             "Documents\\": "plugins/Documents/src/",
             "Projects\\": "plugins/Projects/src/",
-            "Payrolls\\": "plugins/Payrolls/src/"
+            "Payrolls\\": "plugins/Payrolls/src/",
+            "Marketing\\": "plugins/Marketing/src/"
         }
     },
     "autoload-dev": {
@@ -90,7 +91,8 @@
             "Expenses\\Test\\": "plugins\\Expenses\\tests\\",
             "Documents\\Test\\": "plugins\\Documents\\tests\\",
             "Projects\\Test\\": "plugins\\Projects\\tests\\",
-            "Payrolls\\Test\\": "plugins\\Payrolls\\tests\\"
+            "Payrolls\\Test\\": "plugins\\Payrolls\\tests\\",
+            "Marketing\\Test\\": "plugins\\Marketing\\tests\\"
         }
     },
     "scripts": {

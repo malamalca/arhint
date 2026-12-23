@@ -24,11 +24,38 @@ the consent page and when creating a personal token. A client that asks only for
 | Expenses | `list_bank_accounts`, `search_bank_statements`, `get_bank_statement`, `search_bank_transactions`, `import_bank_statement` (camt.053 XML, editor role), `search_expenses` |
 | Projects | `search_projects`, `get_project`, `update_project`, `set_project_active`, `add_authority_case`, `add_authority_event`, `get_project_tasks`, `get_task`, `create_task`, `update_task`, `add_task_comment`, `add_project_log`, `log_workhours`, `create_milestone`, `get_project_logs`, `get_project_users`, `get_project_documents` |
 | Tasks | `list_tasks`, `list_task_folders`, `save_task`, `delete_task` |
+| Marketing — campaigns | `list_marketing_campaigns`, `get_marketing_campaign`, `list_marketing_campaign_recipients`, `preview_marketing_campaign`, `preview_marketing_campaign_recipients`, `create_marketing_campaign`, `update_marketing_campaign`, `duplicate_marketing_campaign`, `archive_marketing_campaign`, `delete_marketing_campaign` |
+| Marketing — templates | `list_marketing_templates`, `get_marketing_template`, `preview_marketing_template`, `create_marketing_template`, `update_marketing_template`, `delete_marketing_template` |
+| Marketing — subscribers | `list_marketing_subscribers`, `get_marketing_subscriber`, `add_marketing_subscriber`, `update_marketing_subscriber`, `delete_marketing_subscriber`, `import_marketing_subscribers`, `bulk_marketing_subscribers` |
+| Marketing — tags | `list_marketing_tags`, `get_marketing_tag`, `create_marketing_tag`, `update_marketing_tag`, `delete_marketing_tag` |
+| Marketing — providers | `list_marketing_providers`, `get_marketing_provider` |
 | Calendar | `search_events`, `get_event`, `get_upcoming_events`, `get_events_for_date`, `create_event`, `update_event`, `delete_event` |
 | CRM contacts | `search_contacts`, `get_contact`, `get_contact_logs`, `lookup_company`, `create_contact`, `update_contact`, `add_contact_log`, and `add_/edit_/delete_contact_phone`, `_email`, `_address`, `_account` |
 
 Not exposed yet: the project knowledge base (`kb_*`, it reads the project from the assistant's conversation),
 vector search, and of Expenses the payments, partners and booking orders.
+
+### Marketing
+
+Only administrators can use Marketing tools, within their own company. Changes require a write grant
+and default to `dry_run=true`. Use the web application to start, pause or cancel delivery, send test
+messages or manage provider credentials. Provider details include hourly and 24-hour usage and omit secrets.
+
+* `list_marketing_tags` returns the name-to-count map in `tags` and the company catalog in `items`.
+  Each item has an ID, name, hex color, subscriber count and campaign count. The optional status
+  filter affects only subscriber counts. Renaming a tag preserves its links. Only unused tags can be deleted.
+* Supply comma-separated names in campaign and subscriber `tags`. New names create company tags.
+  Campaigns and `list_marketing_subscribers` (filter `tag`) accept `tag_match` values `any` (default),
+  `all` and `none`. **An empty campaign tag list includes every subscribed address** in every mode.
+* Preview a draft or scheduled campaign's current audience with `preview_marketing_campaign_recipients`.
+  For queued messages and delivery history use `list_marketing_campaign_recipients`. Pass a `link_id`
+  from `get_marketing_campaign` to see who clicked that link. Content previews send no mail.
+* Duplicating a campaign creates an unscheduled draft. Only unused drafts can be deleted.
+  Archive completed campaigns to keep their history.
+* Import up to 200 rows of `email;name;tags` CSV or select up to 200 CRM contacts by `contact_ids`
+  for their primary email addresses. Supply `consent_source` and `consent_at` (`YYYY-MM-DD HH:MM`)
+  for each batch. Imports preserve existing subscription status and consent. To unsubscribe or delete
+  several subscribers, pass up to 200 explicit subscriber IDs to `bulk_marketing_subscribers`.
 
 ### Writing tools and `dry_run`
 
@@ -54,8 +81,8 @@ is an `App\Mcp\Tool\AiBackedTool` that calls the executor of the matching AI too
 (`readOnlyHint`, `destructiveHint`), the grant scope check, the module access check and `dry_run`. A tool
 belongs to the module named by the prefix of its executor (`Documents.get_invoice`); `App.*` tools are core.
 
-A module without AI assistant tools (Expenses) uses `App\Mcp\Tool\CallbackTool`: the same class with a
-closure `(array $args, User $user)` as its logic, returning data or `['error' => ...]`.
+Expenses and Marketing use `App\Mcp\Tool\CallbackTool` with a closure `(array $args, User $user)`
+returning data or `['error' => ...]`. Marketing's subclass also requires the admin role and validates arguments.
 
 A module adds tools by listening to two events (see `plugins/Documents/src/Event/DocumentsMcpEvents.php`):
 
@@ -118,7 +145,8 @@ refresh token revokes its grant.
 
 `tests/TestCase/Mcp`, `tests/TestCase/Controller/Mcp` (endpoint, OAuth flow), `tests/TestCase/Controller/McpGrantsControllerTest.php`,
 `plugins/Documents/tests/TestCase/Event/DocumentsMcpEventsTest.php`,
-`plugins/Expenses/tests/TestCase/Event/ExpensesMcpEventsTest.php`.
+`plugins/Expenses/tests/TestCase/Event/ExpensesMcpEventsTest.php`,
+`plugins/Marketing/tests/TestCase/Event/MarketingMcpEventsTest.php`.
 
 ## Personal IMAP and travel orders
 

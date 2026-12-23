@@ -1,0 +1,181 @@
+<?php
+declare(strict_types=1);
+
+namespace Marketing\Controller;
+
+use Cake\Http\Response;
+use Marketing\Filter\SubscribersFilter;
+use Marketing\Model\Entity\MarketingSubscriber;
+use Psr\Http\Message\UploadedFileInterface;
+
+/**
+ * Subscribers: list with filters, edit, CSV import and import from Crm contacts.
+ *
+ * @property \Marketing\Model\Table\MarketingSubscribersTable $MarketingSubscribers
+ */
+class SubscribersController extends AppController
+{
+    /**
+     * @var string|null
+     */
+    protected ?string $defaultTable = 'Marketing.MarketingSubscribers';
+
+    /**
+     * @return void
+     */
+    public function index(): void
+    {
+        $docFilter = new SubscribersFilter((string)$this->getRequest()->getQuery('q', ''));
+        $params = $docFilter->query();
+        $query = $this->MarketingSubscribers->find('tagged', tags: $params['tag'])
+            ->contain(['MarketingTags'])
+            ->where(['owner_id' => $this->ownerId()])
+            ->where($params['conditions'])
+            ->orderBy($params['order']);
+
+        $subscribers = $this->paginate($query, ['limit' => 50]);
+        $tagCounts = $this->MarketingSubscribers->tagCounts($this->ownerId());
+        $subscribedCount = $this->MarketingSubscribers->find()
+            ->where(['owner_id' => $this->ownerId(), 'status' => MarketingSubscriber::SUBSCRIBED])
+            ->count();
+        $inactiveCount = $this->MarketingSubscribers->find()
+            ->where(['owner_id' => $this->ownerId(), 'status !=' => MarketingSubscriber::SUBSCRIBED])
+            ->count();
+
+        $this->set(compact('subscribers', 'docFilter', 'tagCounts', 'subscribedCount', 'inactiveCount'));
+    }
+
+    /**
+     * Action on the subscribers selected in the list: delete or unsubscribe.
+     *
+     * An administrator never subscribes someone again from the list: consent comes from the subscriber.
+     *
+     * @return \Cake\Http\Response|null
+     */
+    public function bulk(): ?Response
+    {
+        $this->getRequest()->allowMethod(['post']);
+        $ids = array_values(array_filter(array_map('strval', (array)$this->getRequest()->getData('ids'))));
+        $action = (string)$this->getRequest()->getData('action');
+        $done = $this->MarketingSubscribers->bulk($this->ownerId(), $ids, $action);
+        $this->Flash->success(__d('marketing', '{0} subscribers changed.', $done));
+
+        return $this->redirect(['action' => 'index', '?' => $this->getRequest()->getQuery()]);
+    }
+
+    /**
+     * @param string|null $id Subscriber id.
+     * @return \Cake\Http\Response|null
+     */
+    public function edit(?string $id = null): ?Response
+    {
+        $subscriber = $id
+            ? $this->MarketingSubscribers->find()->contain(['MarketingTags'])
+                ->where(['id' => $id, 'owner_id' => $this->ownerId()])->firstOrFail()
+            : $this->MarketingSubscribers->newEmptyEntity();
+
+        if ($this->getRequest()->is(['patch', 'post', 'put'])) {
+            $subscriber = $this->MarketingSubscribers->patchEntity($subscriber, $this->getRequest()->getData(), [
+                'fields' => ['email', 'name', 'tags', 'status', 'notes', 'consent_source', 'consent_at'],
+            ]);
+            if ($subscriber->isNew()) {
+                $subscriber->owner_id = $this->ownerId();
+            }
+            if ($this->MarketingSubscribers->save($subscriber)) {
+                $this->Flash->success(__d('marketing', 'The subscriber has been saved.'));
+
+                return $this->redirect(['action' => 'index']);
+            }
+            $this->Flash->error(__d('marketing', 'The subscriber could not be saved. Please, try again.'));
+        }
+        if ($subscriber instanceof MarketingSubscriber && !$subscriber->isDirty('tags')) {
+            $subscriber->set('tags', implode(', ', $subscriber->tagList()));
+        }
+        $statuses = MarketingSubscriber::statuses();
+        $tagCounts = $this->MarketingSubscribers->tagCounts($this->ownerId());
+
+        $this->set(compact('subscriber', 'statuses', 'tagCounts'));
+
+        return null;
+    }
+
+    /**
+     * @param string $id Subscriber id.
+     * @return \Cake\Http\Response|null
+     */
+    public function delete(string $id): ?Response
+    {
+        $this->getRequest()->allowMethod(['post', 'delete']);
+        $subscriber = $this->MarketingSubscribers->find()
+            ->where(['id' => $id, 'owner_id' => $this->ownerId()])
+            ->firstOrFail();
+        if ($this->MarketingSubscribers->delete($subscriber)) {
+            $this->Flash->success(__d('marketing', 'The subscriber has been deleted.'));
+        } else {
+            $this->Flash->error(__d('marketing', 'The subscriber could not be deleted.'));
+        }
+
+        return $this->redirect(['action' => 'index']);
+    }
+
+    /**
+     * Import from CSV (file or pasted text) or from the e-mails of Crm contacts.
+     *
+     * @return \Cake\Http\Response|null
+     */
+    public function import(): ?Response
+    {
+        if ($this->getRequest()->is(['post', 'put'])) {
+            $source = (string)$this->getRequest()->getData('source');
+            $tags = (string)$this->getRequest()->getData('tags');
+
+            if ($source === 'crm') {
+                $rows = $this->MarketingSubscribers->crmRows(
+                    $this->ownerId(),
+                    null,
+                    (string)$this->getRequest()->getData('kind'),
+                );
+            } else {
+                $text = (string)$this->getRequest()->getData('csv');
+                $file = $this->getRequest()->getData('file');
+                if ($file instanceof UploadedFileInterface && $file->getError() === UPLOAD_ERR_OK) {
+                    $text = (string)$file->getStream();
+                }
+                if (!mb_check_encoding($text, 'UTF-8')) {
+                    $text = (string)mb_convert_encoding($text, 'UTF-8', 'Windows-1250');
+                }
+                $rows = $this->MarketingSubscribers::parseCsv($text);
+            }
+
+            $consent = [
+                'consent_source' => $this->getRequest()->getData('consent_source'),
+                'consent_at' => $this->getRequest()->getData('consent_at'),
+            ];
+            $check = $this->MarketingSubscribers->patchEntity($this->MarketingSubscribers->newEmptyEntity(), $consent);
+            if ($check->getError('consent_source') || $check->getError('consent_at')) {
+                $this->Flash->error(__d('marketing', 'Enter a consent source and date together or leave both empty.'));
+
+                return null;
+            }
+            $result = $this->MarketingSubscribers->import($this->ownerId(), $rows, $tags, $consent);
+            $this->Flash->success(__d(
+                'marketing',
+                'Import: {0} added, {1} updated, {2} invalid.',
+                $result['added'],
+                $result['updated'],
+                count($result['invalid']),
+            ));
+            if ($result['invalid']) {
+                $this->Flash->error(__d(
+                    'marketing',
+                    'Invalid addresses: {0}',
+                    implode(', ', array_slice($result['invalid'], 0, 30)),
+                ));
+            }
+
+            return $this->redirect(['action' => 'index']);
+        }
+
+        return null;
+    }
+}

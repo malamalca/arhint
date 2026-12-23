@@ -166,6 +166,9 @@ class Application extends BaseApplication implements
                     'action' => 'edit',
                     $request->getHeaderLine('Content-Type') === 'application/json',
                 ],
+                // One-click unsubscribe of mail clients (RFC 8058) and notifications of e-mail providers.
+                ['plugin' => 'Marketing', 'controller' => 'Track', 'action' => 'unsubscribe'],
+                ['plugin' => 'Marketing', 'controller' => 'Webhooks', 'action' => 'receive'],
             ]);
         });
 

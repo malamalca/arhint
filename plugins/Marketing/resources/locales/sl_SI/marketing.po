@@ -1,0 +1,731 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Marketing\n"
+"Language: sl_SI\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);\n"
+
+msgid "No Access"
+msgstr "Ni dostopa"
+
+msgid "A campaign that has started cannot be changed."
+msgstr "Kampanje, ki se je že začela, ni mogoče spreminjati."
+
+msgid "The campaign has been saved."
+msgstr "Kampanja je shranjena."
+
+msgid "The campaign could not be saved. Please, try again."
+msgstr "Kampanje ni bilo mogoče shraniti. Poskusite znova."
+
+msgid "Choose from the list."
+msgstr "Izberite s seznama."
+
+msgid "Enter a valid e-mail address."
+msgstr "Vnesite veljaven e-poštni naslov."
+
+msgid "A test has been sent to {0}."
+msgstr "Testno sporočilo je poslano na {0}."
+
+msgid "The test could not be sent: {0}"
+msgstr "Testnega sporočila ni bilo mogoče poslati: {0}"
+
+msgid "The campaign has already started."
+msgstr "Kampanja se je že začela."
+
+msgid "The campaign has no content."
+msgstr "Kampanja nima vsebine."
+
+msgid "The campaign will start at {0}."
+msgstr "Kampanja se bo začela {0}."
+
+msgid "Sending has started: {0} recipients queued."
+msgstr "Pošiljanje se je začelo: v vrsti je {0} prejemnikov."
+
+msgid "The campaign is now: {0}."
+msgstr "Stanje kampanje: {0}."
+
+msgid "This cannot be done with the campaign now."
+msgstr "Tega s kampanjo zdaj ni mogoče narediti."
+
+msgid "{0} (copy)"
+msgstr "{0} (kopija)"
+
+msgid "Cancel the campaign before you delete it."
+msgstr "Pred brisanjem kampanjo prekličite."
+
+msgid "The campaign has been deleted."
+msgstr "Kampanja je izbrisana."
+
+msgid "The campaign could not be deleted."
+msgstr "Kampanje ni bilo mogoče izbrisati."
+
+msgid "The provider has been saved."
+msgstr "Ponudnik je shranjen."
+
+msgid "The provider could not be saved. Please, try again."
+msgstr "Ponudnika ni bilo mogoče shraniti. Poskusite znova."
+
+msgid "The provider has been deleted."
+msgstr "Ponudnik je izbrisan."
+
+msgid "The provider could not be deleted."
+msgstr "Ponudnika ni bilo mogoče izbrisati."
+
+msgid "The subscriber has been saved."
+msgstr "Naročnik je shranjen."
+
+msgid "The subscriber could not be saved. Please, try again."
+msgstr "Naročnika ni bilo mogoče shraniti. Poskusite znova."
+
+msgid "The subscriber has been deleted."
+msgstr "Naročnik je izbrisan."
+
+msgid "The subscriber could not be deleted."
+msgstr "Naročnika ni bilo mogoče izbrisati."
+
+msgid "Import: {0} added, {1} updated, {2} invalid."
+msgstr "Uvoz: dodanih {0}, posodobljenih {1}, neveljavnih {2}."
+
+msgid "Invalid addresses: {0}"
+msgstr "Neveljavni naslovi: {0}"
+
+msgid "The template has been saved."
+msgstr "Predloga je shranjena."
+
+msgid "The template could not be saved. Please, try again."
+msgstr "Predloge ni bilo mogoče shraniti. Poskusite znova."
+
+msgid "Sample subject"
+msgstr "Vzorčna zadeva"
+
+msgid "Sample content"
+msgstr "Vzorčna vsebina"
+
+msgid "The template has been deleted."
+msgstr "Predloga je izbrisana."
+
+msgid "The template could not be deleted."
+msgstr "Predloge ni bilo mogoče izbrisati."
+
+msgid "Marketing"
+msgstr "Marketing"
+
+msgid "Campaigns"
+msgstr "Kampanje"
+
+msgid "Subscribers"
+msgstr "Naročniki"
+
+msgid "Templates"
+msgstr "Predloge"
+
+msgid "Providers"
+msgstr "Ponudniki"
+
+msgid "Unsubscribe"
+msgstr "Odjava"
+
+msgid "The provider of the campaign is inactive."
+msgstr "Ponudnik kampanje ni aktiven."
+
+msgid "Draft"
+msgstr "Osnutek"
+
+msgid "Scheduled"
+msgstr "Načrtovano"
+
+msgid "Sending"
+msgstr "Pošiljanje"
+
+msgid "Paused"
+msgstr "Zaustavljeno"
+
+msgid "Sent"
+msgstr "Poslano"
+
+msgid "Cancelled"
+msgstr "Preklicano"
+
+msgid "Queued"
+msgstr "V vrsti"
+
+msgid "Failed"
+msgstr "Neuspešno"
+
+msgid "Skipped"
+msgstr "Izpuščeno"
+
+msgid "Bounced"
+msgstr "Zavrnjeno (bounce)"
+
+msgid "Complained"
+msgstr "Prijava neželene pošte"
+
+msgid "CakePHP e-mail (server configuration)"
+msgstr "E-pošta CakePHP (nastavitve strežnika)"
+
+msgid "SMTP server"
+msgstr "Strežnik SMTP"
+
+msgid "Amazon SES"
+msgstr "Amazon SES"
+
+msgid "Mailgun"
+msgstr "Mailgun"
+
+msgid "SendGrid"
+msgstr "SendGrid"
+
+msgid "Brevo"
+msgstr "Brevo"
+
+msgid "Subscribed"
+msgstr "Prijavljen"
+
+msgid "Unsubscribed"
+msgstr "Odjavljen"
+
+msgid "The provider is used by a campaign."
+msgstr "Ponudnik je uporabljen v kampanji."
+
+msgid "This e-mail address is already a subscriber."
+msgstr "Ta e-poštni naslov je že med naročniki."
+
+msgid "The template needs the placeholder {{content}}."
+msgstr "Predloga mora vsebovati oznako {{content}}."
+
+msgid "The template is used by a campaign."
+msgstr "Predloga je uporabljena v kampanji."
+
+msgid "Tags in use: {0}"
+msgstr "Uporabljene oznake: {0}"
+
+msgid "No subscriber has tags yet."
+msgstr "Noben naročnik še nima oznak."
+
+msgid "Add Campaign"
+msgstr "Nova kampanja"
+
+msgid "Edit Campaign"
+msgstr "Uredi kampanjo"
+
+msgid "Campaign"
+msgstr "Kampanja"
+
+msgid "Name"
+msgstr "Ime"
+
+msgid "Recipients: subscribers with one of the tags (empty: all subscribers)"
+msgstr "Prejemniki: naročniki z vsaj eno od oznak (prazno: vsi naročniki)"
+
+msgid "Start sending at (empty: when you start it)"
+msgstr "Začetek pošiljanja (prazno: ko ga zaženete)"
+
+msgid "E-mail"
+msgstr "E-pošta"
+
+msgid "Subject"
+msgstr "Zadeva"
+
+msgid "From name"
+msgstr "Ime pošiljatelja"
+
+msgid "From e-mail (its domain must be verified at the provider, with SPF, DKIM and DMARC)"
+msgstr "E-pošta pošiljatelja (domena mora biti potrjena pri ponudniku, s SPF, DKIM in DMARC)"
+
+msgid "Reply-To"
+msgstr "Odgovor na (Reply-To)"
+
+msgid "-- no template --"
+msgstr "-- brez predloge --"
+
+msgid "Template"
+msgstr "Predloga"
+
+msgid "-- default --"
+msgstr "-- privzeti --"
+
+msgid "Provider"
+msgstr "Ponudnik"
+
+msgid "Track clicks on links"
+msgstr "Sledi klikom na povezave"
+
+msgid "Placeholders: {{name}}, {{email}}, {{subject}}, {{unsubscribe_url}}."
+msgstr "Oznake: {{name}}, {{email}}, {{subject}}, {{unsubscribe_url}}."
+
+msgid "Content"
+msgstr "Vsebina"
+
+msgid "Save"
+msgstr "Shrani"
+
+msgid "Add"
+msgstr "Dodaj"
+
+msgid "No campaigns yet."
+msgstr "Ni še kampanj."
+
+msgid "Status"
+msgstr "Stanje"
+
+msgid "Created"
+msgstr "Ustvarjeno"
+
+msgid "From"
+msgstr "Pošiljatelj"
+
+msgid "Recipients"
+msgstr "Prejemniki"
+
+msgid "all subscribers"
+msgstr "vsi naročniki"
+
+msgid "({0} now)"
+msgstr "(trenutno {0})"
+
+msgid "default"
+msgstr "privzeti"
+
+msgid "Track clicks"
+msgstr "Sledenje klikom"
+
+msgid "yes"
+msgstr "da"
+
+msgid "no"
+msgstr "ne"
+
+msgid "Started"
+msgstr "Začeto"
+
+msgid "Finished"
+msgstr "Končano"
+
+msgid "Schedule"
+msgstr "Načrtuj"
+
+msgid "Start sending"
+msgstr "Začni pošiljanje"
+
+msgid "Send the campaign to {0} recipients?"
+msgstr "Pošljem kampanjo {0} prejemnikom?"
+
+msgid "Pause"
+msgstr "Zaustavi"
+
+msgid "Resume"
+msgstr "Nadaljuj"
+
+msgid "Cancel"
+msgstr "Prekliči"
+
+msgid "Cancel the campaign? Messages not sent yet will not be sent."
+msgstr "Prekličem kampanjo? Še neposlana sporočila ne bodo poslana."
+
+msgid "Duplicate"
+msgstr "Podvoji"
+
+msgid "Send a test to"
+msgstr "Pošlji test na"
+
+msgid "Send test"
+msgstr "Pošlji test"
+
+msgid "Total"
+msgstr "Skupaj"
+
+msgid "Messages"
+msgstr "Sporočila"
+
+msgid "Clicks"
+msgstr "Kliki"
+
+msgid "{0} recipients clicked ({1} % of sent)."
+msgstr "Kliknilo je {0} prejemnikov ({1} % poslanih)."
+
+msgid "Link"
+msgstr "Povezava"
+
+msgid "Unique"
+msgstr "Unikatni"
+
+msgid "Failed and bounced"
+msgstr "Neuspešna in zavrnjena"
+
+msgid "Preview"
+msgstr "Predogled"
+
+msgid "Edit"
+msgstr "Uredi"
+
+msgid "Delete"
+msgstr "Izbriši"
+
+msgid "Delete the campaign with its messages and clicks?"
+msgstr "Izbrišem kampanjo z njenimi sporočili in kliki?"
+
+msgid "Title"
+msgstr "Naziv"
+
+msgid "Kind"
+msgstr "Vrsta"
+
+msgid "(stored; empty keeps it)"
+msgstr "(shranjeno; prazno ohrani obstoječe)"
+
+msgid "Rate limits"
+msgstr "Omejitve hitrosti"
+
+msgid "Enter the quota of your account: Amazon SES shows the maximum send rate and the daily quota in the console (a new account in the sandbox sends 1 message/s, 200 per day); Google Workspace allows about 2,000 messages per day per user. Empty: no limit."
+msgstr "Vnesite kvoto svojega računa: Amazon SES v konzoli prikaže največjo hitrost pošiljanja in dnevno kvoto (nov račun v peskovniku pošlje 1 sporočilo/s, 200 na dan); Google Workspace dovoli približno 2.000 sporočil na dan na uporabnika. Prazno: brez omejitve."
+
+msgid "Messages per second"
+msgstr "Sporočil na sekundo"
+
+msgid "Messages per hour"
+msgstr "Sporočil na uro"
+
+msgid "Messages per day"
+msgstr "Sporočil na dan"
+
+msgid "Default provider of campaigns"
+msgstr "Privzeti ponudnik kampanj"
+
+msgid "Active"
+msgstr "Aktiven"
+
+msgid "URL for bounce and complaint notifications"
+msgstr "URL za obvestila o zavrnitvah in pritožbah"
+
+msgid "SES: an SNS topic (HTTPS subscription) for Bounce and Complaint notifications. Mailgun: webhooks Permanent failure, Spam complaints, Unsubscribes. SendGrid: Event Webhook with Bounced, Dropped, Spam Reports, Unsubscribes. Brevo: transactional webhook with Hard bounce, Spam, Unsubscribed."
+msgstr "SES: tema SNS (naročnina HTTPS) za obvestila Bounce in Complaint. Mailgun: webhooki Permanent failure, Spam complaints, Unsubscribes. SendGrid: Event Webhook z Bounced, Dropped, Spam Reports, Unsubscribes. Brevo: transakcijski webhook s Hard bounce, Spam, Unsubscribed."
+
+msgid "Add Provider"
+msgstr "Nov ponudnik"
+
+msgid "Edit Provider"
+msgstr "Uredi ponudnika"
+
+msgid "inactive"
+msgstr "neaktiven"
+
+msgid "Campaigns without a provider are sent through the default provider, or through the e-mail of the server (CakePHP) when there is none. Limits are counted per provider from the messages sent in the last hour and day."
+msgstr "Kampanje brez ponudnika se pošljejo prek privzetega ponudnika ali, če ga ni, prek e-pošte strežnika (CakePHP). Omejitve se štejejo za vsakega ponudnika posebej iz sporočil, poslanih v zadnji uri in dnevu."
+
+msgid "No providers yet."
+msgstr "Ni še ponudnikov."
+
+msgid "Per second"
+msgstr "Na sekundo"
+
+msgid "Per hour"
+msgstr "Na uro"
+
+msgid "Per day"
+msgstr "Na dan"
+
+msgid "Add Subscriber"
+msgstr "Nov naročnik"
+
+msgid "Edit Subscriber"
+msgstr "Uredi naročnika"
+
+msgid "Tags (separated by commas)"
+msgstr "Oznake (ločene z vejicami)"
+
+msgid "Notes"
+msgstr "Opombe"
+
+msgid "Import Subscribers"
+msgstr "Uvoz naročnikov"
+
+msgid "Source"
+msgstr "Vir"
+
+msgid "CSV file or text"
+msgstr "Datoteka ali besedilo CSV"
+
+msgid "E-mails of Crm contacts"
+msgstr "E-naslovi kontaktov v Crm"
+
+msgid "CSV"
+msgstr "CSV"
+
+msgid "One subscriber per line: e-mail; name; tags (separated by \";\", \",\" or a tab). Existing subscribers get the new tags; their status does not change."
+msgstr "En naročnik v vrstici: e-pošta; ime; oznake (ločene s \";\", \",\" ali tabulatorjem). Obstoječi naročniki dobijo nove oznake; njihovo stanje se ne spremeni."
+
+msgid "File"
+msgstr "Datoteka"
+
+msgid "or paste the lines"
+msgstr "ali prilepite vrstice"
+
+msgid "Crm"
+msgstr "Crm"
+
+msgid "Contacts"
+msgstr "Kontakti"
+
+msgid "All"
+msgstr "Vsi"
+
+msgid "Persons"
+msgstr "Osebe"
+
+msgid "Companies"
+msgstr "Podjetja"
+
+msgid "Add tags to all imported (separated by commas)"
+msgstr "Dodaj oznake vsem uvoženim (ločene z vejicami)"
+
+msgid "Import"
+msgstr "Uvozi"
+
+msgid "Search"
+msgstr "Iskanje"
+
+msgid "Tag"
+msgstr "Oznaka"
+
+msgid "-- all --"
+msgstr "-- vse --"
+
+msgid "Filter"
+msgstr "Filtriraj"
+
+msgid "No subscribers found."
+msgstr "Ni najdenih naročnikov."
+
+msgid "Tags"
+msgstr "Oznake"
+
+msgid "Add Template"
+msgstr "Nova predloga"
+
+msgid "Edit Template"
+msgstr "Uredi predlogo"
+
+msgid "Placeholders: {{content}} (content of the campaign, required), {{name}}, {{email}}, {{subject}}, {{unsubscribe_url}}. Without {{unsubscribe_url}} a link to unsubscribe is added at the end."
+msgstr "Oznake: {{content}} (vsebina kampanje, obvezno), {{name}}, {{email}}, {{subject}}, {{unsubscribe_url}}. Brez {{unsubscribe_url}} se na konec doda povezava za odjavo."
+
+msgid "Body"
+msgstr "Telo"
+
+msgid "CSS styles (optional; inline styles work in more e-mail clients)"
+msgstr "Slogi CSS (neobvezno; vgrajeni slogi delujejo v več e-poštnih odjemalcih)"
+
+msgid "No templates yet."
+msgstr "Ni še predlog."
+
+msgid "You have unsubscribed"
+msgstr "Odjavili ste se"
+
+msgid "{0} will receive no more e-mails of this kind."
+msgstr "Na {0} ne boste več prejemali tovrstnih sporočil."
+
+msgid "Do you want to stop receiving these e-mails at {0}?"
+msgstr "Ali ne želite več prejemati teh sporočil na {0}?"
+
+msgid "Text"
+msgstr "Besedilo"
+
+msgid "Remove link"
+msgstr "Odstrani povezavo"
+
+msgid "Edit HTML"
+msgstr "Uredi HTML"
+
+msgid "Transport (EmailTransport config)"
+msgstr "Transport (nastavitev EmailTransport)"
+
+msgid "Host"
+msgstr "Strežnik"
+
+msgid "Port"
+msgstr "Vrata"
+
+msgid "Username"
+msgstr "Uporabniško ime"
+
+msgid "Password"
+msgstr "Geslo"
+
+msgid "STARTTLS (1/0)"
+msgstr "STARTTLS (1/0)"
+
+msgid "Region"
+msgstr "Regija"
+
+msgid "Access key ID"
+msgstr "ID dostopnega ključa"
+
+msgid "Secret access key"
+msgstr "Skrivni dostopni ključ"
+
+msgid "Configuration set (optional)"
+msgstr "Configuration set (neobvezno)"
+
+msgid "Sending domain"
+msgstr "Domena pošiljanja"
+
+msgid "API key"
+msgstr "Ključ API"
+
+msgid "API endpoint"
+msgstr "Naslov API"
+
+msgid "Webhook signing key"
+msgstr "Ključ za podpis webhookov"
+
+msgid "The campaign has been archived."
+msgstr "Kampanja je arhivirana."
+
+msgid "Archive"
+msgstr "Arhiv"
+
+msgid "Archive this campaign?"
+msgstr "Želite arhivirati to kampanjo?"
+
+msgid "Delete this record?"
+msgstr "Želite izbrisati ta zapis?"
+
+msgid "Delivery unknown"
+msgstr "Izid pošiljanja ni znan"
+
+msgid "Check delivery"
+msgstr "Preverite dostavo"
+
+msgid "Delivery problems"
+msgstr "Težave z dostavo"
+
+msgid "Cancel the campaign? A message already in progress may still be delivered."
+msgstr "Želite preklicati kampanjo? Sporočilo, ki je že v postopku pošiljanja, bo morda še dostavljeno."
+
+msgid "Primary e-mails of Crm contacts"
+msgstr "Primarni e-poštni naslovi stikov iz CRM"
+
+msgid "Consent source"
+msgstr "Vir privolitve"
+
+msgid "Consent date and time"
+msgstr "Datum in čas privolitve"
+
+msgid "Enter both consent fields only if documented. Imports apply them to new subscribers only."
+msgstr "Obe polji izpolnite le, če imate dokazilo o privolitvi. Pri uvozu veljata samo za nove naročnike."
+
+msgid "Enter a consent source and date together or leave both empty."
+msgstr "Vnesite vir in datum privolitve ali pustite obe polji prazni."
+
+msgid "Check the provider setting {0}."
+msgstr "Preverite nastavitev ponudnika »{0}«."
+
+msgid "Archive campaign"
+msgstr "Arhiviraj kampanjo"
+
+msgid "All Statuses"
+msgstr "Vsi statusi"
+
+msgid "All Tags"
+msgstr "Vse oznake"
+
+msgid "By E-mail"
+msgstr "Po e-pošti"
+
+msgid "By Name"
+msgstr "Po imenu"
+
+msgid "Campaigns are sent through the e-mail of the server (CakePHP)."
+msgstr "Kampanje se pošiljajo prek e-pošte strežnika (CakePHP)."
+
+msgid "Delete the selected subscribers? This action cannot be undone."
+msgstr "Izbrišem izbrane naročnike? Tega dejanja ni mogoče razveljaviti."
+
+msgid "Inactive"
+msgstr "Neaktivni"
+
+msgid "New"
+msgstr "Nov"
+
+msgid "Newest"
+msgstr "Najnovejši"
+
+msgid "No campaigns found."
+msgstr "Ni najdenih kampanj."
+
+msgid "No providers found."
+msgstr "Ni najdenih ponudnikov."
+
+msgid "No templates found."
+msgstr "Ni najdenih predlog."
+
+msgid "Oldest"
+msgstr "Najstarejši"
+
+msgid "Select all subscribers on this page"
+msgstr "Izberi vse naročnike na tej strani"
+
+msgid "Try adjusting your search filters."
+msgstr "Poskusite spremeniti filtre iskanja."
+
+msgid "Unsubscribe the selected subscribers?"
+msgstr "Odjavim izbrane naročnike?"
+
+msgid "day"
+msgstr "dan"
+
+msgid "{0} failed"
+msgstr "{0} neuspelih"
+
+msgid "{0} subscribers changed."
+msgstr "Spremenjenih naročnikov: {0}."
+
+msgid "Add Tag"
+msgstr "Nova oznaka"
+
+msgid "Edit Tag"
+msgstr "Uredi oznako"
+
+msgid "Color"
+msgstr "Barva"
+
+msgid "Renaming a tag updates all subscribers and campaigns."
+msgstr "Novo ime oznake bo vidno pri vseh povezanih naročnikih in kampanjah."
+
+msgid "This tag already exists."
+msgstr "Ta oznaka že obstaja."
+
+msgid "This tag is still in use."
+msgstr "Oznaka je še v uporabi."
+
+msgid "The tag has been saved."
+msgstr "Oznaka je shranjena."
+
+msgid "The tag could not be saved."
+msgstr "Oznake ni bilo mogoče shraniti."
+
+msgid "The tag has been deleted."
+msgstr "Oznaka je izbrisana."
+
+msgid "No tags found."
+msgstr "Ni najdenih oznak."
+
+msgid "Invalid tag name."
+msgstr "Neveljavno ime oznake."
+
+msgid "Any selected tag"
+msgstr "Vsaj ena izbrana oznaka"
+
+msgid "All selected tags"
+msgstr "Vse izbrane oznake"
+
+msgid "None of the selected tags"
+msgstr "Nobena od izbranih oznak"
+
+msgid "Recipient tags (empty: all subscribers)"
+msgstr "Oznake prejemnikov (prazno pomeni vse naročnike)"
+
+msgid "Tag matching"
+msgstr "Ujemanje oznak"

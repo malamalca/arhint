@@ -1,0 +1,129 @@
+<?php
+declare(strict_types=1);
+
+namespace Marketing\Model\Table;
+
+use ArrayObject;
+use Cake\Event\EventInterface;
+use Cake\ORM\RulesChecker;
+use Cake\ORM\Table;
+use Cake\Validation\Validator;
+use Marketing\Model\Entity\MarketingTag;
+
+/**
+ * @method \Marketing\Model\Entity\MarketingTag newEmptyEntity()
+ * @method \Marketing\Model\Entity\MarketingTag newEntity(array $data, array $options = [])
+ * @method \Marketing\Model\Entity\MarketingTag patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
+ */
+class MarketingTagsTable extends Table
+{
+    /**
+     * @inheritDoc
+     */
+    public function initialize(array $config): void
+    {
+        parent::initialize($config);
+        $this->setTable('marketing_tags');
+        $this->setDisplayField('name');
+        $this->addBehavior('Timestamp');
+    }
+
+    /**
+     * @param \Cake\Event\EventInterface $event Event.
+     * @param \ArrayObject<string, mixed> $data Data.
+     * @return void
+     */
+    public function beforeMarshal(EventInterface $event, ArrayObject $data): void
+    {
+        if (isset($data['name']) && is_string($data['name'])) {
+            $data['name'] = mb_strtolower(trim((string)preg_replace('/\s+/u', ' ', $data['name'])));
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function validationDefault(Validator $validator): Validator
+    {
+        $validator->requirePresence('name', 'create')->notEmptyString('name')
+            ->maxLength('name', 700)->regex('name', '/^[^,;]+$/u');
+        $validator->notEmptyString('color')->regex('color', '/^#[a-fA-F0-9]{6}$/D');
+
+        return $validator;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->add(
+            $rules->isUnique(['owner_id', 'name'], __d('marketing', 'This tag already exists.')),
+            'uniqueTag',
+            ['errorField' => 'name'],
+        );
+        $rules->addDelete(function (MarketingTag $tag): bool {
+            foreach (['marketing_subscribers_tags', 'marketing_campaigns_tags'] as $table) {
+                if (
+                    $this->getConnection()->selectQuery()->select('tag_id')->from($table)
+                    ->where(['tag_id' => $tag->id])->limit(1)->execute()->fetch()
+                ) {
+                    return false;
+                }
+            }
+
+            return true;
+        }, 'inUse', ['errorField' => 'id', 'message' => __d('marketing', 'This tag is still in use.')]);
+
+        return $rules;
+    }
+
+    /**
+     * Include unused tags and retain zero counts when filtering by status.
+     *
+     * @param string $ownerId Company.
+     * @param string|null $status Subscriber status.
+     * @param string $search Optional name fragment.
+     * @param string|null $id Optional tag ID.
+     * @return array<array{id: string, name: string, color: string, subscribers: int, campaigns: int}>
+     */
+    public function catalog(
+        string $ownerId,
+        ?string $status = null,
+        string $search = '',
+        ?string $id = null,
+    ): array {
+        $db = $this->getConnection();
+        $subscribers = $db->selectQuery()->select(['COUNT(*)'])->from(['st' => 'marketing_subscribers_tags'])
+            ->innerJoin(['s' => 'marketing_subscribers'], 's.id = st.subscriber_id')
+            ->where(['s.owner_id' => $ownerId])->where('st.tag_id = MarketingTags.id');
+        if ($status !== null) {
+            $subscribers->where(['s.status' => $status]);
+        }
+        $campaigns = $db->selectQuery()->select(['COUNT(*)'])->from(['ct' => 'marketing_campaigns_tags'])
+            ->innerJoin(['c' => 'marketing_campaigns'], 'c.id = ct.campaign_id')
+            ->where(['c.owner_id' => $ownerId])->where('ct.tag_id = MarketingTags.id');
+        $query = $this->find()
+            ->select(['id', 'name', 'color', 'subscribers' => $subscribers, 'campaigns' => $campaigns])
+            ->where(['owner_id' => $ownerId])
+            ->orderBy(['name' => 'ASC'])->disableHydration();
+        if ($id !== null) {
+            $query->where(['id' => $id]);
+        }
+        if ($search !== '') {
+            $query->where(['name LIKE' => '%' . addcslashes(mb_strtolower($search), '%_\\') . '%']);
+        }
+        $items = [];
+        foreach ($query as $row) {
+            $items[] = [
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'color' => $row['color'],
+                'subscribers' => (int)$row['subscribers'],
+                'campaigns' => (int)$row['campaigns'],
+            ];
+        }
+
+        return $items;
+    }
+}

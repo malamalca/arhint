@@ -17,4 +17,5 @@ return [
     'Documents',
     'Projects',
     'Payrolls',
+    'Marketing',
 ];

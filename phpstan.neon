@@ -29,6 +29,7 @@ parameters:
     paths:
         - src/
         - plugins/Payrolls/src/
+        - plugins/Marketing/src/
         - plugins/Crm/src/
         - plugins/Documents/src/
         - plugins/Expenses/src/
