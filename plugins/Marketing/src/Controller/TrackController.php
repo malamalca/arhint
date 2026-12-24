@@ -9,7 +9,6 @@ use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\Log\Log;
 use Marketing\Lib\Tracking;
-use Marketing\Model\Entity\MarketingSubscriber;
 use Throwable;
 
 /**
@@ -103,8 +102,10 @@ class TrackController extends BaseController
 
             return null;
         }
+        /** @var \Marketing\Model\Table\MarketingMessagesTable $messages */
+        $messages = $this->fetchTable('Marketing.MarketingMessages');
         /** @var \Marketing\Model\Entity\MarketingMessage|null $message */
-        $message = $this->fetchTable('Marketing.MarketingMessages')->find()
+        $message = $messages->find()
             ->contain(['Subscribers', 'Campaigns' => ['fields' => ['id', 'owner_id']]])
             ->where(['MarketingMessages.id' => $messageId])
             ->first();
@@ -116,14 +117,12 @@ class TrackController extends BaseController
         if ($this->getRequest()->is('post')) {
             $subscriber = $message->subscriber;
             if ($message->campaign && ($message->contact_id || $subscriber?->email === $message->email)) {
-                /** @var \Marketing\Model\Table\MarketingSubscribersTable $subscribers */
-                $subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
-                $subscribers->suppress(
+                $messages->unsubscribe(
                     $message->campaign->owner_id,
                     $message->email,
-                    MarketingSubscriber::UNSUBSCRIBED,
                     $this->getRequest()->getData('List-Unsubscribe') === 'One-Click' ? 'one-click' : 'link',
                     $message->contact_id !== null,
+                    $message->id,
                 );
             }
             $done = true;

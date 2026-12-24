@@ -338,7 +338,8 @@ class MarketingSubscribersTable extends Table
     public function suppress(string $ownerId, string $email, string $status, string $reason, bool $crm): bool
     {
         /** @var \Marketing\Model\Entity\MarketingSubscriber|null $subscriber */
-        $subscriber = $this->find()->where(['owner_id' => $ownerId, 'email' => $email])->first();
+        $subscriber = $this->find()->where(['owner_id' => $ownerId, 'email' => $email])
+            ->epilog('FOR UPDATE')->first();
         if (!$subscriber) {
             if (!$crm) {
                 return false;

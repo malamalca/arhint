@@ -83,8 +83,9 @@ class MarketingEvents implements EventListenerInterface
             'title' => __d('marketing', 'Marketing'),
             'visible' => true,
             'active' => $active,
-            'url' => ['plugin' => 'Marketing', 'controller' => 'Campaigns', 'action' => 'index'],
+            'url' => ['plugin' => 'Marketing', 'controller' => 'Dashboard', 'action' => 'index'],
             'items' => [
+                'dashboard' => $item(__d('marketing', 'Dashboard'), 'Dashboard'),
                 'campaigns' => $item(__d('marketing', 'Campaigns'), 'Campaigns'),
                 'subscribers' => $item(__d('marketing', 'Subscribers'), 'Subscribers'),
                 'tags' => $item(__d('marketing', 'Tags'), 'Tags'),

@@ -107,6 +107,11 @@ class CampaignsController extends AppController
             ->where(['campaign_id' => $campaign->id])
             ->orderBy(['position' => 'ASC', 'id' => 'ASC']);
         $links = $this->paginate($linkQuery, ['scope' => 'links'] + self::DETAIL_PAGINATION);
+        $unsubscribeQuery = $this->MarketingCampaigns->Messages->find()
+            ->select(['email', 'name', 'unsubscribed_at'])
+            ->where(['campaign_id' => $campaign->id, 'unsubscribed_at IS NOT' => null])
+            ->orderBy(['unsubscribed_at' => 'DESC', 'id' => 'DESC']);
+        $unsubscribes = $this->paginate($unsubscribeQuery, ['scope' => 'unsubscribes'] + self::DETAIL_PAGINATION);
         $clickers = $this->MarketingCampaigns->Messages->find()
             ->where(['campaign_id' => $campaign->id, 'clicks >' => 0])
             ->count();
@@ -115,7 +120,7 @@ class CampaignsController extends AppController
         $renderer = $this->previewRenderer($campaign);
         $attachments = array_filter($renderer->attachments(), fn($file) => !isset($file['contentId']));
         $this->set('imageWarning', $renderer->warning());
-        $this->set(compact('counts', 'links', 'clickers', 'recipients', 'attachments'));
+        $this->set(compact('counts', 'links', 'clickers', 'unsubscribes', 'recipients', 'attachments'));
     }
 
     /**

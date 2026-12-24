@@ -1,0 +1,119 @@
+.marketing-dashboard, .marketing-timeline {
+    --line: var(--md-sys-color-outline-variant);
+    --muted: var(--md-sys-color-on-surface-variant);
+    --accent: var(--md-sys-color-primary);
+    font-variant-numeric: tabular-nums;
+}
+.marketing-dashboard { max-width: 90rem; min-width: 0; }
+.marketing-dashboard header, .marketing-period, .marketing-selection, .event-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.marketing-dashboard header, .event-heading { justify-content: space-between; }
+.marketing-dashboard header h3 { margin: 0; }
+.marketing-dashboard h3 span {
+    display: inline-block;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font-size: 1rem;
+    line-height: 1.4;
+    padding: .2rem .65rem;
+    vertical-align: middle;
+    border-radius: 1rem;
+}
+.marketing-dashboard .btn-small { padding: 0 .85rem; }
+.marketing-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 1px;
+    margin: 1rem 0 .5rem;
+    border: 1px solid var(--line);
+    background: var(--line);
+    border-radius: .8rem;
+    overflow: hidden;
+}
+.marketing-totals > div { background: var(--md-sys-color-surface); padding: 1rem; }
+.marketing-totals dt { color: var(--muted); font-size: .95rem; }
+.marketing-totals dt::before {
+    content: "";
+    display: inline-block;
+    width: .6rem;
+    height: .6rem;
+    margin-right: .55rem;
+    border-radius: 50%;
+    background: var(--accent);
+}
+.marketing-totals dd { font-weight: 600; font-size: 1.8rem; margin: .4rem 0 0; }
+.marketing-dashboard small { color: var(--muted); font-weight: 400; font-size: .9rem; margin-left: .45rem; }
+.marketing-dashboard p { color: var(--muted); margin: .75rem 0 1.25rem; }
+.marketing-dashboard .metric-clicked, .marketing-timeline .event-click { --accent: #158373; }
+.marketing-dashboard .metric-unsubscribed, .marketing-timeline .event-unsubscribed { --accent: #9162b4; }
+.marketing-dashboard .metric-bounced { --accent: #c07816; }
+.marketing-dashboard .metric-failed, .marketing-timeline :is(.event-failed, .event-bounced, .event-complained) {
+    --accent: var(--md-sys-color-error);
+}
+.marketing-scroll { overflow-x: auto; margin: .75rem 0; }
+.marketing-dashboard table.ledger-table { width: 100%; table-layout: auto; }
+.marketing-dashboard :is(th, td) { padding: .8rem; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.marketing-dashboard :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
+.marketing-dashboard td:is(.metric-clicked, .metric-unsubscribed, .metric-bounced) { width: 16%; }
+.marketing-dashboard tbody tr:has(:checked) { background: var(--md-sys-color-primary-container); }
+.marketing-dashboard .marketing-campaign { display: flex; align-items: center; min-width: 13rem; overflow-wrap: anywhere; }
+.marketing-campaign small { display: block; margin: .25rem 0 0; }
+.marketing-campaign label { display: inline-flex; }
+.marketing-campaign input:focus-visible + span { outline: 2px solid var(--accent); }
+.metric-track { min-width: 9rem; background: var(--line); height: .35rem; border-radius: 1rem; margin-top: .4rem; overflow: hidden; }
+.metric-track > div { background: var(--accent); height: 100%; border-radius: inherit; }
+.marketing-timeline { margin: 1rem 0; padding: 0; list-style: none; }
+.marketing-timeline li { position: relative; display: flex; gap: .8rem; padding-bottom: 1.2rem; }
+.marketing-timeline li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 1.2rem;
+    top: 2.4rem;
+    bottom: 0;
+    border-left: 1px solid var(--line);
+}
+.marketing-timeline li > div { flex: 1; min-width: 0; }
+.marketing-timeline i.material-icons {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    font-size: 1.25rem;
+    border-radius: 50%;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.marketing-timeline time, .marketing-timeline small { color: var(--muted); font-size: .9rem; }
+.marketing-timeline small { display: block; overflow-wrap: anywhere; }
+.marketing-timeline .event-heading { margin-bottom: .15rem; }
+@media (max-width: 640px) {
+    .marketing-totals { grid-template-columns: repeat(2, 1fr); }
+    .marketing-totals > div:first-child { grid-column: 1 / -1; }
+    .marketing-period { gap: .1rem; }
+    .marketing-period .btn-small { padding: 0 .45rem; }
+    .marketing-dashboard :is(table.ledger-table, thead, tbody, tr, td, th) { display: block; }
+    .marketing-dashboard table.ledger-table thead tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .75rem 1rem;
+        padding: .5rem 0;
+    }
+    .marketing-dashboard table.ledger-table th { padding: 0; border: 0; font-size: .9rem; }
+    .marketing-dashboard tbody tr { margin: .75rem 0; border: 1px solid var(--line); border-radius: .75rem; }
+    .marketing-dashboard table.ledger-table tbody td {
+        width: auto;
+        padding: .45rem .8rem;
+        border: 0;
+        white-space: normal;
+    }
+    .marketing-dashboard table.ledger-table td:first-child {
+        border-bottom: 1px solid var(--line);
+        margin-bottom: .35rem;
+    }
+    .marketing-dashboard td[data-label]::before { content: attr(data-label); float: left; color: var(--muted); }
+    .marketing-dashboard .metric-track { clear: both; }
+}

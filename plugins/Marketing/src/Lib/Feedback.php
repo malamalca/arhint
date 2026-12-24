@@ -261,6 +261,17 @@ class Feedback
             'MarketingMessages.contact_id IS NOT' => null,
         ])->first() !== null;
 
+        if ($type === MarketingSubscriber::UNSUBSCRIBED) {
+            return (int)$Messages->unsubscribe(
+                $this->provider->owner_id,
+                $email,
+                $reason,
+                $crm,
+                $reference,
+                $this->provider->id,
+            );
+        }
+
         return (int)$Subscribers->suppress($this->provider->owner_id, $email, $type, $reason, $crm);
     }
 }

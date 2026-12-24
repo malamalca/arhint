@@ -522,6 +522,72 @@ msgstr ""
 msgid "{0} recipients clicked ({1} % of sent)."
 msgstr ""
 
+msgid "Unsubscribes"
+msgstr ""
+
+msgid "{0} ({1} % of sent messages)"
+msgstr ""
+
+msgid "Unsubscribed at"
+msgstr ""
+
+msgid "Unsubscribed from campaign"
+msgstr ""
+
+msgid "Dashboard"
+msgstr ""
+
+msgid "30 days"
+msgstr ""
+
+msgid "90 days"
+msgstr ""
+
+msgid "365 days"
+msgstr ""
+
+msgid "All time"
+msgstr ""
+
+msgid "With a click"
+msgstr ""
+
+msgid "Campaign comparison"
+msgstr ""
+
+msgid "Campaign start"
+msgstr ""
+
+msgid "Each sent message counts once. Click rates include only campaigns with tracking enabled."
+msgstr ""
+
+msgid "Compare selected"
+msgstr ""
+
+msgid "Show all ({0})"
+msgstr ""
+
+msgid "Subscriber added"
+msgstr ""
+
+msgid "Consent recorded"
+msgstr ""
+
+msgid "Message sent"
+msgstr ""
+
+msgid "Link clicked"
+msgstr ""
+
+msgid "Sending failed"
+msgstr ""
+
+msgid "Activity timeline"
+msgstr ""
+
+msgid "No activity recorded."
+msgstr ""
+
 #: ./plugins/Marketing/templates/Campaigns/view.php:124
 #: ./plugins/Marketing/templates/element/editor.php:34
 #: ./plugins/Marketing/templates/element/editor.php:38

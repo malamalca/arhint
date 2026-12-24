@@ -83,24 +83,42 @@ class SubscribersController extends AppController
      */
     public function view(string $id): void
     {
+        /** @var \Marketing\Model\Entity\MarketingSubscriber $subscriber */
         $subscriber = $this->MarketingSubscribers->find()
             ->contain(['MarketingTags'])
             ->where(['id' => $id, 'owner_id' => $this->ownerId()])
             ->firstOrFail();
         /** @var \Marketing\Model\Table\MarketingClicksTable $clicks */
         $clicks = $this->fetchTable('Marketing.MarketingClicks');
-        $clicks->analyzeCampaigns(subscriberId: $subscriber->id);
-        $query = $this->fetchTable('Marketing.MarketingMessages')->find()
-            ->select(['MarketingMessages.campaign_id', 'MarketingMessages.status', 'MarketingMessages.sent',
-                'MarketingMessages.clicks'])
-            ->contain(['Campaigns' => ['fields' => ['id', 'name', 'track_clicks']]])
-            ->where(['MarketingMessages.subscriber_id' => $id, 'Campaigns.owner_id' => $this->ownerId()])
-            ->orderBy([
-                'MarketingMessages.created' => 'DESC', 'Campaigns.name' => 'ASC', 'MarketingMessages.id' => 'ASC',
+        /** @var \Marketing\Model\Table\MarketingMessagesTable $messageTable */
+        $messageTable = $this->fetchTable('Marketing.MarketingMessages');
+        $query = $messageTable->find()->where($messageTable->historyConditions($subscriber));
+        $clicks->analyzeCampaigns(campaigns: (clone $query)
+            ->innerJoinWith('Campaigns')->select(['MarketingMessages.campaign_id']));
+        $query->select(['MarketingMessages.campaign_id', 'MarketingMessages.status', 'MarketingMessages.sent',
+            'MarketingMessages.clicks', 'MarketingMessages.unsubscribed_at'])
+            ->contain(['Campaigns' => ['fields' => ['id', 'name', 'track_clicks']]]);
+        $unsubscribe = null;
+        if ($subscriber->status === MarketingSubscriber::UNSUBSCRIBED) {
+            $current = (clone $query)->where([
+                'MarketingMessages.email' => $subscriber->email,
+                'MarketingMessages.unsubscribed_at IS NOT' => null,
             ]);
+            // A later manual unsubscribe must not be attributed to an earlier campaign.
+            if ($subscriber->status_changed) {
+                $current->where(['MarketingMessages.unsubscribed_at >=' => $subscriber->status_changed]);
+            }
+            $unsubscribe = $current->orderByDesc('MarketingMessages.unsubscribed_at')->first();
+        }
+        $query->orderBy([
+            'MarketingMessages.created' => 'DESC', 'Campaigns.name' => 'ASC', 'MarketingMessages.id' => 'ASC',
+        ]);
         $messages = $this->paginate($query, self::DETAIL_PAGINATION);
+        $activity = $this->paginate($messageTable->activity($subscriber, $unsubscribe !== null), [
+            'scope' => 'activity', 'sortableFields' => [],
+        ] + self::DETAIL_PAGINATION);
 
-        $this->set(compact('subscriber', 'messages'));
+        $this->set(compact('subscriber', 'messages', 'unsubscribe', 'activity'));
     }
 
     /**

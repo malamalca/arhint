@@ -49,7 +49,7 @@ class MarketingPlugin extends BasePlugin
             'Marketing',
             ['path' => '/marketing'],
             function (RouteBuilder $builder): void {
-                $builder->connect('/', ['controller' => 'Campaigns', 'action' => 'index']);
+                $builder->connect('/', ['controller' => 'Dashboard', 'action' => 'index']);
 
                 // Public links in e-mails and provider notifications.
                 $builder->connect('/t/c/{message}/{link}/{sig}', ['controller' => 'Track', 'action' => 'click'])

@@ -361,6 +361,72 @@ msgstr "Sledenje izklopljeno"
 msgid "{0} recipients clicked ({1} % of sent)."
 msgstr "Število prejemnikov s klikom: {0} ({1} % poslanih)."
 
+msgid "Unsubscribes"
+msgstr "Odjave"
+
+msgid "{0} ({1} % of sent messages)"
+msgstr "{0} ({1} % poslanih sporočil)"
+
+msgid "Unsubscribed at"
+msgstr "Čas odjave"
+
+msgid "Unsubscribed from campaign"
+msgstr "Odjava iz kampanje"
+
+msgid "Dashboard"
+msgstr "Nadzorna plošča"
+
+msgid "30 days"
+msgstr "30 dni"
+
+msgid "90 days"
+msgstr "90 dni"
+
+msgid "365 days"
+msgstr "365 dni"
+
+msgid "All time"
+msgstr "Vse obdobje"
+
+msgid "With a click"
+msgstr "S klikom"
+
+msgid "Campaign comparison"
+msgstr "Primerjava kampanj"
+
+msgid "Campaign start"
+msgstr "Začetek kampanje"
+
+msgid "Each sent message counts once. Click rates include only campaigns with tracking enabled."
+msgstr "Vsako poslano sporočilo šteje enkrat. Delež sporočil s klikom vključuje le kampanje z vključenim sledenjem."
+
+msgid "Compare selected"
+msgstr "Primerjaj izbrane"
+
+msgid "Show all ({0})"
+msgstr "Prikaži vse ({0})"
+
+msgid "Subscriber added"
+msgstr "Dodan naročnik"
+
+msgid "Consent recorded"
+msgstr "Zabeležena privolitev"
+
+msgid "Message sent"
+msgstr "Sporočilo poslano"
+
+msgid "Link clicked"
+msgstr "Klik na povezavo"
+
+msgid "Sending failed"
+msgstr "Pošiljanje ni uspelo"
+
+msgid "Activity timeline"
+msgstr "Časovnica aktivnosti"
+
+msgid "No activity recorded."
+msgstr "Ni zabeleženih aktivnosti."
+
 msgid "Link"
 msgstr "Povezava"
 

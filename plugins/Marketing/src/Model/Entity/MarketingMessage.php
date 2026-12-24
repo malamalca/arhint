@@ -22,6 +22,7 @@ use Cake\ORM\Entity;
  * @property string|null $provider_id
  * @property string|null $provider_message_id
  * @property \Cake\I18n\DateTime|null $sent
+ * @property \Cake\I18n\DateTime|null $unsubscribed_at
  * @property int $clicks
  * @property \Cake\I18n\DateTime|null $created
  * @property \Cake\I18n\DateTime|null $modified

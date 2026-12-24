@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Marketing\Model\Table;
 
 use Cake\Core\Configure;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Marketing\Lib\ClickFilter;
@@ -62,13 +63,21 @@ class MarketingClicksTable extends Table
      * @param bool $all Include previously analyzed campaigns.
      * @param int|null $limit Maximum campaigns to process on a timer tick.
      * @param string|null $subscriberId Limit to the history of this subscriber.
+     * @param \Cake\ORM\Query\SelectQuery|null $campaigns Restrict to the campaigns in a report.
      * @return int Number of campaigns processed.
      */
-    public function analyzeCampaigns(bool $all = false, ?int $limit = null, ?string $subscriberId = null): int
-    {
+    public function analyzeCampaigns(
+        bool $all = false,
+        ?int $limit = null,
+        ?string $subscriberId = null,
+        ?SelectQuery $campaigns = null,
+    ): int {
         $query = $this->find()->select(['campaign_id'])->distinct()->orderByAsc('campaign_id');
         if (!$all) {
             $query->where(['analyzed' => false]);
+        }
+        if ($campaigns !== null) {
+            $query->where(['campaign_id IN' => $campaigns]);
         }
         if ($subscriberId !== null) {
             $history = TableRegistry::getTableLocator()->get('Marketing.MarketingMessages')->find()

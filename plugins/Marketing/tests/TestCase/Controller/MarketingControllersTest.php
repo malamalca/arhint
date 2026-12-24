@@ -133,10 +133,57 @@ class MarketingControllersTest extends TestCase
     public function testNoAccessForOthers(): void
     {
         $this->login(USER_COMMON);
+        $this->get('/marketing/dashboard');
+        $this->assertResponseCode(403);
         $this->get('/marketing/campaigns');
         $this->assertResponseCode(403);
         $this->get('/marketing/tags');
         $this->assertResponseCode(403);
+    }
+
+    /**
+     * @return void
+     */
+    public function testDashboardComparison(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $campaigns = $tables->get('Marketing.MarketingCampaigns');
+        $messages = $tables->get('Marketing.MarketingMessages');
+        $sender = new CampaignSender();
+        $sender->start($campaigns->get(MARKETING_CAMPAIGN_1));
+        $sender->run(10);
+        $messages->updateAll(['clicks' => 3, 'unsubscribed_at' => DateTime::now()], ['email' => 'ana@example.com']);
+        $messages->updateAll(['status' => 'bounced'], ['email' => 'bojan@example.com']);
+        $this->post('/marketing/campaigns/duplicate/' . MARKETING_CAMPAIGN_1);
+        $copy = $campaigns->find()->where(['status' => 'draft'])->firstOrFail();
+        $sender->start($copy);
+        $campaigns->updateAll([
+            'name' => 'No tracking', 'track_clicks' => false, 'started' => DateTime::now()->subDays(100),
+        ], ['id' => $copy->id]);
+        $messages->updateAll(['status' => 'sent'], ['campaign_id' => $copy->id]);
+        $this->get('/marketing/dashboard?sort=clicked');
+        $this->assertResponseOk();
+        $this->assertResponseContains('No tracking');
+        $this->assertResponseContains('December news');
+        $totals = $this->viewVariable('totals');
+        $this->assertSame(4, $totals['sent']);
+        $this->assertSame(1, $totals['clicked']);
+        $this->assertSame(50.0, (float)$totals['rates']['clicked']);
+        $this->assertSame(25.0, (float)$totals['rates']['bounced']);
+        $this->assertSame(25.0, (float)$totals['rates']['unsubscribed']);
+        $this->get('/marketing/dashboard?days=30');
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('No tracking');
+        $this->assertSame(2, $this->viewVariable('totals')['sent']);
+        $this->get('/marketing/dashboard?campaigns[]=' . $copy->id);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('December news');
+        $this->assertNull($this->viewVariable('totals')['rates']['clicked']);
+        $campaigns->updateAll(['owner_id' => Text::uuid()], ['id' => $copy->id]);
+        $this->get('/marketing/dashboard?days=0');
+        $this->assertResponseNotContains('No tracking');
+        $this->assertSame(2, $this->viewVariable('totals')['sent']);
     }
 
     /**
@@ -415,6 +462,12 @@ class MarketingControllersTest extends TestCase
                 $this->assertRedirect();
             }
         }
+        $this->get('/marketing/dashboard');
+        $this->assertResponseOk();
+        $this->assertSame(0, $messages->get($ana->id)->clicks);
+        $this->get('/marketing/subscribers/view/' . MARKETING_SUBSCRIBER_1);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('class="event-click"');
         $this->post('/marketing/campaigns/tag-clickers/' . $campaign->id, ['name' => 'robots']);
         $this->assertFalse($tables->get('Marketing.MarketingTags')->exists(['name' => 'robots']));
         $this->assertSame(4, $clicks->find()->where(['bot_reason' => 'repeated_scan'])->count());
@@ -928,6 +981,75 @@ class MarketingControllersTest extends TestCase
     /**
      * @return void
      */
+    public function testCampaignUnsubscribes(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $messages = $tables->get('Marketing.MarketingMessages');
+        $sender = new CampaignSender();
+        $sender->start($tables->get('Marketing.MarketingCampaigns')->get(MARKETING_CAMPAIGN_1));
+        $this->assertSame(2, $sender->run(10)['sent']);
+        $ana = $messages->find()->where(['email' => 'ana@example.com'])->firstOrFail();
+        $bojan = $messages->find()->where(['email' => 'bojan@example.com'])->firstOrFail();
+        $path = (string)parse_url(Tracking::unsubscribeUrl($ana->id), PHP_URL_PATH);
+        $this->get($path);
+        $this->assertNull($messages->get($ana->id)->unsubscribed_at);
+        $this->post($path);
+        $this->assertResponseOk();
+        $when = $messages->get($ana->id)->unsubscribed_at;
+        $this->assertInstanceOf(DateTime::class, $when);
+        $this->assertSame('sent', $messages->get($ana->id)->status);
+        $this->post($path, ['List-Unsubscribe' => 'One-Click']);
+        $this->assertEquals($when, $messages->get($ana->id)->unsubscribed_at);
+
+        $this->login();
+        $view = '/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1;
+        $this->get($view);
+        $this->assertResponseOk();
+        $this->assertResponseContains(__d('marketing', 'Unsubscribes'));
+        $this->assertResponseRegExp('~1 \(50[.,]0 %~');
+        $this->assertResponseContains('ana@example.com');
+        $this->assertResponseContains('Ana Novak');
+        $this->assertResponseContains($when->i18nFormat('d. M. yyyy HH:mm'));
+        $this->assertResponseNotContains('bojan@example.com');
+
+        $provider = $tables->get('Marketing.MarketingProviders')->get(MARKETING_PROVIDER_1);
+        $feedback = new Feedback($provider);
+        $this->assertSame(1, $feedback->apply('unsubscribed', $bojan->email, $bojan->id, 'provider'));
+        $this->assertSame(0, $feedback->apply('unsubscribed', $bojan->email, $bojan->id, 'provider'));
+        $this->get($view . '?unsubscribes[limit]=1');
+        $this->assertResponseRegExp('~2 \(100[.,]0 %~');
+        $this->assertResponseContains('#campaign-unsubscribes');
+        $this->get($view . '?unsubscribes[limit]=1&unsubscribes[page]=2');
+        $this->assertResponseOk();
+        $this->assertResponseRegExp('~2 \(100[.,]0 %~');
+        $this->get($view);
+        $this->assertResponseContains('bojan@example.com');
+    }
+
+    /**
+     * @return void
+     */
+    public function testUnsubscribeWithoutMatchingMessageIsNotAttributed(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $messages = $tables->get('Marketing.MarketingMessages');
+        $sender = new CampaignSender();
+        $sender->start($tables->get('Marketing.MarketingCampaigns')->get(MARKETING_CAMPAIGN_1));
+        $sender->run(10);
+        $ana = $messages->find()->where(['email' => 'ana@example.com'])->firstOrFail();
+        $feedback = new Feedback($tables->get('Marketing.MarketingProviders')->get(MARKETING_PROVIDER_1));
+        $this->assertSame(1, $feedback->apply('unsubscribed', 'bojan@example.com', $ana->id, 'provider'));
+        $this->assertSame(1, $feedback->apply('unsubscribed', $ana->email, null, 'provider'));
+        $this->post(parse_url(Tracking::unsubscribeUrl($ana->id), PHP_URL_PATH), ['List-Unsubscribe' => 'One-Click']);
+        $this->assertFalse($messages->exists(['unsubscribed_at IS NOT' => null]));
+        $this->login();
+        $this->get('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
+        $this->assertResponseRegExp('~0 \(0[.,]0 %~');
+    }
+
+    /**
+     * @return void
+     */
     private function configureSns(): void
     {
         $providers = TableRegistry::getTableLocator()->get('Marketing.MarketingProviders');
@@ -1077,6 +1199,13 @@ class MarketingControllersTest extends TestCase
         $this->assertResponseOk();
         $this->assertSame('unsubscribed', $tables->get('Marketing.MarketingSubscribers')
             ->get(MARKETING_SUBSCRIBER_1)->status);
+        $this->get('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
+        $this->assertResponseOk();
+        $this->assertResponseContains('ana@example.com');
+        $this->get('/marketing/campaigns/view/' . $copy->id);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('ana@example.com');
+        $this->assertResponseRegExp('~0 \(0[.,]0 %~');
     }
 
     /**
@@ -1193,7 +1322,12 @@ class MarketingControllersTest extends TestCase
         $this->assertResponseOk();
         $this->assertSame([], $subscribers->crmRecipients(COMPANY_FIRST));
         $this->assertTrue($subscribers->exists(['email' => 'new@example.com', 'status' => 'unsubscribed']));
+        $this->assertNotNull($tables->get('Marketing.MarketingMessages')->get($message->id)->unsubscribed_at);
         $this->assertTrue($emails->exists(['contact_id' => $person, 'email' => 'new@example.com']));
+        $subscriber = $subscribers->find()->where(['email' => 'new@example.com'])->firstOrFail();
+        $this->get('/marketing/subscribers/view/' . $subscriber->id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('/marketing/campaigns/view/' . $campaign->id . '#campaign-unsubscribes');
     }
 
     /**
@@ -1392,6 +1526,9 @@ class MarketingControllersTest extends TestCase
         $link = $tables->get('Marketing.MarketingLinks')->find()->firstOrFail();
         $this->get(parse_url(Tracking::clickUrl($message->id, $link->id), PHP_URL_PATH));
         $this->assertRedirect();
+        $this->post(parse_url(Tracking::unsubscribeUrl($message->id), PHP_URL_PATH));
+        $this->assertResponseOk();
+        $when = $tables->get('Marketing.MarketingMessages')->get($message->id)->unsubscribed_at;
         $campaigns->updateAll(['archived' => DateTime::now()], ['id' => MARKETING_CAMPAIGN_1]);
 
         $this->login();
@@ -1401,7 +1538,23 @@ class MarketingControllersTest extends TestCase
         $this->assertResponseContains('ana@example.com');
         $this->assertResponseContains('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1);
         $this->assertResponseRegExp('~December news</a>.*?<td[^>]*>1</td>~s');
+        $this->assertResponseContains(__d('marketing', 'Unsubscribed from campaign'));
+        $this->assertResponseContains(__d('marketing', 'Activity timeline'));
+        $this->assertResponseContains(h($link->url));
+        $this->assertSame(
+            ['unsubscribed', 'click', 'sent', 'added'],
+            array_column($this->viewVariable('activity')->toArray(), 'kind'),
+        );
+        $this->assertResponseContains('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1 . '#campaign-unsubscribes');
+        $time = preg_quote($when->i18nFormat('d. M. yyyy HH:mm'), '~');
+        $this->assertResponseRegExp('~#campaign-unsubscribes.*?' . $time . '.*?<td[^>]*>1</td>.*?' . $time . '~s');
+        $this->get($url . MARKETING_SUBSCRIBER_1 . '?activity[limit]=2&activity[page]=2');
+        $this->assertResponseOk();
+        $this->assertSame(['sent', 'added'], array_column($this->viewVariable('activity')->toArray(), 'kind'));
+        $this->assertCount(1, $this->viewVariable('messages'));
         $this->get($url . MARKETING_SUBSCRIBER_2);
+        $this->assertResponseNotContains('#campaign-unsubscribes');
+        $this->assertResponseNotContains('class="event-click"');
         $this->assertResponseRegExp('~December news</a>.*?<td[^>]*>0</td>~s');
         $this->get($url . MARKETING_SUBSCRIBER_3);
         $this->assertResponseOk();
@@ -1410,6 +1563,33 @@ class MarketingControllersTest extends TestCase
         $campaigns->updateAll(['owner_id' => MARKETING_SUBSCRIBER_1], ['id' => MARKETING_CAMPAIGN_1]);
         $this->get($url . MARKETING_SUBSCRIBER_1);
         $this->assertResponseNotContains('December news');
+        $this->assertResponseNotContains('#campaign-unsubscribes');
+    }
+
+    /**
+     * @return void
+     */
+    public function testLaterManualUnsubscribeKeepsPreviousCampaignInHistoryOnly(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $tables->get('Marketing.MarketingSubscribers')->updateAll([
+            'status' => 'unsubscribed', 'status_reason' => 'admin', 'status_changed' => '2026-12-10 15:04:00',
+        ], ['id' => MARKETING_SUBSCRIBER_1]);
+        $messages = $tables->get('Marketing.MarketingMessages');
+        $messages->saveOrFail($messages->newEntity([
+            'campaign_id' => MARKETING_CAMPAIGN_1, 'subscriber_id' => MARKETING_SUBSCRIBER_1,
+            'email' => 'ana@example.com', 'status' => 'sent', 'unsubscribed_at' => '2026-12-04 10:28:00',
+        ]));
+        $this->login();
+        $this->get('/marketing/subscribers/view/' . MARKETING_SUBSCRIBER_1);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('#campaign-unsubscribes');
+        $this->assertResponseContains('15:04');
+        $this->assertResponseContains('10:28');
+        $this->assertSame(
+            ['unsubscribed', 'unsubscribed', 'added'],
+            array_column($this->viewVariable('activity')->toArray(), 'kind'),
+        );
     }
 
     /**

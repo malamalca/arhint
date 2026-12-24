@@ -7,6 +7,7 @@
  * @var array<string, int> $counts
  * @var \Cake\Datasource\Paging\PaginatedInterface $links
  * @var int $clickers
+ * @var \Cake\Datasource\Paging\PaginatedInterface $unsubscribes
  * @var \Cake\Datasource\Paging\PaginatedInterface $errors
  * @var string $email
  * @var int|null $recipients
@@ -182,6 +183,43 @@ if ($linkRows) {
         ]],
         $this->element('Marketing.paginator', ['results' => $links, 'anchor' => 'campaign-links']),
     ]];
+}
+
+$unsubscribeCount = $unsubscribes->totalCount();
+if ($sent || $unsubscribeCount) {
+    $rows = [];
+    foreach ($unsubscribes as $message) {
+        $rows[] = ['columns' => [
+            h($message->email),
+            h((string)$message->name),
+            $dt($message->unsubscribed_at),
+        ]];
+    }
+    $lines = [['html' => sprintf(
+        '<h3>%s</h3><p>%s</p>',
+        __d('marketing', 'Unsubscribes'),
+        $sent ? __d(
+            'marketing',
+            '{0} ({1} % of sent messages)',
+            $unsubscribeCount,
+            $this->Number->format($unsubscribeCount / $sent * 100, ['places' => 1, 'precision' => 1]),
+        ) : (string)$unsubscribeCount,
+    )]];
+    if ($rows) {
+        $lines[] = ['table' => [
+            'params' => ['class' => 'ledger-table'],
+            'head' => ['rows' => [['columns' => [
+                __d('marketing', 'E-mail'),
+                __d('marketing', 'Name'),
+                __d('marketing', 'Unsubscribed at'),
+            ]]]],
+            'body' => ['rows' => $rows],
+        ]];
+        $lines[] = $this->element('Marketing.paginator', [
+            'results' => $unsubscribes, 'anchor' => 'campaign-unsubscribes',
+        ]);
+    }
+    $panels['unsubscribes'] = ['id' => 'campaign-unsubscribes', 'lines' => $lines];
 }
 
 if (count($errors) || $email !== '') {
