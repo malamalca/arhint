@@ -1,5 +1,6 @@
 <?php
 
+use App\Lib\HtmlSanitizer;
 use Cake\Routing\Router;
 use League\CommonMark\GithubFlavoredMarkdownConverter;
 use Projects\Lib\KnowledgeBase\KbCalendar;
@@ -295,8 +296,7 @@ switch ($activeTab) {
                                 :
                                 '',
                         ) .
-                        //$log->descript
-                        strip_tags($log->descript ?? '', ['a', 'strong', 'em', 'span', 'sub', 'sup', 'table', 'tr', 'td', 'p', 'pre', 'blockquote', 'img']),
+                        HtmlSanitizer::clean($log->descript ?? ''),
                 ]];
             }
         }
@@ -370,7 +370,7 @@ echo $this->Lil->panels($projectView, 'Projects.Projects.view');
         $("#add-projects-log").each(function() {
             $(this).modalPopup({
                 title: "<?= __d('projects', 'Add Log') ?>",
-                onOpen: function(popup) { $("#projects-logs-descript", popup).focus(); }
+                onOpen: function(popup) { $(".ProseMirror, #projects-logs-descript:visible", popup).first().focus(); }
             });
         });
 
@@ -414,7 +414,7 @@ echo $this->Lil->panels($projectView, 'Projects.Projects.view');
         $(".btn-edit-log").each(function() {
             $(this).modalPopup({
                 title: "<?= __d('projects', 'Edit Log') ?>",
-                onOpen: function(popup) { $("#projects-logs-descript", popup).focus(); }
+                onOpen: function(popup) { $(".ProseMirror, #projects-logs-descript:visible", popup).first().focus(); }
             });
         });
     });

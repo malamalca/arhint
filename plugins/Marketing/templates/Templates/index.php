@@ -3,7 +3,7 @@
  * E-mail templates, laid out like the travel orders list.
  *
  * @var \App\View\AppView $this
- * @var \Cake\Datasource\ResultSetInterface<\Marketing\Model\Entity\MarketingTemplate> $templates
+ * @var \Cake\Datasource\Paging\PaginatedInterface $templates
  */
 
 $addUrl = ['plugin' => 'Marketing', 'controller' => 'Templates', 'action' => 'edit'];
@@ -44,10 +44,12 @@ echo $this->Lil->panels([
             sprintf(
                 '<a class="btn text active">%s<span class="badge">%d</span></a>',
                 h(__d('marketing', 'Templates')),
-                $templates->count(),
+                $templates->totalCount(),
             ) .
             '</div></div>',
         'rows' => ['params' => ['id' => 'panel-list'], 'lines' => $lines],
-        'footer' => ['params' => ['id' => 'panel-footer'], 'lines' => ['&nbsp;']],
+        'footer' => ['params' => ['id' => 'panel-footer'], 'lines' => [
+            $this->element('Marketing.paginator', ['results' => $templates]),
+        ]],
     ],
 ], 'Marketing.Templates.index');

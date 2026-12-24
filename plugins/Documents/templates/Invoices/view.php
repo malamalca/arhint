@@ -1,4 +1,5 @@
 <?php
+use App\Lib\HtmlSanitizer;
 use Cake\Core\Configure;
 use Cake\Core\Plugin;
 use Cake\Routing\Router;
@@ -661,7 +662,7 @@ if (!empty($links)) {
 
 if (!empty($document->descript)) {
     $invoiceView['panels']['text_title'] = sprintf('<h3>%s</h3>', __d('documents', 'Description'));
-    $invoiceView['panels']['text_data'] = sprintf('<div id="invoice-descript-preview">%s</div>', $document->descript);
+    $invoiceView['panels']['text_data'] = sprintf('<div id="invoice-descript-preview">%s</div>', HtmlSanitizer::clean($document->descript));
 }
 
 echo $this->Lil->panels($invoiceView, 'Documents.Invoices.view');

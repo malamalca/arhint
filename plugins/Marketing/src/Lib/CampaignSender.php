@@ -82,7 +82,7 @@ class CampaignSender
     /**
      * Queues the recipients of a campaign and marks it as sending.
      *
-     * Queue each subscribed recipient matching the campaign's tag filter once.
+     * Resolve the selected audience at start, including for scheduled campaigns.
      *
      * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign.
      * @return int Number of queued messages.
@@ -106,8 +106,10 @@ class CampaignSender
                 ->where(['id' => $campaign->template_id, 'owner_id' => $campaign->owner_id])->firstOrFail() : null;
             $campaign->template_body = (string)$template?->body;
             $campaign->template_styles = $template?->styles;
+            $renderer = $this->renderer($campaign, false);
+            $renderer->checkImages();
             $count = $this->queueRecipients($campaign);
-            $this->prepareLinks($campaign);
+            $this->prepareLinks($campaign, $renderer);
 
             $campaign->set('status', MarketingCampaign::SENDING);
             $campaign->set('started', DateTime::now());
@@ -133,26 +135,15 @@ class CampaignSender
     {
         /** @var \Marketing\Model\Table\MarketingSubscribersTable $Subscribers */
         $Subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
-        $already = $this->Messages->find()
-            ->select(['subscriber_id'])
-            ->where(['campaign_id' => $campaign->id, 'subscriber_id IS NOT' => null]);
-
-        $query = $Subscribers->find('recipients', campaign: $campaign)
-            ->select(['id', 'email', 'name'])
-            ->where([
-                'id NOT IN' => $already,
-            ])
-            ->orderBy(['email' => 'ASC'])
-            ->disableHydration();
-
         $now = DateTime::now();
         $count = 0;
         $rows = [];
-        foreach ($query->all() as $subscriber) {
+        foreach ($Subscribers->recipientRows($campaign, unqueued: true) as $subscriber) {
             $rows[] = [
                 'id' => Text::uuid(),
                 'campaign_id' => $campaign->id,
-                'subscriber_id' => $subscriber['id'],
+                'subscriber_id' => $subscriber['subscriber_id'],
+                'contact_id' => $subscriber['contact_id'] ?? null,
                 'email' => $subscriber['email'],
                 'name' => $subscriber['name'],
                 'status' => MarketingMessage::QUEUED,
@@ -194,9 +185,10 @@ class CampaignSender
      * Creates the tracked links of a campaign that tracks clicks.
      *
      * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign.
+     * @param \Marketing\Lib\CampaignRenderer $renderer Renderer.
      * @return array<string, \Marketing\Model\Entity\MarketingLink>
      */
-    private function prepareLinks(MarketingCampaign $campaign): array
+    private function prepareLinks(MarketingCampaign $campaign, CampaignRenderer $renderer): array
     {
         if (!$campaign->track_clicks) {
             return [];
@@ -204,7 +196,7 @@ class CampaignSender
         /** @var \Marketing\Model\Table\MarketingLinksTable $Links */
         $Links = $this->fetchTable('Marketing.MarketingLinks');
 
-        return $Links->forUrls($campaign->id, $this->renderer($campaign)->trackableUrls());
+        return $Links->forUrls($campaign->id, $renderer->trackableUrls());
     }
 
     /**
@@ -221,6 +213,7 @@ class CampaignSender
         $totals = ['sent' => 0, 'failed' => 0, 'retried' => 0, 'skipped' => 0, 'finished' => 0];
 
         Tracking::baseUrl();
+        $this->Campaigns->purgeUploads();
         // A crash after provider acceptance is indistinguishable from a crash before sending.
         // Preserve the claim for quota accounting and flag it for review instead of sending twice.
         $interrupted = $this->Messages->updateAll([
@@ -243,7 +236,13 @@ class CampaignSender
             if (microtime(true) >= $deadline) {
                 break;
             }
-            $count = $this->start($campaign);
+            try {
+                $count = $this->start($campaign);
+            } catch (SendException $e) {
+                // A scheduled draft or its template can change after scheduling.
+                $log(sprintf('Campaign "%s": %s', $campaign->name, $e->getMessage()));
+                continue;
+            }
             $log(sprintf('Started campaign "%s" with %d recipients.', $campaign->name, $count));
         }
 
@@ -317,6 +316,8 @@ class CampaignSender
 
         try {
             $sender = SenderFactory::create($provider);
+            $renderer = $this->renderer($campaign);
+            $renderer->checkImages();
         } catch (SendException $e) {
             $this->pause($campaign);
             $log($e->getMessage());
@@ -325,8 +326,7 @@ class CampaignSender
         }
         $limits = SenderFactory::limits($provider);
         $interval = 1 / $limits['perSecond'];
-        $renderer = $this->renderer($campaign);
-        $links = $this->prepareLinks($campaign);
+        $links = $this->prepareLinks($campaign, $renderer);
         $pause = false;
 
         foreach ($messages as $message) {
@@ -568,9 +568,10 @@ class CampaignSender
 
     /**
      * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign.
+     * @param bool $withData Include file bytes for delivery.
      * @return \Marketing\Lib\CampaignRenderer
      */
-    private function renderer(MarketingCampaign $campaign): CampaignRenderer
+    private function renderer(MarketingCampaign $campaign, bool $withData = true): CampaignRenderer
     {
         $template = $campaign->template;
         if ($campaign->template_body === null && $template === null && $campaign->template_id) {
@@ -580,7 +581,9 @@ class CampaignSender
                 ->first();
         }
 
-        return new CampaignRenderer($campaign, $template);
+        $files = $this->Campaigns->files($campaign->id, $withData);
+
+        return new CampaignRenderer($campaign, $template, $files);
     }
 
     /**
@@ -615,6 +618,7 @@ class CampaignSender
             text: $rendered['text'],
             headers: self::bulkHeaders($campaign, $unsubscribeUrl),
             reference: $message->id,
+            attachments: $renderer->attachments(),
         );
     }
 
@@ -650,6 +654,7 @@ class CampaignSender
         }
         $unsubscribeUrl = Tracking::unsubscribeUrl(Tracking::TEST_MESSAGE);
         $renderer = $this->renderer($campaign);
+        $renderer->checkImages();
         $rendered = $renderer->render(
             ['email' => $email, 'name' => null],
             $unsubscribeUrl,
@@ -666,6 +671,7 @@ class CampaignSender
             html: $rendered['html'],
             text: $rendered['text'],
             headers: self::bulkHeaders($campaign, $unsubscribeUrl),
+            attachments: $renderer->attachments(),
         ));
     }
 }

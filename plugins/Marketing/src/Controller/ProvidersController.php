@@ -26,11 +26,11 @@ class ProvidersController extends AppController
         $search = trim((string)$this->getRequest()->getQuery('q', ''));
         $providers = $this->MarketingProviders->find()
             ->where(['owner_id' => $this->ownerId()])
-            ->orderBy(['is_default' => 'DESC', 'title' => 'ASC']);
+            ->orderBy(['is_default' => 'DESC', 'title' => 'ASC', 'id' => 'ASC']);
         if ($search !== '') {
             $providers->where(['title LIKE' => '%' . addcslashes($search, '%_\\') . '%']);
         }
-        $providers = $providers->all();
+        $providers = $this->paginate($providers);
 
         $this->set(compact('providers'));
     }

@@ -10,6 +10,7 @@ use Marketing\Model\Entity\MarketingMessage;
 $statuses = MarketingMessage::statuses();
 $search = __d('marketing', 'Search by e-mail');
 $details = __('Details');
+$pagination = $this->element('Marketing.paginator', ['results' => $errors, 'anchor' => 'campaign-errors']);
 ?>
 <table id="delivery-problems" class="index ledger-table">
     <thead>
@@ -57,7 +58,7 @@ $details = __('Details');
             <td colspan="3">
                 <div class="delivery-footer">
                     <span aria-live="polite"><?= count($errors) ? $this->Paginator->counter('{{start}}–{{end}} / {{count}}') : '0' ?></span>
-                    <?= $this->element('Marketing.campaign_paginator', ['anchor' => 'campaign-errors']) ?>
+                    <?= $pagination ?>
                 </div>
             </td>
         </tr>

@@ -3,7 +3,7 @@
  * Subscribers with a filter by status, tag and text, laid out like the travel orders list.
  *
  * @var \App\View\AppView $this
- * @var iterable<\Marketing\Model\Entity\MarketingSubscriber> $subscribers
+ * @var \Cake\Datasource\Paging\PaginatedInterface $subscribers
  * @var \Marketing\Filter\SubscribersFilter $docFilter
  * @var array<string, int> $tagCounts
  * @var int $subscribedCount
@@ -13,6 +13,7 @@
 use Marketing\Model\Entity\MarketingSubscriber;
 
 $query = $this->getRequest()->getQuery();
+unset($query['page']);
 $filterUrl = fn(string $field, ?string $value): array => ['?' => array_merge($query, [
     'q' => $docFilter->buildQuery($field, $value),
 ])];
@@ -135,6 +136,7 @@ $tableIndex = [
             '<div id="panel-counters">' .
                 $counter(__d('marketing', 'Subscribed'), $subscribedCount, MarketingSubscriber::SUBSCRIBED) .
                 $counter(__d('marketing', 'Inactive'), $inactiveCount, 'inactive') .
+                $this->Html->link(__d('marketing', 'CRM contacts (individuals)'), ['action' => 'crm'], ['class' => 'btn text']) .
             '</div>' .
             '<ul id="panel-filters">' .
             sprintf(
@@ -167,11 +169,7 @@ $tableIndex = [
         'form_end' => $this->Form->end(),
         'footer' => [
             'params' => ['id' => 'panel-footer'],
-            'lines' => [
-                '<ul class="paginator">' .
-                $this->Paginator->numbers(['first' => 1, 'last' => 1, 'modulus' => 3]) .
-                '</ul>',
-            ],
+            'lines' => [$this->element('Marketing.paginator', ['results' => $subscribers])],
         ],
     ],
 ];

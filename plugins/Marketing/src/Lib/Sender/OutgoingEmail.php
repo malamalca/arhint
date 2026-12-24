@@ -21,6 +21,7 @@ class OutgoingEmail
      * @param string $text Text alternative.
      * @param array<string, string> $headers Extra headers (List-Unsubscribe ...).
      * @param string|null $reference Id of the message in the queue, for notifications of the provider.
+     * @param array<string, array> $attachments Files keyed by filename, contentId for inline images.
      */
     public function __construct(
         public string $fromEmail,
@@ -33,6 +34,7 @@ class OutgoingEmail
         public string $text,
         public array $headers = [],
         public ?string $reference = null,
+        public array $attachments = [],
     ) {
     }
 
@@ -51,6 +53,7 @@ class OutgoingEmail
             ->setEmailFormat(Message::MESSAGE_BOTH)
             ->setBodyText($this->text)
             ->setBodyHtml($this->html)
+            ->setAttachments($this->attachments)
             ->addHeaders($this->headers);
         if ($this->replyTo) {
             $message->setReplyTo($this->replyTo);

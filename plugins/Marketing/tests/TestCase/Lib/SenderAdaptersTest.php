@@ -109,6 +109,52 @@ class SenderAdaptersTest extends TestCase
      * @return void
      */
     #[DataProvider('apis')]
+    public function testAttachmentPayloads(string $kind, string $url, string $body): void
+    {
+        $email = $this->email();
+        $email->html = '<img src="cid:test@marketing">';
+        $email->attachments = [
+            'žaba.png' => ['mimetype' => 'image/png', 'contentId' => 'test@marketing', 'data' => 'picture', 'id' => 'test'],
+            'news.pdf' => ['mimetype' => 'application/pdf', 'data' => 'document'],
+        ];
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())->method('post')->with($url, $this->callback(function ($payload) use ($kind) {
+            if ($kind !== 'mailgun') {
+                $json = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
+            }
+            if ($kind === 'sendgrid') {
+                $this->assertSame('inline', $json['attachments'][0]['disposition']);
+                $this->assertSame('test@marketing', $json['attachments'][0]['content_id']);
+                $this->assertSame('attachment', $json['attachments'][1]['disposition']);
+            } elseif ($kind === 'brevo') {
+                $this->assertSame('test.png', $json['attachment'][0]['name']);
+                $this->assertSame('<img src="cid:test.png">', $json['htmlContent']);
+                $this->assertSame('news.pdf', $json['attachment'][1]['name']);
+            } else {
+                if ($kind === 'ses') {
+                    $payload = base64_decode($json['Content']['Raw']['Data']);
+                }
+                $this->assertStringContainsString('Content-ID: <test@marketing>', $payload);
+                $this->assertSame(1, substr_count($payload, 'Content-Disposition: inline'));
+                $this->assertSame(1, substr_count($payload, 'Content-Disposition: attachment'));
+            }
+            $this->assertStringContainsString(base64_encode('picture'), $payload);
+            $this->assertStringContainsString(base64_encode('document'), $payload);
+
+            return true;
+        }))->willReturn(new Response([
+            'HTTP/1.1 202 Accepted', 'Content-Type: application/json', 'X-Message-Id: ok',
+        ], $body));
+        $this->assertSame('ok', $this->adapter($kind, $client)->send($email));
+    }
+
+    /**
+     * @param string $kind API.
+     * @param string $url Endpoint.
+     * @param string $body Provider response.
+     * @return void
+     */
+    #[DataProvider('apis')]
     public function testHttpErrors(string $kind, string $url, string $body): void
     {
         foreach ([[302, false, false], [401, false, true], [429, true, true], [503, true, false]] as $error) {

@@ -14,6 +14,14 @@ use Cake\Http\Exception\ForbiddenException;
  */
 class AppController extends BaseController
 {
+    protected const PAGE_SIZE = 20;
+    protected const DETAIL_PAGINATION = ['limit' => 10, 'maxLimit' => 10];
+
+    /**
+     * @var array<string, int>
+     */
+    protected array $paginate = ['limit' => self::PAGE_SIZE, 'maxLimit' => self::PAGE_SIZE];
+
     /**
      * @param \Cake\Event\EventInterface $event Event object
      * @return void

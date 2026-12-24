@@ -136,6 +136,11 @@ class AttachmentsTable extends Table
             if (!file_exists($folderDest)) {
                 mkdir($folderDest, 0777);
             }
+            if ($entity->model === 'MarketingCampaign') {
+                $options['uploadedFilename'][$entity->filename]->moveTo($entity->getFilePath());
+
+                return;
+            }
             $existingFileName = $entity->filename;
             $fileDest = $folderDest . $entity->filename;
 
@@ -179,7 +184,16 @@ class AttachmentsTable extends Table
      */
     public function afterDelete(Event $event, Entity $entity, ArrayObject $options): void
     {
-        $fileName = (string)Configure::read('App.uploadFolder') . DS . $entity->model . DS . $entity->filename;
+        $fileName = $entity->getFilePath();
+        if ($entity->model === 'MarketingCampaign') {
+            $this->getConnection()->afterCommit(static function () use ($fileName): void {
+                if (is_file($fileName)) {
+                    unlink($fileName);
+                }
+            });
+
+            return;
+        }
         if (file_exists($fileName) && is_file($fileName)) {
             unlink($fileName);
         }
@@ -199,6 +213,10 @@ class AttachmentsTable extends Table
         }
 
         switch ($entity->model) {
+            case 'MarketingCampaign':
+                return $entity->foreign_id !== null &&
+                    TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns')
+                        ->exists(['id' => $entity->foreign_id, 'owner_id' => $ownerId]);
             case 'Document':
                 /** @var \Documents\Model\Table\DocumentsTable $ModelTable */
                 $ModelTable = TableRegistry::getTableLocator()->get('Documents.Documents');

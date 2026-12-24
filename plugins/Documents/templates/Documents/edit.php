@@ -1,4 +1,5 @@
 <?php
+use App\Lib\HtmlSanitizer;
 use Cake\Core\Plugin;
 use Cake\Routing\Router;
 
@@ -228,7 +229,7 @@ $documentEdit = [
                     'options' => [
                         'type' => 'textarea',
                         'label' => false,
-                        'default' => $counter->template_descript,
+                        'value' => HtmlSanitizer::clean((string)($document->descript ?? $counter->template_descript)),
                     ],
                 ],
             ],
@@ -270,11 +271,10 @@ $this->Lil->insertIntoArray($documentEdit['form']['lines'], clientFields('receiv
 $this->Lil->insertIntoArray($documentEdit['form']['lines'], clientFields('issuer', 'Document'), ['after' => 'client_error']);
 
 echo $this->Html->script('/Documents/js/invoiceEditClient');
-echo $this->Html->script('/Documents/js/tinymce/tinymce.min.js');
-echo $this->Html->script('/Documents/js/documentEditor');
 echo $this->Html->css('/Crm/css/crm');
 
 echo $this->Lil->form($documentEdit, 'Documents.Documents.edit');
+echo $this->element('richtext_editor', ['fieldId' => 'invoice-descript']);
 ?>
 
 
@@ -331,11 +331,6 @@ echo $this->Lil->form($documentEdit, 'Documents.Documents.edit');
 
             $("#editPreviewWindow").height($(window.top).height())
         });
-
-
-        // HTML Wysiwyg Javascript Code
-        //$('textarea#document-descript').textareaAutoSize();
-        initDocumentEditor();
 
         $("#invoice-title").focus();
     });

@@ -118,8 +118,6 @@ echo $this->Lil->index($index, 'Projects.Projects.index');
         '?' => array_merge($this->request->getQuery(), ['search' => '__term__']),
     ]); ?>";
 
-    var popupElement = null;
-
     $(document).ready(function() {
         ////////////////////////////////////////////////////////////////////////////////////////////
         // Filter for documents
@@ -129,37 +127,26 @@ echo $this->Lil->index($index, 'Projects.Projects.index');
                 let tBody = response.substring(response.indexOf("<table class=\"index"), response.indexOf("</table>")+8);
                 $("#ProjectsIndex").html(tBody);
 
-                $(".add-projects-log").each(function() {
-                    $(this).modalPopup({
-                        title: "<?= __d('projects', 'Add Log') ?>",
-                        onOpen: function(popup) { $("#projects-logs-descript", popup).focus(); }
-                    });
-                });
+                $("#ProjectsIndex .add-projects-log").each(bindLogPopup);
             });
         });
 
-        $(".add-projects-log").each(function() {
-            $(this).on("click", function(e) {
-                popupElement = $(this);
-            });
-            $(this).modalPopup({
+        function bindLogPopup() {
+            const link = $(this);
+            link.modalPopup({
                 title: "<?= __d('projects', 'Add Log') ?>",
                 processSubmit: true,
-                onOpen: function(popup) { $("#projects-logs-descript", popup).focus(); },
+                onOpen: function(popup) { $(".ProseMirror, #projects-logs-descript:visible", popup).first().focus(); },
                 onHtml: function(data, popup) {
-                    // decode html entities
-                    var textArea = document.createElement("textarea");
-                    textArea.innerHTML = data;
-                    $("td.last-log", popupElement.closest("tr")).html(textArea.value);
-                    popup.dialog.close();
-                },
-                onBeforeSubmit: function(data, popup) {
-                    $("#projects-logs-descript", $(data)).html(tinyMCE.get('projects-logs-descript').getContent());
-                    return data;
+                    if (!$("#projects-logs-descript", popup.dialog).length) {
+                        $("td.last-log", link.closest("tr")).html(data);
+                        popup.dialog.close();
+                    }
                 }
             });
-        });
+        }
 
+        $(".add-projects-log").each(bindLogPopup);
         $("#SearchBox").focus();
     });
 </script>

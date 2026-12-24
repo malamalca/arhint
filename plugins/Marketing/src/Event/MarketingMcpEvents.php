@@ -53,7 +53,7 @@ class MarketingMcpEvents implements EventListenerInterface
      */
     protected const CAMPAIGN_FIELDS = [
         'name', 'subject', 'from_name', 'from_email', 'reply_to', 'template_id', 'provider_id', 'tags', 'tag_match',
-        'track_clicks', 'content', 'scheduled',
+        'crm_contacts', 'track_clicks', 'content', 'scheduled',
     ];
 
     /**
@@ -78,7 +78,8 @@ class MarketingMcpEvents implements EventListenerInterface
     {
         $instructions->append(
             '- Marketing (admins): e-mail campaigns go to the subscribed subscribers matching campaign tags '
-            . '(tag_match: any/all/none, no tags: all). A campaign can be changed only while it is a draft '
+            . '(tag_match: any/all/none, no tags: all). With crm_contacts=true only CRM individuals receive '
+            . 'the campaign. Check consent before choosing this group. A campaign can be changed only in draft '
             . 'or scheduled; it is started, paused and cancelled in the web application, never through these '
             . 'tools. Content is HTML with the placeholders {{name}}, {{email}} and {{unsubscribe_url}}. '
             . 'Use preview_marketing_campaign and preview_marketing_campaign_recipients before approval. '
@@ -141,6 +142,11 @@ class MarketingMcpEvents implements EventListenerInterface
             'template_id' => $str('Template id (list_marketing_templates); empty string clears it.'),
             'provider_id' => $str('Provider id (list_marketing_providers); empty: the default provider.'),
             'tag_match' => $tagMode,
+            'crm_contacts' => [
+                'type' => 'boolean',
+                'description' => 'Use only current CRM individuals with primary e-mails. Clears subscriber tags '
+                    . 'on the campaign. Inactive addresses are excluded. Defaults to false.',
+            ],
             'tags' => $str('Comma separated tags of the recipients; empty: every subscribed subscriber.'),
             'track_clicks' => ['type' => 'boolean', 'description' => 'Record the clicks on links.'],
             'content' => $str('HTML content, put into {{content}} of the template.'),
@@ -302,7 +308,7 @@ class MarketingMcpEvents implements EventListenerInterface
             $this->tool(
                 'preview_marketing_campaign_recipients',
                 'Preview the audience of a marketing campaign',
-                'Current matching subscribed addresses for a draft or scheduled campaign. No messages are queued.',
+                'Current matching addresses for a draft or scheduled campaign. No messages are queued.',
                 fn(array $args, User $user): array => $this->previewRecipients($args, $user),
                 ['campaign_id' => $campaignId, 'limit' => $limit, 'offset' => $offset],
                 ['campaign_id'],
@@ -592,9 +598,9 @@ class MarketingMcpEvents implements EventListenerInterface
             'links' => $links,
         ];
         if ($campaign->isEditable()) {
-            $result['recipients_now'] = $this->fetchTable('Marketing.MarketingSubscribers')
-                ->find('recipients', campaign: $campaign)
-                ->count();
+            /** @var \Marketing\Model\Table\MarketingSubscribersTable $subscribers */
+            $subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
+            $result['recipients_now'] = $subscribers->recipientCount($campaign);
         }
 
         return $result;
@@ -644,6 +650,7 @@ class MarketingMcpEvents implements EventListenerInterface
                 'provider_id' => $m->provider_id,
                 'provider_message_id' => $m->provider_message_id,
                 'subscriber_id' => $m->subscriber_id,
+                'contact_id' => $m->contact_id,
                 'email' => $m->email,
                 'name' => $m->name,
                 'status' => $m->status,
@@ -797,9 +804,10 @@ class MarketingMcpEvents implements EventListenerInterface
      * @param string|null $id Campaign id; null creates one.
      * @param array<string, mixed> $args Arguments.
      * @param \App\Model\Entity\User $user User.
+     * @param string|null $copyFrom Source campaign for duplication.
      * @return array<string, mixed>
      */
-    protected function saveCampaign(?string $id, array $args, User $user): array
+    protected function saveCampaign(?string $id, array $args, User $user, ?string $copyFrom = null): array
     {
         /** @var \Marketing\Model\Table\MarketingCampaignsTable $Campaigns */
         $Campaigns = $this->fetchTable('Marketing.MarketingCampaigns');
@@ -836,25 +844,11 @@ class MarketingMcpEvents implements EventListenerInterface
             }
         }
 
-        return $Campaigns->getConnection()->transactional(function () use ($Campaigns, $campaign, $user): array {
-            if (!$campaign->isNew()) {
-                // The timer may have started the campaign while the request was being validated.
-                $current = $Campaigns->find()->where([
-                    'id' => $campaign->id,
-                    'owner_id' => $user->company_id,
-                    'status' => $campaign->status,
-                    'archived IS' => null,
-                ])->epilog('FOR UPDATE')->first();
-                if (!$current) {
-                    return ['error' => 'The campaign status changed. Read the campaign again.'];
-                }
-            }
-            if ($campaign->getErrors() || !$Campaigns->save($campaign)) {
-                return $this->invalid($campaign);
-            }
+        if ($campaign->getErrors() || !$Campaigns->saveDraft($campaign, copyFrom: $copyFrom)) {
+            return $this->invalid($campaign);
+        }
 
-            return $this->getCampaign($campaign->id, $user);
-        });
+        return $this->getCampaign($campaign->id, $user);
     }
 
     /**
@@ -967,7 +961,16 @@ class MarketingMcpEvents implements EventListenerInterface
             return ['error' => 'There is no such campaign.'];
         }
         $recipient = ['email' => $args['email'] ?? 'janez@example.com', 'name' => $args['name'] ?? 'Janez Novak'];
-        $renderer = new CampaignRenderer($campaign, $campaign->template);
+        /** @var \Marketing\Model\Table\MarketingCampaignsTable $campaigns */
+        $campaigns = $this->fetchTable('Marketing.MarketingCampaigns');
+        $renderer = new CampaignRenderer(
+            $campaign,
+            $campaign->template,
+            $campaigns->files($campaign->id),
+            fn(string $id) => (string)$this->url([
+                'controller' => 'Campaigns', 'action' => 'attachment', $campaign->id, $id,
+            ]),
+        );
 
         return ['subject' => $renderer->subject($recipient)] + $renderer->render($recipient, '#');
     }
@@ -983,15 +986,13 @@ class MarketingMcpEvents implements EventListenerInterface
         if (!$campaign || !$campaign->isEditable()) {
             return ['error' => 'Choose a draft or scheduled campaign, or use list_marketing_campaign_recipients.'];
         }
-        $query = $this->fetchTable('Marketing.MarketingSubscribers')
-            ->find('recipients', campaign: $campaign)
-            ->select(['subscriber_id' => 'id', 'email', 'name'])
-            ->orderBy(['email' => 'ASC'])
-            ->disableHydration();
+        /** @var \Marketing\Model\Table\MarketingSubscribersTable $subscribers */
+        $subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
+        $rows = $subscribers->recipientRows($campaign, $this->limit($args), max(0, $args['offset'] ?? 0));
 
         return [
-            'total' => $query->count(),
-            'recipients' => $query->limit($this->limit($args))->offset(max(0, $args['offset'] ?? 0))->toArray(),
+            'total' => $subscribers->recipientCount($campaign),
+            'recipients' => iterator_to_array($rows, false),
         ];
     }
 
@@ -1009,7 +1010,7 @@ class MarketingMcpEvents implements EventListenerInterface
         $data = $source->draftData();
         $data['name'] = $args['name'] ?? $data['name'];
 
-        return $this->saveCampaign(null, $data, $user);
+        return $this->saveCampaign(null, $data, $user, $source->id);
     }
 
     /**
@@ -1346,6 +1347,7 @@ class MarketingMcpEvents implements EventListenerInterface
             'subject' => $campaign->subject,
             'status' => $campaign->status,
             'tags' => $campaign->tagList(),
+            'crm_contacts' => (bool)$campaign->crm_contacts,
             'tag_match' => $campaign->tag_match,
             'scheduled' => $campaign->scheduled?->format('Y-m-d H:i'),
             'started' => $campaign->started?->format('Y-m-d H:i'),

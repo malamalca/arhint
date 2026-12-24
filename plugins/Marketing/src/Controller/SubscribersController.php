@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Marketing\Controller;
 
+use ArrayIterator;
+use Cake\Datasource\Paging\PaginatedResultSet;
 use Cake\Http\Response;
 use Marketing\Filter\SubscribersFilter;
 use Marketing\Model\Entity\MarketingSubscriber;
@@ -31,9 +33,9 @@ class SubscribersController extends AppController
             ->contain(['MarketingTags'])
             ->where(['owner_id' => $this->ownerId()])
             ->where($params['conditions'])
-            ->orderBy($params['order']);
+            ->orderBy($params['order'] + ['id' => 'ASC']);
 
-        $subscribers = $this->paginate($query, ['limit' => 50]);
+        $subscribers = $this->paginate($query);
         $tagCounts = $this->MarketingSubscribers->tagCounts($this->ownerId());
         $subscribedCount = $this->MarketingSubscribers->find()
             ->where(['owner_id' => $this->ownerId(), 'status' => MarketingSubscriber::SUBSCRIBED])
@@ -43,6 +45,34 @@ class SubscribersController extends AppController
             ->count();
 
         $this->set(compact('subscribers', 'docFilter', 'tagCounts', 'subscribedCount', 'inactiveCount'));
+    }
+
+    /**
+     * Read-only audience. The contact links lead back to CRM for editing.
+     *
+     * @return void
+     */
+    public function crm(): void
+    {
+        $rows = $this->MarketingSubscribers->crmRecipients($this->ownerId());
+        $search = trim((string)$this->getRequest()->getQuery('q', ''));
+        if ($search !== '') {
+            $rows = array_filter($rows, fn($row) => mb_stripos($row['name'] . ' ' . $row['email'], $search) !== false);
+        }
+        $total = count($rows);
+        // Page the normalized, deduplicated addresses, not raw CRM email rows.
+        $limit = max(1, min(self::PAGE_SIZE, (int)$this->getRequest()->getQuery('limit', self::PAGE_SIZE)));
+        $pages = max(1, (int)ceil($total / $limit));
+        $page = max(1, min($pages, (int)$this->getRequest()->getQuery('page', 1)));
+        $offset = ($page - 1) * $limit;
+        $items = array_slice($rows, $offset, $limit);
+        $contacts = new PaginatedResultSet(new ArrayIterator($items), [
+            'count' => count($items), 'totalCount' => $total, 'perPage' => $limit,
+            'limit' => $limit === self::PAGE_SIZE ? null : $limit,
+            'currentPage' => $page, 'pageCount' => $pages, 'hasPrevPage' => $page > 1, 'hasNextPage' => $page < $pages,
+            'start' => $total ? $offset + 1 : 0, 'end' => $offset + count($items),
+        ]);
+        $this->set(compact('contacts', 'search'));
     }
 
     /**
@@ -60,13 +90,15 @@ class SubscribersController extends AppController
         /** @var \Marketing\Model\Table\MarketingClicksTable $clicks */
         $clicks = $this->fetchTable('Marketing.MarketingClicks');
         $clicks->analyzeCampaigns(subscriberId: $subscriber->id);
-        $messages = $this->fetchTable('Marketing.MarketingMessages')->find()
+        $query = $this->fetchTable('Marketing.MarketingMessages')->find()
             ->select(['MarketingMessages.campaign_id', 'MarketingMessages.status', 'MarketingMessages.sent',
                 'MarketingMessages.clicks'])
             ->contain(['Campaigns' => ['fields' => ['id', 'name', 'track_clicks']]])
             ->where(['MarketingMessages.subscriber_id' => $id, 'Campaigns.owner_id' => $this->ownerId()])
-            ->orderBy(['MarketingMessages.created' => 'DESC', 'Campaigns.name' => 'ASC'])
-            ->all();
+            ->orderBy([
+                'MarketingMessages.created' => 'DESC', 'Campaigns.name' => 'ASC', 'MarketingMessages.id' => 'ASC',
+            ]);
+        $messages = $this->paginate($query, self::DETAIL_PAGINATION);
 
         $this->set(compact('subscriber', 'messages'));
     }

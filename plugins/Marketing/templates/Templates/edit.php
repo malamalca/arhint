@@ -41,4 +41,4 @@ echo $this->Lil->form([
     ],
 ], 'Marketing.Templates.edit');
 
-echo $this->element('Marketing.editor');
+echo $this->element('richtext_editor', ['fieldId' => 'marketing-html', 'email' => true]);

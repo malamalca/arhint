@@ -48,6 +48,15 @@ class SendGridSender implements SenderInterface
         if ($email->headers) {
             $payload['headers'] = $email->headers;
         }
+        foreach ($email->attachments as $name => $file) {
+            $inline = isset($file['contentId']);
+            $payload['attachments'][] = [
+                'filename' => $name,
+                'type' => $file['mimetype'],
+                'content' => base64_encode($file['data']),
+                'disposition' => $inline ? 'inline' : 'attachment',
+            ] + ($inline ? ['content_id' => $file['contentId']] : []);
+        }
 
         try {
             $response = $this->client->post('https://api.sendgrid.com/v3/mail/send', (string)json_encode($payload), [

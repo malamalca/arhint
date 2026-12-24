@@ -46,7 +46,11 @@ messages or manage provider credentials. Provider details include hourly and 24-
   filter affects only subscriber counts. Renaming a tag preserves its links. Only unused tags can be deleted.
 * Supply comma-separated names in campaign and subscriber `tags`. New names create company tags.
   Campaigns and `list_marketing_subscribers` (filter `tag`) accept `tag_match` values `any` (default),
-  `all` and `none`. **An empty campaign tag list includes every subscribed address** in every mode.
+  `all` and `none`. For Marketing subscribers, an empty tag list includes every subscribed address.
+* Set `crm_contacts` to `true` for a separate audience managed in CRM. This clears campaign tags.
+  At start, the campaign uses the company's current primary email addresses for individuals, once per
+  address. Unsubscribed, bounced and complaining addresses are excluded. Verify consent before sending.
+  CRM recipients can have a `contact_id` and no `subscriber_id`. They are never automatically subscribed.
 * Preview a draft or scheduled campaign's current audience with `preview_marketing_campaign_recipients`.
   For queued messages and delivery history use `list_marketing_campaign_recipients`. Pass a `link_id`
   from `get_marketing_campaign` to see who clicked that link. Content previews send no mail.

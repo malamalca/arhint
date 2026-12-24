@@ -113,6 +113,27 @@ class DocumentsControllerTest extends TestCase
     }
 
     /**
+     * The HTML view of a legacy document must contain Unicode even before typing.
+     *
+     * @return void
+     */
+    public function testEditUnicodeDescription(): void
+    {
+        $this->login(USER_ADMIN);
+        $id = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
+        $documents = TableRegistry::getTableLocator()->get('Documents.Documents');
+        $documents->updateAll([
+            'descript' => '<p>Spo&scaron;tovani, &Scaron;marje&scaron;ke &#269; &#x17e; &lt;opis&gt;</p>',
+        ], ['id' => $id]);
+        $this->get('/documents/documents/edit/' . $id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('data-field="invoice-descript"');
+        $this->assertResponseContains('Spoštovani, Šmarješke č ž &amp;lt;opis&amp;gt;');
+        $this->assertResponseNotContains('&amp;scaron;');
+        $this->assertStringContainsString('&scaron;', $documents->get($id)->descript);
+    }
+
+    /**
      * Test view shows the latest AI analysis of a document
      *
      * @return void

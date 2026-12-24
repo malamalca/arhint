@@ -43,6 +43,8 @@ use Cake\ORM\TableRegistry;
  */
 class Document extends Entity implements AISerializableInterface
 {
+    use RichTextDescriptionTrait;
+
     /**
      * Fields that can be mass assigned using newEntity() or patchEntity().
      *

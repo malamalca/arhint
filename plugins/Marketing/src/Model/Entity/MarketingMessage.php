@@ -11,6 +11,7 @@ use Cake\ORM\Entity;
  * @property string $id
  * @property string $campaign_id
  * @property string|null $subscriber_id
+ * @property string|null $contact_id
  * @property string $email
  * @property string|null $name
  * @property string $status

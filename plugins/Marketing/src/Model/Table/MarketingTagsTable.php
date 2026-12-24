@@ -5,6 +5,7 @@ namespace Marketing\Model\Table;
 
 use ArrayObject;
 use Cake\Event\EventInterface;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -88,6 +89,11 @@ class MarketingTagsTable extends Table
      */
     public function createForClickers(MarketingTag $tag, MarketingCampaign $campaign): int|false
     {
+        if ($campaign->crm_contacts) {
+            $tag->setError('name', __d('marketing', 'Manage these contacts in CRM.'));
+
+            return false;
+        }
         $db = $this->getConnection();
 
         return $db->transactional(function () use ($db, $tag, $campaign): int|false {
@@ -130,6 +136,33 @@ class MarketingTagsTable extends Table
         string $search = '',
         ?string $id = null,
     ): array {
+        $items = [];
+        foreach ($this->catalogQuery($ownerId, $status, $search, $id) as $row) {
+            $items[] = [
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'color' => $row['color'],
+                'subscribers' => (int)$row['subscribers'],
+                'campaigns' => (int)$row['campaigns'],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param string $ownerId Company.
+     * @param string|null $status Subscriber status.
+     * @param string $search Optional name fragment.
+     * @param string|null $id Optional tag ID.
+     * @return \Cake\ORM\Query\SelectQuery
+     */
+    public function catalogQuery(
+        string $ownerId,
+        ?string $status = null,
+        string $search = '',
+        ?string $id = null,
+    ): SelectQuery {
         $db = $this->getConnection();
         $subscribers = $db->selectQuery()->select(['COUNT(*)'])->from(['st' => 'marketing_subscribers_tags'])
             ->innerJoin(['s' => 'marketing_subscribers'], 's.id = st.subscriber_id')
@@ -150,17 +183,7 @@ class MarketingTagsTable extends Table
         if ($search !== '') {
             $query->where(['name LIKE' => '%' . addcslashes(mb_strtolower($search), '%_\\') . '%']);
         }
-        $items = [];
-        foreach ($query as $row) {
-            $items[] = [
-                'id' => $row['id'],
-                'name' => $row['name'],
-                'color' => $row['color'],
-                'subscribers' => (int)$row['subscribers'],
-                'campaigns' => (int)$row['campaigns'],
-            ];
-        }
 
-        return $items;
+        return $query;
     }
 }

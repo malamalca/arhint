@@ -11,6 +11,7 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
+use Cake\Validation\Validation;
 use Cake\Validation\Validator;
 use LogicException;
 use Marketing\Lib\Tags;
@@ -141,18 +142,104 @@ class MarketingSubscribersTable extends Table
     }
 
     /**
+     * Read the current CRM group without importing contacts or changing subscription status.
+     * A primary address may already have a Marketing history, including an opt-out.
+     *
+     * @param string $ownerId Company.
+     * @return array<array{email: string, name: string|null, contact_id: string, subscriber_id: string|null}>
+     */
+    public function crmRecipients(string $ownerId): array
+    {
+        $recipients = [];
+        foreach (array_chunk($this->crmRows($ownerId, null, 'T'), 500) as $contacts) {
+            $subscribers = $this->find()->select(['id', 'email', 'status'])
+                ->where(['owner_id' => $ownerId, 'email IN' => array_column($contacts, 'email')])
+                ->disableHydration()->all()->indexBy(fn($row) => mb_strtolower(trim($row['email'])))->toArray();
+            foreach ($contacts as $row) {
+                $email = $row['email'];
+                $subscriber = $subscribers[$email] ?? null;
+                if ($subscriber && $subscriber['status'] !== MarketingSubscriber::SUBSCRIBED) {
+                    continue;
+                }
+                if (mb_strlen($email) > 200 || !Validation::email($email)) {
+                    continue;
+                }
+                $recipients[$email] = [
+                    'subscriber_id' => $subscriber['id'] ?? null,
+                    'contact_id' => $row['contact_id'],
+                    'email' => $email,
+                    'name' => $row['name'] === null ? null : mb_substr($row['name'], 0, 200),
+                ];
+            }
+        }
+        ksort($recipients);
+
+        return array_values($recipients);
+    }
+
+    /**
+     * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign.
+     * @return int
+     */
+    public function recipientCount(MarketingCampaign $campaign): int
+    {
+        return $campaign->crm_contacts
+            ? count($this->crmRecipients($campaign->owner_id))
+            : $this->subscribedRecipients($campaign)->count();
+    }
+
+    /**
+     * The preview and the queue use the same audience. Only the queue excludes existing messages.
+     *
+     * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign.
+     * @param int|null $limit Page size, null for all.
+     * @param int $offset First row.
+     * @param bool $unqueued Skip previously queued addresses.
+     * @return iterable<array<string, string|null>>
+     */
+    public function recipientRows(
+        MarketingCampaign $campaign,
+        ?int $limit = null,
+        int $offset = 0,
+        bool $unqueued = false,
+    ): iterable {
+        $messages = $unqueued ? TableRegistry::getTableLocator()->get('Marketing.MarketingMessages')->find()
+            ->where(['campaign_id' => $campaign->id]) : null;
+        if ($campaign->crm_contacts) {
+            $rows = $this->crmRecipients($campaign->owner_id);
+            if ($messages) {
+                $queued = array_flip($messages->select(['email'])->all()->extract('email')->toList());
+                $rows = array_filter($rows, fn($row) => !isset($queued[$row['email']]));
+            }
+
+            return array_slice($rows, $offset, $limit);
+        }
+        $query = $this->subscribedRecipients($campaign)
+            ->select(['subscriber_id' => 'id', 'email', 'name'])
+            ->orderBy(['email' => 'ASC'])->disableHydration();
+        if ($messages) {
+            $already = $messages->select(['subscriber_id'])->where(['subscriber_id IS NOT' => null]);
+            $query->where(['id NOT IN' => $already]);
+        }
+        if ($limit !== null) {
+            $query->limit($limit)->offset($offset);
+        }
+
+        return $query->all();
+    }
+
+    /**
      * Use the same tag IDs for all previews, counters and delivery, even after a rename.
      *
-     * @param \Cake\ORM\Query\SelectQuery $query Query.
      * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign with MarketingTags loaded.
      * @return \Cake\ORM\Query\SelectQuery
      */
-    public function findRecipients(SelectQuery $query, MarketingCampaign $campaign): SelectQuery
+    private function subscribedRecipients(MarketingCampaign $campaign): SelectQuery
     {
         if (!isset($campaign->marketing_tags)) {
             throw new LogicException('Load MarketingTags before selecting recipients.');
         }
-        $query->where(['owner_id' => $campaign->owner_id, 'status' => MarketingSubscriber::SUBSCRIBED]);
+        $query = $this->find()->where(['owner_id' => $campaign->owner_id, 'status' => MarketingSubscriber::SUBSCRIBED]);
         $ids = array_column($campaign->marketing_tags, 'id');
 
         return $ids ? $this->matchTags($query, $ids, count($ids), $campaign->tag_match) : $query;
@@ -235,6 +322,43 @@ class MarketingSubscribersTable extends Table
         }
 
         return array_values($rows);
+    }
+
+    /**
+     * CRM recipients have no Marketing record until an address needs to be suppressed.
+     * A complaint outranks a bounce and an unsubscribe does not undo either.
+     *
+     * @param string $ownerId Company.
+     * @param string $email Normalized address.
+     * @param string $status Inactive status.
+     * @param string $reason Source of the change.
+     * @param bool $crm Whether the address was targeted by a CRM campaign.
+     * @return bool Whether the status changed.
+     */
+    public function suppress(string $ownerId, string $email, string $status, string $reason, bool $crm): bool
+    {
+        /** @var \Marketing\Model\Entity\MarketingSubscriber|null $subscriber */
+        $subscriber = $this->find()->where(['owner_id' => $ownerId, 'email' => $email])->first();
+        if (!$subscriber) {
+            if (!$crm) {
+                return false;
+            }
+            $subscriber = $this->newEntity(['email' => $email]);
+            $subscriber->owner_id = $ownerId;
+        } elseif (
+            $subscriber->status === $status || $subscriber->status === MarketingSubscriber::COMPLAINED ||
+            ($status === MarketingSubscriber::UNSUBSCRIBED && $subscriber->status !== MarketingSubscriber::SUBSCRIBED)
+        ) {
+            return false;
+        }
+        $subscriber->patch([
+            'status' => $status,
+            'status_changed' => DateTime::now(),
+            'status_reason' => mb_substr($reason, 0, 500),
+        ]);
+        $this->saveOrFail($subscriber);
+
+        return true;
     }
 
     /**

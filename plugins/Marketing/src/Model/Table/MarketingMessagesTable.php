@@ -58,14 +58,24 @@ class MarketingMessagesTable extends Table
                 return null;
             }
 
-            $subscriber = !$message->subscriber_id ? null : $this->Subscribers->find()
-                ->select(['email', 'status'])
-                ->where(['id' => $message->subscriber_id, 'owner_id' => $campaign->owner_id])
+            $crm = $campaign->crm_contacts;
+            $subscriber = !$crm && !$message->subscriber_id ? null : $this->Subscribers->find()
+                ->select(['id', 'email', 'status'])
+                ->where(['owner_id' => $campaign->owner_id])
+                ->where($crm ? ['email' => $message->email] : ['id' => $message->subscriber_id])
                 ->epilog('FOR UPDATE')
                 ->first();
             $now = DateTime::now();
             $eligible = $subscriber && $subscriber->status === MarketingSubscriber::SUBSCRIBED
                 && $subscriber->email === $message->email;
+            if ($crm) {
+                $contact = $message->contact_id
+                    ? $this->Subscribers->crmRows($campaign->owner_id, [$message->contact_id], 'T')[0] ?? null
+                    : null;
+                $eligible = $contact && $contact['email'] === $message->email
+                    && (!$subscriber || $subscriber->status === MarketingSubscriber::SUBSCRIBED)
+                    && (!$message->subscriber_id || $message->subscriber_id === $subscriber?->id);
+            }
             $values = $eligible ? [
                 'status' => MarketingMessage::PROCESSING,
                 'claimed_at' => $now,
@@ -73,6 +83,7 @@ class MarketingMessagesTable extends Table
             ] : [
                 'status' => MarketingMessage::SKIPPED,
                 'error' => $subscriber && $subscriber->email === $message->email
+                    && $subscriber->status !== MarketingSubscriber::SUBSCRIBED
                     ? $subscriber->status : 'Recipient deleted or address changed',
             ];
             $affected = $this->updateAll($values + ['modified' => $now], [

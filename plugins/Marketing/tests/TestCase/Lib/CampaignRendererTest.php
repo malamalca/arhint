@@ -31,6 +31,25 @@ class CampaignRendererTest extends TestCase
     /**
      * @return void
      */
+    public function testInvalidImageReferencesAndRecipientText(): void
+    {
+        $campaign = $this->campaign();
+        $campaign->content = '{{cid:brief.pdf}} {{cid:cover.png;width=2001}} {{name}}';
+        $files = [
+            'brief.pdf' => ['id' => 'pdf', 'mimetype' => 'application/pdf'],
+            'cover.png' => ['id' => 'png', 'mimetype' => 'image/png'],
+        ];
+        $renderer = new CampaignRenderer($campaign, null, $files);
+        $this->assertStringContainsString('brief.pdf', $renderer->warning());
+        $this->assertStringContainsString('cover.png', $renderer->warning());
+        $html = $renderer->render(['email' => 'a@example.com', 'name' => '{{cid:cover.png}}'], '#')['html'];
+        $this->assertStringNotContainsString('<img', $html);
+        $this->assertSame($files, $renderer->attachments());
+    }
+
+    /**
+     * @return void
+     */
     public function testTemplateAndPlaceholders(): void
     {
         $template = new MarketingTemplate([

@@ -42,6 +42,9 @@ class Attachment extends Entity
      */
     public function getFilePath(): string
     {
-        return Configure::read('App.uploadFolder') . DS . $this->model . DS . $this->filename;
+        // A campaign's original filename is a CID reference. Keep it stable across copies.
+        $name = $this->model === 'MarketingCampaign' ? $this->id . '.' . $this->ext : $this->filename;
+
+        return Configure::read('App.uploadFolder') . DS . $this->model . DS . $name;
     }
 }

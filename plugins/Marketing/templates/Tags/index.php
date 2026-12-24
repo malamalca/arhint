@@ -1,7 +1,7 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var array<array{id: string, name: string, color: string, subscribers: int, campaigns: int}> $tags
+ * @var \Cake\Datasource\Paging\PaginatedInterface $tags
  */
 
 $addUrl = ['plugin' => 'Marketing', 'controller' => 'Tags', 'action' => 'edit'];
@@ -34,9 +34,11 @@ echo $this->Lil->panels([
     'panels' => [
         'search' => $this->element('Marketing.index_search', ['addUrl' => $addUrl]),
         'filter' => '<div id="panel-filter"><div id="panel-counters">'
-            . sprintf('<a class="btn text active">%s<span class="badge">%d</span></a>', h(__d('marketing', 'Tags')), count($tags))
+            . sprintf('<a class="btn text active">%s<span class="badge">%d</span></a>', h(__d('marketing', 'Tags')), $tags->totalCount())
             . '</div></div>',
         'rows' => ['params' => ['id' => 'panel-list'], 'lines' => $lines],
-        'footer' => ['params' => ['id' => 'panel-footer'], 'lines' => ['&nbsp;']],
+        'footer' => ['params' => ['id' => 'panel-footer'], 'lines' => [
+            $this->element('Marketing.paginator', ['results' => $tags]),
+        ]],
     ],
 ], 'Marketing.Tags.index');

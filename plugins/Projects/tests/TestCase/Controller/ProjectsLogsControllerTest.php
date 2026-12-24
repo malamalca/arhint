@@ -44,11 +44,12 @@ class ProjectsLogsControllerTest extends TestCase
             'action' => 'Comment',
             'foreign_id' => $projectId,
             'user_id' => USER_ADMIN,
-            'descript' => '<p>popup log</p>',
+            'descript' => '<p onclick="bad()">popup log</p><script>bad()</script>',
         ]);
 
         $this->assertResponseOk();
         $this->assertResponseContains('<p>popup log</p>');
+        $this->assertResponseNotContains('bad()');
         $this->assertResponseNotContains('<html');
     }
 

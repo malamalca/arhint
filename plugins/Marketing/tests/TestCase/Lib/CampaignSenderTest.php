@@ -35,6 +35,7 @@ class CampaignSenderTest extends TestCase
         'plugin.Marketing.MarketingTemplates',
         'plugin.Marketing.MarketingProviders',
         'plugin.Marketing.MarketingCampaigns',
+        'app.Attachments',
         'plugin.Marketing.MarketingTags',
         'plugin.Marketing.MarketingSubscribersTags',
         'plugin.Marketing.MarketingCampaignsTags',
@@ -258,6 +259,21 @@ class CampaignSenderTest extends TestCase
         $this->assertCount(1, $this->sleeps);
         $this->assertGreaterThan(0.4, $this->sleeps[0]);
         $this->assertLessThanOrEqual(0.5, $this->sleeps[0]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testInvalidImageInScheduledCampaignDoesNotQueueRecipients(): void
+    {
+        $campaigns = TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns');
+        $campaigns->updateAll([
+            'status' => 'scheduled', 'scheduled' => DateTime::now()->subMinutes(1),
+            'content' => '<p>{{cid:missing.png}}</p>',
+        ], ['id' => MARKETING_CAMPAIGN_1]);
+        $this->assertSame(0, $this->campaignSender()->run(30)['sent']);
+        $this->assertSame(0, $campaigns->Messages->find()->count());
+        $this->assertTrue($this->campaign()->isEditable());
     }
 
     /**

@@ -3,11 +3,16 @@ declare(strict_types=1);
 
 namespace Marketing\Test\TestCase\Controller;
 
+use App\Policy\AttachmentPolicy;
+use Cake\Core\Configure;
 use Cake\I18n\DateTime;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Cake\Utility\Text;
+use Laminas\Diactoros\UploadedFile;
 use Marketing\Lib\CampaignSender;
+use Marketing\Lib\Feedback;
 use Marketing\Lib\Sender\SenderFactory;
 use Marketing\Lib\Tracking;
 use Marketing\Model\Entity\MarketingProvider;
@@ -33,6 +38,7 @@ class MarketingControllersTest extends TestCase
         'plugin.Marketing.MarketingTemplates',
         'plugin.Marketing.MarketingProviders',
         'plugin.Marketing.MarketingCampaigns',
+        'app.Attachments',
         'plugin.Marketing.MarketingTags',
         'plugin.Marketing.MarketingSubscribersTags',
         'plugin.Marketing.MarketingCampaignsTags',
@@ -43,12 +49,17 @@ class MarketingControllersTest extends TestCase
 
     private FakeSender $sender;
 
+    private string $uploadFolder;
+
+    private ?string $testUploads = null;
+
     /**
      * @return void
      */
     protected function setUp(): void
     {
         parent::setUp();
+        $this->uploadFolder = Configure::read('App.uploadFolder');
         $this->sender = new FakeSender();
         SenderFactory::$overrides = [MARKETING_PROVIDER_1 => $this->sender];
     }
@@ -59,6 +70,17 @@ class MarketingControllersTest extends TestCase
     protected function tearDown(): void
     {
         SenderFactory::$overrides = [];
+        $root = $this->testUploads;
+        if ($root && is_dir($root . 'MarketingCampaign')) {
+            foreach (glob($root . 'MarketingCampaign' . DS . '*') as $path) {
+                unlink($path);
+            }
+            rmdir($root . 'MarketingCampaign');
+        }
+        if ($root && is_dir($root)) {
+            rmdir($root);
+        }
+        Configure::write('App.uploadFolder', $this->uploadFolder);
         parent::tearDown();
     }
 
@@ -500,6 +522,45 @@ class MarketingControllersTest extends TestCase
     /**
      * @return void
      */
+    public function testMarketingEditorsAndFilteredFormSubmissions(): void
+    {
+        $this->login();
+        $templateUrl = '/marketing/templates/edit/' . MARKETING_TEMPLATE_1;
+        $campaignUrl = '/marketing/campaigns/edit/' . MARKETING_CAMPAIGN_1;
+        foreach ([$templateUrl, $campaignUrl] as $url) {
+            $this->get($url);
+            $this->assertResponseOk();
+            $this->assertResponseContains('tiptap.bundle.min.js');
+            $this->assertResponseContains('tiptap-init.js');
+            $this->assertResponseContains('data-command="cellProperties"');
+            $this->assertResponseContains('data-command="tableProperties"');
+            $this->assertResponseContains('data-for="link image"');
+        }
+
+        $this->post($templateUrl, [
+            'body' => '<div class="wrap" onclick="bad()">{{content}}'
+                . '<a href="{{unsubscribe_url}}">Odjava</a></div>',
+        ]);
+        $this->assertRedirect();
+        $templates = TableRegistry::getTableLocator()->get('Marketing.MarketingTemplates');
+        $this->assertSame(
+            '<div class="wrap">{{content}}<a href="{{unsubscribe_url}}">Odjava</a></div>',
+            $templates->get(MARKETING_TEMPLATE_1)->body,
+        );
+        $this->post($campaignUrl, [
+            'content' => '<p style="text-align:right" onclick="bad()">Hello {{name}}</p><script>bad()</script>',
+        ]);
+        $this->assertRedirect();
+        $campaigns = TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns');
+        $this->assertSame(
+            '<p style="text-align:right;">Hello {{name}}</p>',
+            $campaigns->get(MARKETING_CAMPAIGN_1)->content,
+        );
+    }
+
+    /**
+     * @return void
+     */
     public function testTestLinksRedirectWithoutCampaignStatistics(): void
     {
         $tables = TableRegistry::getTableLocator();
@@ -536,6 +597,191 @@ class MarketingControllersTest extends TestCase
         $campaign->track_clicks = false;
         $sender->sendTest($campaign, 'test@example.com');
         $this->assertStringNotContainsString('/marketing/t/c/', $this->sender->sent[1]->html);
+    }
+
+    /**
+     * @return void
+     */
+    public function testUploadBeforeSavingCampaign(): void
+    {
+        $this->testUploads = TMP . 'marketing-' . Text::uuid() . DS;
+        mkdir($this->testUploads);
+        Configure::write('App.uploadFolder', $this->testUploads);
+        $this->login();
+        $this->get('/marketing/campaigns/edit');
+        $this->assertResponseContains('data-command="attachment"');
+        $this->assertResponseContains('id="campaign-files" hidden');
+        $this->assertResponseNotContains('id="campaign-width"');
+        $this->assertResponseContains('data-documents=".pdf,.docx,.xlsx,.pptx"');
+        $this->assertResponseContains('data-images=".jpg,.jpeg,.png,.gif"');
+        $this->assertResponseRegExp('~<form[^>]+id="campaign-upload"[^>]*>.*?name="_Token\[fields\]".*?</form>~s');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
+        $file = function (string $name, string $data): UploadedFile {
+            $stream = fopen('php://temp', 'w+b');
+            fwrite($stream, $data);
+            rewind($stream);
+
+            return new UploadedFile($stream, strlen($data), UPLOAD_ERR_OK, $name, 'application/octet-stream');
+        };
+        $pdf = "%PDF-1.7\n%%EOF";
+        $upload = '/marketing/campaigns/upload';
+        $this->post($upload, ['kind' => 'image', 'uploads' => [$file('info.pdf', $pdf)]]);
+        $this->assertResponseCode(422);
+        $this->post($upload, ['kind' => 'attachment', 'uploads' => [$file('cover.png', $png)]]);
+        $this->assertResponseCode(422);
+        $this->post($upload, ['kind' => 'image', 'uploads' => [$file('one.png', $png), $file('two.png', $png)]]);
+        $this->assertResponseCode(422);
+        $this->post($upload, ['kind' => 'image', 'uploads' => [$file('cover.png', $png)]]);
+        $this->assertResponseOk();
+        $image = json_decode((string)$this->_response->getBody(), true)['files'][0];
+        $session = $this->getSession()->read('Marketing');
+        $this->assertNotEmpty($session);
+        $campaigns = TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns');
+        $this->assertSame(1, $campaigns->find()->count());
+        $this->assertNull($campaigns->Attachments->get($image['id'])->foreign_id);
+        $this->session(['Marketing' => []]);
+        $this->get($image['url']);
+        $this->assertResponseCode(404);
+        $this->session(['Marketing' => $session]);
+        $this->get($image['url']);
+        $this->assertResponseOk();
+        $this->assertSame($png, (string)$this->_response->getBody());
+        $this->post($upload, [
+            'kind' => 'attachment', 'uploads' => [$file('info.pdf', $pdf), $file('more.pdf', $pdf)],
+        ]);
+        $this->assertResponseOk();
+        $files = json_decode((string)$this->_response->getBody(), true)['files'];
+        $this->session(['Marketing' => $this->getSession()->read('Marketing')]);
+        $this->assertCount(2, $files);
+        $draft = [
+            'subject' => 'Image', 'from_email' => 'info@example.com',
+            'content' => '<p>{{cid:cover.png;width=240;height=160;align=center;alt=A%20%26%20B}}</p>'
+                . '<p><img src="https://example.com/a.png" alt="A" width="180" height="90" style="float:left"></p>',
+            'staged_files' => [$image['id'], $files[0]['id']],
+        ];
+        $this->post('/marketing/campaigns/edit', $draft + ['name' => '']);
+        $this->assertResponseOk();
+        $this->assertResponseContains('name="staged_files[]"');
+        $this->assertResponseContains('cover.png');
+        $this->post('/marketing/campaigns/edit', $draft + ['name' => 'Staged']);
+        $this->assertResponseCode(302);
+        $campaign = $campaigns->find()->where(['name' => 'Staged'])->firstOrFail();
+        $this->assertCount(2, $campaigns->files($campaign->id));
+        $this->assertSame($campaign->id, $campaigns->Attachments->get($image['id'])->foreign_id);
+        $this->get($image['url']);
+        $this->assertResponseCode(404);
+        $this->get('/marketing/campaigns/preview/' . $campaign->id);
+        $this->assertResponseContains('alt="A &amp; B" width="240" height="160"');
+        $this->assertResponseContains('margin:8px auto');
+        $this->assertResponseContains('width="180" height="90"');
+        $this->assertResponseContains('float:left');
+        $campaigns->Attachments->updateAll(['created' => DateTime::now()->subDays(2)], ['model' => 'MarketingCampaign']);
+        $campaigns->purgeUploads();
+        $this->assertFalse($campaigns->Attachments->exists(['id' => $files[1]['id']]));
+        $this->assertCount(2, $campaigns->files($campaign->id));
+    }
+
+    /**
+     * @return void
+     */
+    public function testCampaignAttachments(): void
+    {
+        $this->testUploads = TMP . 'marketing-' . Text::uuid() . DS;
+        mkdir($this->testUploads);
+        Configure::write('App.uploadFolder', $this->testUploads);
+        $this->login();
+        $this->get('/marketing/campaigns/edit');
+        $this->assertResponseContains('multipart/form-data');
+        $this->assertResponseContains('name="uploads[]"');
+        $this->assertResponseContains('campaign-attachments.js');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
+        $pdf = "%PDF-1.7\n%%EOF";
+        $file = function (string $name, string $data): UploadedFile {
+            $stream = fopen('php://temp', 'w+b');
+            fwrite($stream, $data);
+            rewind($stream);
+
+            return new UploadedFile($stream, strlen($data), UPLOAD_ERR_OK, $name, 'application/octet-stream');
+        };
+        $this->post('/marketing/campaigns/edit', [
+            'name' => 'Files', 'subject' => 'Files', 'from_email' => 'info@example.com',
+            'provider_id' => MARKETING_PROVIDER_1, 'tags' => 'vip',
+            'content' => '<p>{{cid:Logo.png;width=400;align=center}} {{cid:logo.png}}</p>',
+            'uploads' => [$file('Logo.png', $png), $file('offer.pdf', $pdf), $file('extra.png', $png)],
+        ]);
+        $this->assertResponseCode(302);
+        $campaigns = TableRegistry::getTableLocator()->get('Marketing.MarketingCampaigns');
+        $id = $campaigns->find()->where(['name' => 'Files'])->firstOrFail()->id;
+        $files = $campaigns->files($id);
+        $attachment = TableRegistry::getTableLocator()->get('Attachments')->get($files['Logo.png']['id']);
+        $this->assertSame('MarketingCampaign', $attachment->model);
+        $this->assertSame($id, $attachment->foreign_id);
+        $this->assertSame('Logo.png', $attachment->filename);
+        $policy = new AttachmentPolicy();
+        $admin = TableRegistry::getTableLocator()->get('Users')->get(USER_ADMIN);
+        $this->assertTrue($policy->canDownload($admin, $attachment));
+        $this->assertFalse($policy->canEdit($admin, $attachment));
+        $this->assertFalse($policy->canDelete($admin, $attachment));
+        $other = clone $admin;
+        $other->company_id = Text::uuid();
+        $this->assertFalse($policy->canDownload($other, $attachment));
+        $user = TableRegistry::getTableLocator()->get('Users')->get(USER_COMMON);
+        $this->assertFalse($policy->canDownload($user, $attachment));
+        $this->assertCount(3, $files);
+        $image = '/marketing/campaigns/attachment/' . $id . '/' . $files['Logo.png']['id'];
+        $this->get('/marketing/campaigns/view/' . $id);
+        $this->assertResponseContains('offer.pdf');
+        $this->assertResponseContains('extra.png');
+        $this->assertResponseNotContains('Logo.png');
+        $this->get('/marketing/campaigns/preview/' . $id);
+        $this->assertResponseContains('src="' . $image . '"');
+        $this->assertResponseContains('width="400"');
+        $this->assertResponseContains('margin:8px auto');
+        $this->get($image);
+        $this->assertResponseOk();
+        $this->assertSame($png, (string)$this->_response->getBody());
+        $this->get(str_replace($id, MARKETING_CAMPAIGN_1, $image));
+        $this->assertResponseCode(404);
+        $this->post('/marketing/campaigns/duplicate/' . $id);
+        $copy = $campaigns->find()->where(['id NOT IN' => [$id, MARKETING_CAMPAIGN_1]])->firstOrFail();
+        $copyFiles = $campaigns->files($copy->id, true);
+        $this->assertSame($png, $copyFiles['Logo.png']['data']);
+        $this->assertNotSame($files['Logo.png']['id'], $copyFiles['Logo.png']['id']);
+        $this->post('/marketing/campaigns/edit/' . $copy->id, [
+            'uploads' => [$file('news.pdf', $pdf), $file('spoof.png', $pdf)],
+            'remove_files' => [$copyFiles['Logo.png']['id']],
+        ]);
+        $this->assertResponseOk();
+        $this->assertResponseContains('spoof.png');
+        $this->assertSame($copyFiles, $campaigns->files($copy->id, true));
+        $this->post('/marketing/campaigns/edit/' . $copy->id, [
+            'remove_files' => [$copyFiles['Logo.png']['id']], 'content' => '{{cid:Logo.png}}',
+        ]);
+        $this->assertCount(2, $campaigns->files($copy->id));
+        $this->get('/marketing/campaigns/view/' . $copy->id);
+        $this->assertResponseContains('role="alert"');
+        $this->assertResponseNotContains('/marketing/campaigns/start/');
+        $this->post('/marketing/campaigns/test/' . $copy->id, ['email' => 'me@example.com']);
+        $this->assertCount(0, $this->sender->sent);
+        $this->post('/marketing/campaigns/start/' . $copy->id);
+        $this->assertSame('draft', $campaigns->get($copy->id)->status);
+        $this->post('/marketing/campaigns/delete/' . $copy->id);
+        $this->assertSame([], $campaigns->files($copy->id));
+
+        $this->post('/marketing/campaigns/test/' . $id, ['email' => 'me@example.com']);
+        $this->post('/marketing/campaigns/start/' . $id);
+        $this->assertSame(2, (new CampaignSender())->run()['sent']);
+        $this->assertCount(3, $this->sender->sent);
+        foreach ($this->sender->sent as $sent) {
+            $cid = $sent->attachments['Logo.png']['contentId'];
+            $this->assertSame(2, substr_count($sent->html, 'src="cid:' . $cid . '"'));
+            $this->assertStringNotContainsString('{{cid:', $sent->text);
+            $mime = $sent->toMime();
+            $this->assertSame(1, substr_count($mime, 'Content-ID: <' . $cid . '>'));
+            $this->assertSame(1, substr_count($mime, 'Content-Disposition: inline'));
+            $this->assertSame(2, substr_count($mime, 'Content-Disposition: attachment'));
+            $this->assertStringContainsString(base64_encode($pdf), $mime);
+        }
     }
 
     /**
@@ -831,6 +1077,158 @@ class MarketingControllersTest extends TestCase
         $this->assertResponseOk();
         $this->assertSame('unsubscribed', $tables->get('Marketing.MarketingSubscribers')
             ->get(MARKETING_SUBSCRIBER_1)->status);
+    }
+
+    /**
+     * @return void
+     */
+    public function testMarketingPagination(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $tables->get('Crm.ContactsEmails')->insertQuery()->insert(['id', 'contact_id', 'email', 'primary', 'kind'])
+            ->values([
+                'id' => Text::uuid(), 'contact_id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a42',
+                'email' => 'a@example.com', 'primary' => true, 'kind' => 'W',
+            ])->values([
+                'id' => Text::uuid(), 'contact_id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a45',
+                'email' => 'b@example.com', 'primary' => true, 'kind' => 'W',
+            ])
+            ->execute();
+        foreach (['subscribers/crm', 'subscribers', 'tags'] as $path) {
+            $url = '/marketing/' . $path . '?limit=1';
+            $this->get($url);
+            $this->assertResponseOk();
+            $this->assertResponseRegExp('~id="panel-footer".*?<ul class="paginator">.*?page=2~s');
+            $this->get($url . '&page=2');
+            $this->assertResponseOk();
+            $this->assertResponseRegExp('~<ul class="paginator">.*?class="active".*?2~s');
+        }
+        $this->get('/marketing/subscribers/crm?q=example&limit=1&page=2');
+        $this->assertResponseContains('b@example.com');
+        $this->assertResponseNotContains('a@example.com');
+        $this->assertResponseContains('q=example');
+        $this->assertResponseRegExp('~class="badge">2</span>.*?id="panel-list"~s');
+        $this->assertResponseNotRegExp('~id="panel-filter".*?<p>.*?id="panel-list"~s');
+
+        $links = $tables->get('Marketing.MarketingLinks');
+        $links->forUrls(MARKETING_CAMPAIGN_1, ['https://example.com/first', 'https://example.com/second']);
+        $this->get('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1 . '?links[limit]=1');
+        $this->assertResponseContains('links%5Bpage%5D=2');
+        $this->assertResponseContains('#campaign-links');
+        $this->get('/marketing/campaigns/view/' . MARKETING_CAMPAIGN_1 . '?links[limit]=1&links[page]=2');
+        $this->assertResponseOk();
+        $this->assertResponseContains('https://example.com/second');
+        $this->assertResponseNotContains('https://example.com/first');
+    }
+
+    /**
+     * @return void
+     */
+    public function testCrmGroupUsesLivePeopleAndRespectsOptOut(): void
+    {
+        $this->login();
+        $tables = TableRegistry::getTableLocator();
+        $emails = $tables->get('Crm.ContactsEmails');
+        $subscribers = $tables->get('Marketing.MarketingSubscribers');
+        $campaigns = $tables->get('Marketing.MarketingCampaigns');
+        $person = '49a90cfe-fda4-49ca-b7ec-ca50783b5a42';
+        $second = '49a90cfe-fda4-49ca-b7ec-ca50783b5a45';
+        $other = '49a90cfe-fda4-49ca-b7ec-ca50783b5a43';
+        $tables->get('Crm.Contacts')->updateAll(['kind' => 'T'], ['id' => $other]);
+        $insert = $emails->insertQuery()->insert(['id', 'contact_id', 'email', 'primary', 'kind']);
+        foreach (
+            [
+            [$person, ' Person@Example.com ', true],
+            [$person, 'secondary@example.com', false],
+            [$second, 'person@example.com', true],
+            [$other, 'outside@example.com', true],
+            ] as [$id, $email, $primary]
+        ) {
+            $insert->values([
+                'id' => Text::uuid(), 'contact_id' => $id,
+                'email' => $email, 'primary' => $primary, 'kind' => 'W',
+            ]);
+        }
+        $insert->execute();
+        $this->get('/marketing/subscribers');
+        $this->assertResponseContains('/marketing/subscribers/crm');
+        $this->get('/marketing/subscribers/crm');
+        $this->assertResponseOk();
+        $this->assertResponseContains('/crm/contacts/view/' . $person);
+        $this->assertResponseContains('person@example.com');
+        $this->assertResponseNotContains('/marketing/subscribers/edit');
+        $this->assertSame(['person@example.com'], array_column($subscribers->crmRecipients(COMPANY_FIRST), 'email'));
+
+        $url = '/marketing/campaigns/edit/' . MARKETING_CAMPAIGN_1;
+        $this->post($url, ['crm_contacts' => '1', 'tags' => 'news']);
+        $this->assertRedirect();
+        $campaign = $campaigns->get(MARKETING_CAMPAIGN_1, contain: ['MarketingTags']);
+        $this->assertTrue($campaign->crm_contacts);
+        $this->assertSame([], $campaign->tagList());
+        $this->assertTrue($campaign->draftData()['crm_contacts']);
+        $this->get($url);
+        $this->assertResponseContains('name="crm_contacts"');
+        $this->get('/marketing/campaigns/view/' . $campaign->id);
+        $this->assertResponseContains(__d('marketing', 'CRM contacts (individuals)'));
+        $this->assertResponseContains(__d('marketing', '({0} now)', 1));
+
+        $emails->updateAll(['email' => 'dana@example.com'], ['contact_id' => $second]);
+        $emails->updateAll(['email' => 'new@example.com'], ['contact_id' => $person, 'primary' => true]);
+        $sender = new CampaignSender();
+        $this->assertSame(1, $sender->start($campaign));
+        $message = $tables->get('Marketing.MarketingMessages')->find()->firstOrFail();
+        $this->assertSame($person, $message->contact_id);
+        $this->assertNull($message->subscriber_id);
+        $this->assertSame('new@example.com', $message->email);
+        $this->assertSame(1, $sender->run(30)['sent']);
+        $this->assertSame('News Nahtigal Miha', $this->sender->sent[0]->subject);
+        $this->assertSame(4, $subscribers->find()->count());
+
+        $link = $tables->get('Marketing.MarketingLinks')->find()->firstOrFail();
+        $this->get(parse_url(Tracking::clickUrl($message->id, $link->id), PHP_URL_PATH));
+        $this->get('/marketing/campaigns/clickers/' . $campaign->id . '/' . $link->id);
+        $this->assertResponseContains('/crm/contacts/view/' . $person);
+        $this->post(parse_url(Tracking::unsubscribeUrl($message->id), PHP_URL_PATH), ['List-Unsubscribe' => 'One-Click']);
+        $this->assertResponseOk();
+        $this->assertSame([], $subscribers->crmRecipients(COMPANY_FIRST));
+        $this->assertTrue($subscribers->exists(['email' => 'new@example.com', 'status' => 'unsubscribed']));
+        $this->assertTrue($emails->exists(['contact_id' => $person, 'email' => 'new@example.com']));
+    }
+
+    /**
+     * @return void
+     */
+    public function testCrmQueueChecksCurrentAddressAndProviderFeedback(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $emails = $tables->get('Crm.ContactsEmails');
+        $insert = $emails->insertQuery()->insert(['id', 'contact_id', 'email', 'primary', 'kind']);
+        foreach (
+            [
+            '49a90cfe-fda4-49ca-b7ec-ca50783b5a42' => 'ana@example.com',
+            '49a90cfe-fda4-49ca-b7ec-ca50783b5a45' => 'bounce@example.com',
+            ] as $id => $email
+        ) {
+            $insert->values([
+                'id' => Text::uuid(), 'contact_id' => $id,
+                'email' => $email, 'primary' => true, 'kind' => 'W',
+            ]);
+        }
+        $insert->execute();
+        $campaigns = $tables->get('Marketing.MarketingCampaigns');
+        $campaigns->updateAll(['crm_contacts' => true], ['id' => MARKETING_CAMPAIGN_1]);
+        $sender = new CampaignSender();
+        $this->assertSame(2, $sender->start($campaigns->get(MARKETING_CAMPAIGN_1)));
+        $emails->updateAll(['email' => 'invalid'], ['email' => 'ana@example.com']);
+        $result = $sender->run(30);
+        $this->assertSame(1, $result['sent']);
+        $this->assertSame(1, $result['skipped']);
+        $provider = $tables->get('Marketing.MarketingProviders')->get(MARKETING_PROVIDER_1);
+        $feedback = new Feedback($provider);
+        $this->assertSame(1, $feedback->apply('bounced', 'bounce@example.com', null, 'bounce'));
+        $this->assertSame(0, $feedback->apply('bounced', 'unknown@example.com', null, 'bounce'));
+        $this->assertSame([], $tables->get('Marketing.MarketingSubscribers')->crmRecipients(COMPANY_FIRST));
     }
 
     /**

@@ -7,6 +7,7 @@ use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\ORM\Behavior;
 use Marketing\Lib\Tags;
+use Marketing\Model\Entity\MarketingCampaign;
 
 /**
  * Resolve names supplied by forms, imports and MCP within the parent save transaction.
@@ -36,6 +37,13 @@ class MarketingTagsBehavior extends Behavior
      */
     public function beforeSave(EventInterface $event, EntityInterface $entity): ?bool
     {
+        if ($entity instanceof MarketingCampaign && $entity->crm_contacts) {
+            if ($entity->isDirty('crm_contacts') || $entity->isDirty('tags')) {
+                $entity->set('marketing_tags', []);
+            }
+
+            return null;
+        }
         if (!$entity->isDirty('tags')) {
             return null;
         }

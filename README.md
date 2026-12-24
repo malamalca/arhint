@@ -139,7 +139,7 @@ For upgrades, pause the timer, heartbeat and Marketing writes during migration.
 The tag migration copies existing names and memberships into `marketing_tags`,
 `marketing_subscribers_tags` and `marketing_campaigns_tags` before removing the old
 text columns. It stops before creating tables if an individual tag exceeds 700 characters.
-Existing campaigns keep their original match mode (any). An empty tag list
+Existing campaigns keep their original match mode (any). For Marketing subscribers, an empty tag list
 selects all subscribed addresses. Admins can rename and color tags in Marketing → Tags.
 Rolling back restores name lists only. Colors and unused tags have no legacy equivalent.
 
@@ -159,3 +159,10 @@ Only drafts can be deleted. Archive completed or cancelled campaigns to keep
 clicks, unsubscribe links and quota history. CRM import uses primary addresses
 only. Record the consent source and time together if documented. An import
 never creates proof of consent from the import time or replaces existing records.
+
+The separate **CRM contacts (individuals)** audience uses the company's current primary addresses
+when a campaign starts. Manage names and addresses in CRM and review the group under Marketing →
+Subscribers. Selecting this group clears the campaign's tag filters. Verify consent before sending.
+Marketing skips duplicates and inactive addresses, and checks the contact again before delivery.
+Sending leaves the subscriber list unchanged. Unsubscribes, complaints and permanent bounces create
+an inactive Marketing record if one is needed to exclude the address from future campaigns.

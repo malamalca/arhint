@@ -3,12 +3,17 @@ declare(strict_types=1);
 
 namespace Marketing\Controller;
 
+use App\Model\Entity\Attachment;
 use Cake\Core\Configure;
+use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\I18n\DateTime;
+use Cake\Routing\Router;
+use InvalidArgumentException;
 use Marketing\Filter\CampaignsFilter;
 use Marketing\Lib\CampaignRenderer;
 use Marketing\Lib\CampaignSender;
+use Marketing\Lib\CampaignUpload;
 use Marketing\Lib\Sender\SendException;
 use Marketing\Model\Entity\MarketingCampaign;
 use Marketing\Model\Entity\MarketingMessage;
@@ -40,8 +45,8 @@ class CampaignsController extends AppController
         $query = $this->MarketingCampaigns->find()
             ->where($scope)
             ->where($params['conditions'])
-            ->orderBy($params['order']);
-        $campaigns = $this->paginate($query, ['limit' => 30]);
+            ->orderBy($params['order'] + ['MarketingCampaigns.id' => 'ASC']);
+        $campaigns = $this->paginate($query);
 
         $counts = [];
         foreach ($campaigns as $campaign) {
@@ -88,7 +93,7 @@ class CampaignsController extends AppController
         if ($email !== '') {
             $problems->where(['Messages.email LIKE' => '%' . addcslashes($email, '%_\\') . '%']);
         }
-        $errors = $this->paginate($problems, ['limit' => 10, 'maxLimit' => 10]);
+        $errors = $this->paginate($problems, self::DETAIL_PAGINATION);
         $this->set(compact('campaign', 'errors', 'email'));
         if ($ajax) {
             $this->viewBuilder()->disableAutoLayout()->setTemplatePath('element')->setTemplate('delivery_problems');
@@ -98,16 +103,19 @@ class CampaignsController extends AppController
 
         $this->refreshClicks($campaign->id);
         $counts = $this->MarketingCampaigns->Messages->statusCounts($campaign->id);
-        $links = $this->MarketingCampaigns->Links->find()
+        $linkQuery = $this->MarketingCampaigns->Links->find()
             ->where(['campaign_id' => $campaign->id])
-            ->orderBy(['position' => 'ASC'])
-            ->all();
+            ->orderBy(['position' => 'ASC', 'id' => 'ASC']);
+        $links = $this->paginate($linkQuery, ['scope' => 'links'] + self::DETAIL_PAGINATION);
         $clickers = $this->MarketingCampaigns->Messages->find()
             ->where(['campaign_id' => $campaign->id, 'clicks >' => 0])
             ->count();
         $recipients = $campaign->isEditable() ? $this->recipientCount($campaign) : null;
 
-        $this->set(compact('counts', 'links', 'clickers', 'recipients'));
+        $renderer = $this->previewRenderer($campaign);
+        $attachments = array_filter($renderer->attachments(), fn($file) => !isset($file['contentId']));
+        $this->set('imageWarning', $renderer->warning());
+        $this->set(compact('counts', 'links', 'clickers', 'recipients', 'attachments'));
     }
 
     /**
@@ -127,13 +135,13 @@ class CampaignsController extends AppController
             ->select(['message_id'])
             ->where(['campaign_id' => $campaign->id, 'link_id' => $link->id, 'is_bot' => $bots]);
         $messages = $this->MarketingCampaigns->Messages->find()
-            ->select(['subscriber_id'])
             ->where(['campaign_id' => $campaign->id, 'id IN' => $clicked]);
-        $query = $this->MarketingCampaigns->Messages->Subscribers->find()
-            ->select(['id', 'email', 'name'])
-            ->where(['owner_id' => $this->ownerId(), 'id IN' => $messages])
-            ->orderBy(['email' => 'ASC', 'id' => 'ASC']);
-        $subscribers = $this->paginate($query, ['limit' => 50]);
+        $query = $campaign->crm_contacts
+            ? $messages->select(['id', 'contact_id', 'email', 'name'])
+            : $this->MarketingCampaigns->Messages->Subscribers->find()
+                ->select(['id', 'email', 'name'])
+                ->where(['owner_id' => $this->ownerId(), 'id IN' => $messages->select(['subscriber_id'])]);
+        $subscribers = $this->paginate($query->orderBy(['email' => 'ASC', 'id' => 'ASC']));
 
         $this->set(compact('campaign', 'link', 'subscribers', 'bots'));
     }
@@ -170,11 +178,12 @@ class CampaignsController extends AppController
             ], ['validate' => false]);
         }
 
+        $staged = [];
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
             $campaign = $this->MarketingCampaigns->patchEntity($campaign, $this->getRequest()->getData(), [
                 'fields' => [
                     'name', 'subject', 'from_name', 'from_email', 'reply_to', 'template_id', 'provider_id',
-                    'tags', 'tag_match', 'track_clicks', 'content', 'scheduled',
+                    'crm_contacts', 'tags', 'tag_match', 'track_clicks', 'content', 'scheduled',
                 ],
             ]);
             if ($campaign->isNew()) {
@@ -182,7 +191,24 @@ class CampaignsController extends AppController
                 $campaign->set('status', MarketingCampaign::DRAFT);
             }
             $this->checkOwned($campaign);
-            if (!$campaign->getErrors() && $this->MarketingCampaigns->save($campaign)) {
+            $uploads = $this->getRequest()->getData('uploads', []);
+            $remove = $this->getRequest()->getData('remove_files', []);
+            $ids = $this->getRequest()->getData('staged_files', []);
+            $allowed = $this->sessionUploads();
+            if (is_array($ids) && count($ids) <= CampaignUpload::MAX_FILES) {
+                $staged = array_filter($ids, fn($key) => is_string($key) && isset($allowed[$key]));
+            }
+            if ($staged !== $ids) {
+                $campaign->setError('uploads', __d('marketing', 'Invalid attachment.'));
+            }
+            if (
+                !$campaign->getErrors() && is_array($uploads) && is_array($remove) &&
+                $this->MarketingCampaigns->saveDraft($campaign, $uploads, $remove, staged: $staged)
+            ) {
+                if ($staged) {
+                    $remaining = array_diff_key($allowed, array_flip($staged));
+                    $this->getRequest()->getSession()->write($this->uploadKey(), $remaining);
+                }
                 $this->Flash->success(__d('marketing', 'The campaign has been saved.'));
 
                 return $this->redirect(['action' => 'view', $campaign->id]);
@@ -209,7 +235,9 @@ class CampaignsController extends AppController
         $Subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
         $tagCounts = $Subscribers->tagCounts($this->ownerId());
 
-        $this->set(compact('campaign', 'templates', 'providers', 'tagCounts'));
+        $attachments = $id ? $this->MarketingCampaigns->files($id) : [];
+        $attachments = array_merge($attachments, $this->MarketingCampaigns->stagedFiles($staged));
+        $this->set(compact('campaign', 'templates', 'providers', 'tagCounts', 'attachments'));
 
         return null;
     }
@@ -235,6 +263,120 @@ class CampaignsController extends AppController
     }
 
     /**
+     * @return string
+     */
+    private function uploadKey(): string
+    {
+        return 'Marketing.uploads.' . $this->ownerId() . '.' . $this->getCurrentUser()->id;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function sessionUploads(): array
+    {
+        $uploads = $this->getRequest()->getSession()->read($this->uploadKey(), []);
+
+        return array_filter($uploads, fn(int $expires) => $expires > time());
+    }
+
+    /**
+     * Upload from the editor without creating or changing a campaign.
+     *
+     * @return \Cake\Http\Response
+     */
+    public function upload(): Response
+    {
+        $this->getRequest()->allowMethod(['post']);
+        $uploads = $this->getRequest()->getData('uploads');
+        $response = $this->getResponse()->withType('json');
+        try {
+            $files = $this->MarketingCampaigns->stageUploads(
+                is_array($uploads) ? $uploads : [],
+                $this->getRequest()->getData('kind') === 'image',
+            );
+        } catch (InvalidArgumentException $e) {
+            return $response->withStatus(422)->withStringBody((string)json_encode(['error' => $e->getMessage()]));
+        }
+        $allowed = $this->sessionUploads();
+        foreach ($files as $id => &$file) {
+            $allowed[$id] = time() + 86400;
+            $file['url'] = Router::url(['action' => 'stagedAttachment', $id]);
+        }
+        unset($file);
+        $this->getRequest()->getSession()->write($this->uploadKey(), $allowed);
+
+        return $response->withStringBody((string)json_encode(['files' => array_values($files)]));
+    }
+
+    /**
+     * @param string $id Temporary attachment.
+     * @return \Cake\Http\Response
+     */
+    public function stagedAttachment(string $id): Response
+    {
+        $this->getRequest()->allowMethod(['get']);
+        if (!isset($this->sessionUploads()[$id])) {
+            throw new NotFoundException();
+        }
+        /** @var \App\Model\Entity\Attachment $file */
+        $file = $this->MarketingCampaigns->Attachments->find()
+            ->where(['id' => $id, 'model' => 'MarketingCampaign', 'foreign_id IS' => null])->firstOrFail();
+
+        return $this->fileResponse($file);
+    }
+
+    /**
+     * @param string $id Campaign id.
+     * @param string $fileId Attachment id.
+     * @return \Cake\Http\Response
+     */
+    public function attachment(string $id, string $fileId): Response
+    {
+        $this->getRequest()->allowMethod(['get']);
+        $campaign = $this->campaign($id);
+        /** @var \App\Model\Entity\Attachment $file */
+        $file = $this->MarketingCampaigns->Attachments
+            ->find('forModel', model: 'MarketingCampaign', foreignId: $campaign->id)
+            ->where(['id' => $fileId])->firstOrFail();
+
+        return $this->fileResponse($file);
+    }
+
+    /**
+     * @param \App\Model\Entity\Attachment $file Authorized attachment.
+     * @return \Cake\Http\Response
+     */
+    private function fileResponse(Attachment $file): Response
+    {
+        $mime = CampaignUpload::TYPES[$file->ext] ?? null;
+        if (!$mime || !is_file($file->getFilePath())) {
+            throw new NotFoundException();
+        }
+        $inline = str_starts_with($mime, 'image/') && !$this->getRequest()->getQuery('download');
+
+        return $this->getResponse()->withFile($file->getFilePath(), ['name' => $file->filename, 'download' => !$inline])
+            ->withHeader('Content-Type', $mime)
+            ->withHeader('Cache-Control', 'private, no-store')
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    }
+
+    /**
+     * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign with template.
+     * @return \Marketing\Lib\CampaignRenderer
+     */
+    private function previewRenderer(MarketingCampaign $campaign): CampaignRenderer
+    {
+        return new CampaignRenderer(
+            $campaign,
+            $campaign->template,
+            $this->MarketingCampaigns->files($campaign->id),
+            fn(string $id) => Router::url(['action' => 'attachment', $campaign->id, $id]),
+        );
+    }
+
+    /**
      * Campaign e-mail as a recipient would see it, without tracking.
      *
      * @param string $id Campaign id.
@@ -243,7 +385,7 @@ class CampaignsController extends AppController
     public function preview(string $id): Response
     {
         $campaign = $this->campaign($id, ['Templates']);
-        $html = (new CampaignRenderer($campaign, $campaign->template))
+        $html = $this->previewRenderer($campaign)
             ->render(['email' => 'janez@example.com', 'name' => 'Janez Novak'], '#')['html'];
 
         return $this->getResponse()->withType('html')->withStringBody($html)
@@ -336,6 +478,12 @@ class CampaignsController extends AppController
             return $this->redirect(['action' => 'view', $id]);
         }
 
+        $warning = $this->previewRenderer($campaign)->warning();
+        if ($warning) {
+            $this->Flash->error($warning);
+
+            return $this->redirect(['action' => 'view', $id]);
+        }
         $scheduled = $campaign->scheduled;
         if ($scheduled !== null && $scheduled->isFuture()) {
             if ($campaign->status === MarketingCampaign::DRAFT) {
@@ -355,8 +503,12 @@ class CampaignsController extends AppController
                 $scheduled->i18nFormat('d. M. yyyy HH:mm'),
             ));
         } else {
-            $count = (new CampaignSender())->start($campaign);
-            $this->Flash->success(__d('marketing', 'Sending has started: {0} recipients queued.', $count));
+            try {
+                $count = (new CampaignSender())->start($campaign);
+                $this->Flash->success(__d('marketing', 'Sending has started: {0} recipients queued.', $count));
+            } catch (SendException $e) {
+                $this->Flash->error($e->getMessage());
+            }
         }
 
         return $this->redirect(['action' => 'view', $id]);
@@ -450,7 +602,11 @@ class CampaignsController extends AppController
         $campaign = $this->MarketingCampaigns->newEntity($source->draftData());
         $campaign->owner_id = $this->ownerId();
         $campaign->set('status', MarketingCampaign::DRAFT);
-        $this->MarketingCampaigns->saveOrFail($campaign);
+        if (!$this->MarketingCampaigns->saveDraft($campaign, copyFrom: $source->id)) {
+            $this->Flash->error(__d('marketing', 'The campaign could not be saved. Please, try again.'));
+
+            return $this->redirect(['action' => 'view', $id]);
+        }
 
         return $this->redirect(['action' => 'edit', $campaign->id]);
     }
@@ -500,15 +656,13 @@ class CampaignsController extends AppController
     }
 
     /**
-     * Subscribed subscribers who would get the campaign now.
+     * Recipients who would get the campaign now.
      *
      * @param \Marketing\Model\Entity\MarketingCampaign $campaign Campaign.
      * @return int
      */
     private function recipientCount(MarketingCampaign $campaign): int
     {
-        return $this->fetchTable('Marketing.MarketingSubscribers')
-            ->find('recipients', campaign: $campaign)
-            ->count();
+        return $this->MarketingCampaigns->Messages->Subscribers->recipientCount($campaign);
     }
 }

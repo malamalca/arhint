@@ -22,6 +22,10 @@ class AttachmentPolicy
      */
     public function canEdit(User $authUser, Attachment $attachment): bool
     {
+        // Campaign edits must check the delivery state and the complete set of files.
+        if ($attachment->model === 'MarketingCampaign') {
+            return false;
+        }
         if ($attachment->model === 'TravelOrder') {
             $order = $this->travelOrder($authUser, $attachment);
             if (!$order || (!$authUser->hasRole('editor') && !$authUser->hasRole('admin'))) {
@@ -46,6 +50,9 @@ class AttachmentPolicy
      */
     public function canView(User $authUser, Attachment $attachment): bool
     {
+        if ($attachment->model === 'MarketingCampaign' && !$authUser->hasRole('admin')) {
+            return false;
+        }
         if ($attachment->model === 'TravelOrder') {
             return $this->travelOrder($authUser, $attachment) !== null;
         }
@@ -76,6 +83,9 @@ class AttachmentPolicy
      */
     public function canReanalyze(User $authUser, Attachment $attachment): bool
     {
+        if ($attachment->model === 'MarketingCampaign') {
+            return false;
+        }
         /** @var \App\Model\Table\AttachmentsTable $AttachmentsTable */
         $AttachmentsTable = TableRegistry::getTableLocator()->get('Attachments');
 

@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace Marketing\Model\Table;
 
+use App\Lib\HtmlSanitizer;
+use ArrayObject;
+use Cake\Event\EventInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -30,6 +33,18 @@ class MarketingTemplatesTable extends Table
     }
 
     /**
+     * Validate the placeholder after removing unsupported markup.
+     *
+     * @param \ArrayObject<string, mixed> $data Template fields.
+     */
+    public function beforeMarshal(EventInterface $event, ArrayObject $data): void
+    {
+        if (is_string($data['body'] ?? null)) {
+            $data['body'] = HtmlSanitizer::clean($data['body'], email: true);
+        }
+    }
+
+    /**
      * @param \Cake\Validation\Validator $validator Validator.
      * @return \Cake\Validation\Validator
      */
@@ -37,9 +52,11 @@ class MarketingTemplatesTable extends Table
     {
         $validator->requirePresence('title', 'create')->notEmptyString('title')->maxLength('title', 200);
         $validator
+            ->scalar('body')
             ->allowEmptyString('body')
             ->add('body', 'content', [
-                'rule' => fn($value) => $value === null || $value === '' || str_contains((string)$value, '{{content}}'),
+                'rule' => fn($value) => is_string($value) && str_contains(strip_tags($value), '{{content}}')
+                    && !preg_match('/<[^>]*\{\{content\}\}/', $value),
                 'message' => __d('marketing', 'The template needs the placeholder {{content}}.'),
             ]);
 

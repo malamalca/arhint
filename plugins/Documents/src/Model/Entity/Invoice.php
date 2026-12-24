@@ -61,6 +61,8 @@ use Documents\Lib\SiReference;
  */
 class Invoice extends Entity implements AISerializableInterface
 {
+    use RichTextDescriptionTrait;
+
     /**
      * `pmt_kind` of an invoice that was paid in full before it was issued ("Račun je bil že plačan").
      */

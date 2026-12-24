@@ -926,3 +926,81 @@ msgstr ""
 
 msgid "This is the link of a test e-mail. Nobody has been unsubscribed."
 msgstr ""
+
+msgid "CRM contacts (individuals)"
+msgstr ""
+
+msgid "Marketing subscribers"
+msgstr ""
+
+msgid "Manage these contacts in CRM."
+msgstr ""
+
+msgid "View CRM recipients"
+msgstr ""
+
+msgid "Only primary e-mail addresses are included. Inactive addresses are excluded."
+msgstr ""
+
+msgid "Attachments"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Insert image"
+msgstr ""
+
+msgid "PDF, JPG, PNG, GIF, DOCX, XLSX or PPTX. Up to 10 files, 2 MB each and 6 MB in total."
+msgstr ""
+
+msgid "Click a thumbnail or type {{cid:photo.png}}. Images used in the text are sent inline only."
+msgstr ""
+
+msgid "Invalid attachment."
+msgstr ""
+
+msgid "Upload failed. Use up to 10 non-empty files, 2 MB each and 6 MB in total."
+msgstr ""
+
+msgid "Unsupported file type or invalid filename."
+msgstr ""
+
+msgid "Attachment names must be unique."
+msgstr ""
+
+msgid "The file does not match its extension. Check {0}."
+msgstr ""
+
+msgid "Cannot send. Check attachments and image references for {0}."
+msgstr ""
+
+msgid "Choose files"
+msgstr ""
+
+msgid "Automatic"
+msgstr ""
+
+msgid "photo.png"
+msgstr ""
+
+msgid "Upload an image"
+msgstr ""
+
+msgid "Image source"
+msgstr ""
+
+msgid "Add attachments"
+msgstr ""
+
+msgid "Upload failed. Please try again."
+msgstr ""
+
+msgid "Uploading…"
+msgstr ""
+
+msgid "Up to 10 files, 2 MB each and 6 MB in total."
+msgstr ""
+
+msgid "Choose an image"
+msgstr ""

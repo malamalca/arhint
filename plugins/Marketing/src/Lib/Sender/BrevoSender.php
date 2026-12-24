@@ -44,6 +44,18 @@ class BrevoSender implements SenderInterface
         if ($headers) {
             $payload['headers'] = $headers;
         }
+        foreach ($email->attachments as $name => $file) {
+            if (isset($file['contentId'])) {
+                // Brevo matches cid: to the attachment name, without a separate content ID field.
+                $name = $file['id'] . '.' . strtolower(pathinfo($name, PATHINFO_EXTENSION));
+                $payload['htmlContent'] = str_replace(
+                    'src="cid:' . $file['contentId'] . '"',
+                    'src="cid:' . $name . '"',
+                    $payload['htmlContent'],
+                );
+            }
+            $payload['attachment'][] = ['name' => $name, 'content' => base64_encode($file['data'])];
+        }
 
         try {
             $response = $this->client->post('https://api.brevo.com/v3/smtp/email', (string)json_encode($payload), [

@@ -201,14 +201,11 @@ class ProjectsDashboard
         return '<script type="text/javascript">$(document).ready(function() {'
             . '$(".projects-overview-card .add-projects-log").each(function() {'
             . '$(this).modalPopup({title: ' . $title . ', processSubmit: true,'
-            . 'onOpen: function(popup) { $("#projects-logs-descript", popup).focus(); },'
+            . 'onOpen: function(popup) { $(".ProseMirror, #projects-logs-descript:visible", popup).first().focus(); },'
             . 'onHtml: function(data, popup) {'
             . 'if (!$("#projects-logs-descript", popup.dialog).length) {'
             . ' popup.dialog.close(); window.location.reload(); }'
-            . '},'
-            . 'onBeforeSubmit: function(data, popup) {'
-            . 'if (window.tinymce) { tinymce.triggerSave(); }'
-            . 'return data; }});'
+            . '}});'
             . '});});</script>';
     }
 

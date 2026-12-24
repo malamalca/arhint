@@ -5,11 +5,13 @@
  * @var \App\View\AppView $this
  * @var \Marketing\Model\Entity\MarketingCampaign $campaign
  * @var array<string, int> $counts
- * @var iterable<\Marketing\Model\Entity\MarketingLink> $links
+ * @var \Cake\Datasource\Paging\PaginatedInterface $links
  * @var int $clickers
  * @var \Cake\Datasource\Paging\PaginatedInterface $errors
  * @var string $email
  * @var int|null $recipients
+ * @var array $attachments
+ * @var string|null $imageWarning
  */
 
 use Marketing\Model\Entity\MarketingCampaign;
@@ -24,6 +26,9 @@ $tags = $campaign->tagList();
 $recipientText = $tags
     ? MarketingCampaign::tagModes()[$campaign->tag_match] . ' – ' . implode(', ', $tags)
     : __d('marketing', 'all subscribers');
+if ($campaign->crm_contacts) {
+    $recipientText = __d('marketing', 'CRM contacts (individuals)');
+}
 if ($recipients !== null) {
     $recipientText .= ' ' . __d('marketing', '({0} now)', $recipients);
 }
@@ -53,6 +58,19 @@ $infoLines = [
     ['label' => __d('marketing', 'Started') . ':', 'text' => $dt($campaign->started)],
     ['label' => __d('marketing', 'Finished') . ':', 'text' => $dt($campaign->finished)],
 ];
+
+if ($attachments) {
+    $downloads = [];
+    foreach ($attachments as $file) {
+        $downloads[] = $this->Html->link($file['filename'], [
+            'action' => 'attachment', $campaign->id, $file['id'], '?' => ['download' => 1],
+        ]);
+    }
+    $infoLines[] = ['label' => __d('marketing', 'Attachments') . ':', 'text' => implode(' · ', $downloads)];
+}
+if ($imageWarning) {
+    $infoLines[] = ['html' => '<p role="alert" class="red-text">' . h($imageWarning) . '</p>'];
+}
 
 $sending = $campaign->status === MarketingCampaign::SENDING;
 $buttons = [];
@@ -146,7 +164,7 @@ if ($linkRows) {
                 $sent ? $this->Number->format($clickers / $sent * 100, ['places' => 1, 'precision' => 1]) : 0,
             ),
         )],
-        $clickers ? $this->Html->link(
+        $clickers && !$campaign->crm_contacts ? $this->Html->link(
             __d('marketing', 'Tag subscribers who clicked'),
             ['action' => 'tagClickers', $campaign->id],
             ['class' => 'btn-small tonal campaign-tag-clickers'],
@@ -162,6 +180,7 @@ if ($linkRows) {
             ]]]],
             'body' => ['rows' => $linkRows],
         ]],
+        $this->element('Marketing.paginator', ['results' => $links, 'anchor' => 'campaign-links']),
     ]];
 }
 
@@ -175,7 +194,7 @@ if (count($errors) || $email !== '') {
 $panels['preview'] = [
     'id' => 'campaign-preview',
     'lines' => [['html' => sprintf(
-        '<h3>%s</h3><iframe src="%s" style="width:100%%;height:600px;border:1px solid #ddd" sandbox></iframe>',
+        '<h3>%s</h3><iframe src="%s" style="width:100%%;height:600px;border:1px solid #ddd" sandbox="allow-same-origin"></iframe>',
         __d('marketing', 'Preview'),
         $this->Url->build(['action' => 'preview', $campaign->id]),
     )]],
@@ -207,7 +226,7 @@ echo $this->Lil->panels([
         ],
         'test' => [
             'title' => __d('marketing', 'Send test'),
-            'visible' => true,
+            'visible' => !$imageWarning,
             'url' => ['action' => 'test', $campaign->id],
             'params' => ['class' => 'campaign-test'],
         ],
@@ -215,7 +234,7 @@ echo $this->Lil->panels([
             'title' => $draft && $campaign->scheduled?->isFuture()
                 ? __d('marketing', 'Schedule')
                 : __d('marketing', 'Start sending'),
-            'visible' => $campaign->isEditable(),
+            'visible' => $campaign->isEditable() && !$imageWarning,
             'method' => 'post',
             'url' => ['action' => 'start', $campaign->id],
             'params' => ['confirm' => __d('marketing', 'Send the campaign to {0} recipients?', (int)$recipients)],
@@ -230,7 +249,7 @@ $this->Lil->jsReady(sprintf(
     '$(".campaign-test").modalPopup({title:%s});',
     json_encode(__d('marketing', 'Send test')),
 ));
-if ($linkRows && $clickers) {
+if ($linkRows && $clickers && !$campaign->crm_contacts) {
     $this->Lil->jsReady(sprintf(
         '$(".campaign-tag-clickers").modalPopup({title:%s, processSubmit:true, onJson:function(){ location.reload(); }});',
         json_encode(__d('marketing', 'Add Tag')),

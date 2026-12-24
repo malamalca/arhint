@@ -7,6 +7,7 @@
  * @var array<string, string> $templates
  * @var array<string, string> $providers
  * @var array<string, int> $tagCounts
+ * @var array $attachments
  */
 
 $control = fn(string $field, array $options) => ['method' => 'control', 'parameters' => [$field, $options]];
@@ -20,10 +21,25 @@ echo $this->Lil->form([
         'pre' => '<div class="form">',
         'post' => '</div>',
         'lines' => [
-            'form_start' => ['method' => 'create', 'parameters' => [$campaign]],
+            'form_start' => ['method' => 'create', 'parameters' => [$campaign, ['type' => 'file']]],
             'fs_basic_start' => '<fieldset>',
             'lg_basic' => sprintf('<legend>%s</legend>', __d('marketing', 'Campaign')),
             'name' => $control('name', ['type' => 'text', 'label' => __d('marketing', 'Name') . ':']),
+            'crm_contacts' => $control('crm_contacts', [
+                'type' => 'select',
+                'id' => 'marketing-audience',
+                'label' => __d('marketing', 'Recipients') . ':',
+                'options' => [
+                    0 => __d('marketing', 'Marketing subscribers'),
+                    1 => __d('marketing', 'CRM contacts (individuals)'),
+                ],
+            ]),
+            'crm_help' => '<p id="marketing-crm-help" hidden>' . $this->Html->link(
+                __d('marketing', 'View CRM recipients'),
+                ['controller' => 'Subscribers', 'action' => 'crm'],
+                ['target' => '_blank', 'rel' => 'noopener'],
+            ) . ' · ' . __d('marketing', 'Manage these contacts in CRM.') . '</p>',
+            'tags_start' => '<div id="marketing-subscriber-tags">',
             'tags' => $control('tags', [
                 'type' => 'text',
                 'id' => 'marketing-tag-names',
@@ -35,6 +51,7 @@ echo $this->Lil->form([
                 'label' => __d('marketing', 'Tag matching') . ':',
                 'options' => \Marketing\Model\Entity\MarketingCampaign::tagModes(),
             ]),
+            'tags_end' => '</div>',
             'scheduled' => $control('scheduled', [
                 'type' => 'datetime',
                 'label' => __d('marketing', 'Start sending at (empty: when you start it)') . ':',
@@ -77,6 +94,9 @@ echo $this->Lil->form([
                 'aria-label' => __d('marketing', 'Content'),
             ]),
             'fs_email_end' => '</fieldset>',
+            'unlock_uploads' => ['method' => 'unlockField', 'parameters' => ['staged_files']],
+            'unlock_remove' => ['method' => 'unlockField', 'parameters' => ['remove_files']],
+            'attachments' => $this->element('Marketing.campaign_attachments', compact('campaign', 'attachments')),
 
             'submit' => ['method' => 'submit', 'parameters' => [__d('marketing', 'Save')]],
             'form_end' => ['method' => 'end'],
@@ -84,4 +104,29 @@ echo $this->Lil->form([
     ],
 ], 'Marketing.Campaigns.edit');
 
-echo $this->element('Marketing.editor');
+echo $this->Form->create(null, [
+    'id' => 'campaign-upload', 'type' => 'file', 'url' => ['action' => 'upload'], 'hidden' => true,
+]);
+$this->Form->unlockField('uploads');
+$this->Form->unlockField('kind');
+echo $this->Form->end();
+echo $this->Html->script('Marketing.campaign-attachments', ['timestamp' => 'force']);
+echo $this->element('richtext_editor', [
+    'fieldId' => 'marketing-html', 'email' => true,
+    'uploadTools' => $this->element('Marketing.campaign_upload'),
+    'attachmentLabel' => __d('marketing', 'Add attachments'),
+]);
+?>
+<script>
+    (() => {
+        const audience = document.getElementById('marketing-audience');
+        function showAudience() {
+            const crm = audience.value === '1';
+            document.getElementById('marketing-subscriber-tags').hidden = crm;
+            document.getElementById('marketing-crm-help').hidden = !crm;
+        }
+        audience.addEventListener('change', showAudience);
+        window.addEventListener('pageshow', showAudience);
+        showAudience();
+    })();
+</script>

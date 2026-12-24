@@ -46,7 +46,7 @@ jQuery.fn.modalPopup = function(p_options) {
                         $this.options.onJson(html, $this);
                     }
                 } else {
-                    $("p", $this.dialog).html(html);
+                    $(".dialog-content", $this.dialog).html(html);
                     $("#modal-title", $this.dialog).html($this.options.title);
 
                     if ($this.options.processSubmit) {
@@ -102,7 +102,7 @@ jQuery.fn.modalPopup = function(p_options) {
                     }
                 } else {
                     // it's html
-                    $("p", $this.dialog).html(data);
+                    $(".dialog-content", $this.dialog).html(data);
 
                     var selectInputs = $("select", $this.dialog);
                     selectInputs.each(function() {
@@ -151,7 +151,7 @@ jQuery.fn.modalPopup = function(p_options) {
             $this.options.onClose($this.dialog, $this);
         }
 
-        $("p", $this.dialog).html("");
+        $(".dialog-content", $this.dialog).html("");
         $("#modal-title", $this.dialog).html("");
     }
 

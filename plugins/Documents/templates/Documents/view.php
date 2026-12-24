@@ -1,4 +1,5 @@
 <?php
+use App\Lib\HtmlSanitizer;
 use Cake\Core\Plugin;
 use Cake\Routing\Router;
 use Cake\Utility\Text;
@@ -342,11 +343,7 @@ if (!empty($links)) {
 }
 
 if (!empty($document->descript)) {
-    $descriptContent = $document->descript;
-    // Extract body content if full HTML document
-    if (preg_match('/<body[^>]*>(.*?)<\/body>/is', $descriptContent, $matches)) {
-        $descriptContent = $matches[1];
-    }
+    $descriptContent = HtmlSanitizer::clean($document->descript);
     $invoiceView['panels']['text_data'] = sprintf('<div id="invoice-descript-preview">%s</div>', $descriptContent);
 }
 

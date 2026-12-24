@@ -2,7 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var \Marketing\Model\Entity\MarketingSubscriber $subscriber
- * @var iterable<\Marketing\Model\Entity\MarketingMessage> $messages
+ * @var \Cake\Datasource\Paging\PaginatedInterface $messages
  */
 
 use Marketing\Model\Entity\MarketingMessage;
@@ -65,6 +65,7 @@ echo $this->Lil->panels([
         'campaigns' => ['lines' => [
             ['html' => '<h3>' . __d('marketing', 'Campaigns') . '</h3>'],
             $history,
+            $this->element('Marketing.paginator', ['results' => $messages]),
         ]],
     ],
 ], 'Marketing.Subscribers.view');

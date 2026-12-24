@@ -1,0 +1,223 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Arhint rich text\n"
+"Language: sl_SI\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Undo"
+msgstr "Razveljavi"
+
+msgid "Redo"
+msgstr "Ponovi"
+
+msgid "Paragraph"
+msgstr "Odstavek"
+
+msgid "Heading 1"
+msgstr "Naslov 1"
+
+msgid "Heading 2"
+msgstr "Naslov 2"
+
+msgid "Heading 3"
+msgstr "Naslov 3"
+
+msgid "Bold"
+msgstr "Krepko"
+
+msgid "Italic"
+msgstr "Ležeče"
+
+msgid "Underline"
+msgstr "Podčrtano"
+
+msgid "Clear formatting"
+msgstr "Odstrani oblikovanje"
+
+msgid "Align left"
+msgstr "Poravnaj levo"
+
+msgid "Align center"
+msgstr "Poravnaj na sredino"
+
+msgid "Align right"
+msgstr "Poravnaj desno"
+
+msgid "Bulleted list"
+msgstr "Označeni seznam"
+
+msgid "Numbered list"
+msgstr "Oštevilčeni seznam"
+
+msgid "Quote"
+msgstr "Citat"
+
+msgid "Image"
+msgstr "Slika"
+
+msgid "Table"
+msgstr "Tabela"
+
+msgid "Horizontal line"
+msgstr "Vodoravna črta"
+
+msgid "Add row above"
+msgstr "Dodaj vrstico zgoraj"
+
+msgid "Add row below"
+msgstr "Dodaj vrstico spodaj"
+
+msgid "Delete row"
+msgstr "Izbriši vrstico"
+
+msgid "Add column to the left"
+msgstr "Dodaj stolpec levo"
+
+msgid "Add column to the right"
+msgstr "Dodaj stolpec desno"
+
+msgid "Delete column"
+msgstr "Izbriši stolpec"
+
+msgid "Toggle header row"
+msgstr "Preklopi naslovno vrstico"
+
+msgid "Merge cells"
+msgstr "Združi celice"
+
+msgid "Split cell"
+msgstr "Razdeli celico"
+
+msgid "Delete table"
+msgstr "Izbriši tabelo"
+
+msgid "Alternative text"
+msgstr "Nadomestno besedilo"
+
+msgid "Width (px)"
+msgstr "Širina (px)"
+
+msgid "Height (px)"
+msgstr "Višina (px)"
+
+msgid "Rows"
+msgstr "Vrstice"
+
+msgid "Columns"
+msgstr "Stolpci"
+
+msgid "Use an absolute URL."
+msgstr "Vnesite absoluten URL."
+
+msgid "Unsupported HTML and styles are removed when applying changes or saving."
+msgstr "Nepodprte oznake HTML in slogi se ob uporabi sprememb ali shranjevanju odstranijo."
+
+msgid "Table properties"
+msgstr "Lastnosti tabele"
+
+msgid "Cell properties"
+msgstr "Lastnosti celice"
+
+msgid "Width (px or %)"
+msgstr "Širina (px ali %)"
+
+msgid "Height (px or %)"
+msgstr "Višina (px ali %)"
+
+msgid "Border (px)"
+msgstr "Rob (px)"
+
+msgid "Cell spacing (px)"
+msgstr "Razmik med celicami (px)"
+
+msgid "Padding (px)"
+msgstr "Notranji odmik (px)"
+
+msgid "Background color"
+msgstr "Barva ozadja"
+
+msgid "Horizontal alignment"
+msgstr "Vodoravna poravnava"
+
+msgid "Vertical alignment"
+msgstr "Navpična poravnava"
+
+msgid "Default"
+msgstr "Privzeto"
+
+msgid "Left"
+msgstr "Levo"
+
+msgid "Right"
+msgstr "Desno"
+
+msgid "Center"
+msgstr "Na sredino"
+
+msgid "Top"
+msgstr "Zgoraj"
+
+msgid "Middle"
+msgstr "Na sredini"
+
+msgid "Bottom"
+msgstr "Spodaj"
+
+msgid "Border color"
+msgstr "Barva roba"
+
+msgid "Link"
+msgstr "Povezava"
+
+msgid "Remove link"
+msgstr "Odstrani povezavo"
+
+msgid "Edit HTML"
+msgstr "Uredi HTML"
+
+msgid "Text"
+msgstr "Besedilo"
+
+msgid "Cancel"
+msgstr "Prekliči"
+
+msgid "Insert"
+msgstr "Vstavi"
+
+msgid "Paragraph style"
+msgstr "Slog odstavka"
+
+msgid "Text formatting"
+msgstr "Oblikovanje besedila"
+
+msgid "Alignment"
+msgstr "Poravnava"
+
+msgid "Lists"
+msgstr "Seznami"
+
+msgid "Rows and columns"
+msgstr "Vrstice in stolpci"
+
+msgid "Superscript"
+msgstr "Nadpisano"
+
+msgid "Subscript"
+msgstr "Podpisano"
+
+msgid "Page break"
+msgstr "Prelom strani"
+
+msgid "Indent"
+msgstr "Povečaj zamik"
+
+msgid "Outdent"
+msgstr "Zmanjšaj zamik"
+
+msgid "Formatting"
+msgstr "Oblikovanje"
+
+msgid "Insert table"
+msgstr "Vstavi tabelo"

@@ -27,11 +27,11 @@ class TemplatesController extends AppController
         $search = trim((string)$this->getRequest()->getQuery('q', ''));
         $templates = $this->MarketingTemplates->find()
             ->where(['owner_id' => $this->ownerId()])
-            ->orderBy(['title' => 'ASC']);
+            ->orderBy(['title' => 'ASC', 'id' => 'ASC']);
         if ($search !== '') {
             $templates->where(['title LIKE' => '%' . addcslashes($search, '%_\\') . '%']);
         }
-        $templates = $templates->all();
+        $templates = $this->paginate($templates);
 
         $this->set(compact('templates'));
     }

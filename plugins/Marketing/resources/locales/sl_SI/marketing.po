@@ -789,3 +789,81 @@ msgstr "Število naročnikov z novo oznako: {0}."
 
 msgid "This is the link of a test e-mail. Nobody has been unsubscribed."
 msgstr "To je povezava iz testnega sporočila. Nihče ni bil odjavljen."
+
+msgid "CRM contacts (individuals)"
+msgstr "Kontakti CRM (fizične osebe)"
+
+msgid "Marketing subscribers"
+msgstr "Naročniki v Marketingu"
+
+msgid "Manage these contacts in CRM."
+msgstr "Kontakte urejate v CRM-ju."
+
+msgid "View CRM recipients"
+msgstr "Prikaži prejemnike iz CRM-ja"
+
+msgid "Only primary e-mail addresses are included. Inactive addresses are excluded."
+msgstr "Skupina vključuje samo primarne e-poštne naslove. Neaktivni naslovi so izključeni."
+
+msgid "Attachments"
+msgstr "Priponke"
+
+msgid "Remove"
+msgstr "Odstrani"
+
+msgid "Insert image"
+msgstr "Vstavi sliko"
+
+msgid "PDF, JPG, PNG, GIF, DOCX, XLSX or PPTX. Up to 10 files, 2 MB each and 6 MB in total."
+msgstr "PDF, JPG, PNG, GIF, DOCX, XLSX ali PPTX. Največ 10 datotek, do 2 MB na datoteko in 6 MB skupaj."
+
+msgid "Click a thumbnail or type {{cid:photo.png}}. Images used in the text are sent inline only."
+msgstr "Kliknite sličico ali vpišite {{cid:slika.png}}. Slike, vstavljene v besedilo, se ne pošljejo še kot običajne priponke."
+
+msgid "Invalid attachment."
+msgstr "Neveljavna priponka."
+
+msgid "Upload failed. Use up to 10 non-empty files, 2 MB each and 6 MB in total."
+msgstr "Nalaganje ni uspelo. Izberite največ 10 nepraznih datotek, do 2 MB na datoteko in 6 MB skupaj."
+
+msgid "Unsupported file type or invalid filename."
+msgstr "Nepodprta vrsta datoteke ali neveljavno ime datoteke."
+
+msgid "Attachment names must be unique."
+msgstr "Vsaka priponka mora imeti svoje ime."
+
+msgid "The file does not match its extension. Check {0}."
+msgstr "Vsebina datoteke se ne ujema s končnico. Preverite datoteko {0}."
+
+msgid "Cannot send. Check attachments and image references for {0}."
+msgstr "Pošiljanje ni mogoče. Preverite priponke in sklice na slike za {0}."
+
+msgid "Choose files"
+msgstr "Izberi datoteke"
+
+msgid "Automatic"
+msgstr "Samodejno"
+
+msgid "photo.png"
+msgstr "slika.png"
+
+msgid "Upload an image"
+msgstr "Naloži sliko"
+
+msgid "Image source"
+msgstr "Vir slike"
+
+msgid "Add attachments"
+msgstr "Dodaj priponke"
+
+msgid "Upload failed. Please try again."
+msgstr "Nalaganje ni uspelo. Poskusite znova."
+
+msgid "Uploading…"
+msgstr "Nalaganje …"
+
+msgid "Up to 10 files, 2 MB each and 6 MB in total."
+msgstr "Največ 10 datotek, do 2 MB na datoteko in 6 MB skupaj."
+
+msgid "Choose an image"
+msgstr "Izberi sliko"

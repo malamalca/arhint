@@ -22,7 +22,7 @@ class TagsController extends AppController
     public function index(): void
     {
         $search = trim((string)$this->getRequest()->getQuery('q', ''));
-        $this->set('tags', $this->MarketingTags->catalog($this->ownerId(), search: $search));
+        $this->set('tags', $this->paginate($this->MarketingTags->catalogQuery($this->ownerId(), search: $search)));
     }
 
     /**

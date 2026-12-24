@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Marketing\Lib;
 
 use Cake\Http\Client;
-use Cake\I18n\DateTime;
 use Cake\Log\Log;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Marketing\Model\Entity\MarketingMessage;
@@ -255,26 +254,13 @@ class Feedback
 
         /** @var \Marketing\Model\Table\MarketingSubscribersTable $Subscribers */
         $Subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
-        /** @var \Marketing\Model\Entity\MarketingSubscriber|null $subscriber */
-        $subscriber = $Subscribers->find()
-            ->where(['owner_id' => $this->provider->owner_id, 'email' => $email])
-            ->first();
-        if ($subscriber === null || $subscriber->status === $type) {
-            return 0;
-        }
-        // A complaint outranks a bounce; an unsubscribe does not undo either.
-        if ($subscriber->status === MarketingSubscriber::COMPLAINED) {
-            return 0;
-        }
-        if ($type === MarketingSubscriber::UNSUBSCRIBED && $subscriber->status !== MarketingSubscriber::SUBSCRIBED) {
-            return 0;
-        }
-        $subscriber->patch([
-            'status' => $type,
-            'status_changed' => DateTime::now(),
-            'status_reason' => mb_substr($reason, 0, 500),
-        ]);
+        $crm = $Messages->find()->innerJoinWith('Campaigns')->where([
+            'Campaigns.owner_id' => $this->provider->owner_id,
+            'MarketingMessages.provider_id' => $this->provider->id,
+            'MarketingMessages.email' => $email,
+            'MarketingMessages.contact_id IS NOT' => null,
+        ])->first() !== null;
 
-        return $Subscribers->save($subscriber) ? 1 : 0;
+        return (int)$Subscribers->suppress($this->provider->owner_id, $email, $type, $reason, $crm);
     }
 }

@@ -3,7 +3,7 @@
  * Sending providers, laid out like the travel orders list.
  *
  * @var \App\View\AppView $this
- * @var \Cake\Datasource\ResultSetInterface<\Marketing\Model\Entity\MarketingProvider> $providers
+ * @var \Cake\Datasource\Paging\PaginatedInterface $providers
  */
 
 use Marketing\Model\Entity\MarketingProvider;
@@ -76,15 +76,18 @@ echo $this->Lil->panels([
             sprintf(
                 '<a class="btn text active">%s<span class="badge">%d</span></a>',
                 h(__d('marketing', 'Providers')),
-                $providers->count(),
+                $providers->totalCount(),
             ) .
             '</div></div>',
         'rows' => ['params' => ['id' => 'panel-list'], 'lines' => $lines],
-        'footer' => ['params' => ['id' => 'panel-footer'], 'lines' => [sprintf(
-            '<small>%s</small>',
+        'footer' => ['params' => ['id' => 'panel-footer'], 'lines' => [
+            $this->element('Marketing.paginator', ['results' => $providers]),
+        ]],
+        'help' => sprintf(
+            '<p><small>%s</small></p>',
             __d('marketing', 'Campaigns without a provider are sent through the default provider, or through '
                 . 'the e-mail of the server (CakePHP) when there is none. Limits are counted per provider '
                 . 'from the messages sent in the last hour and day.'),
-        )]],
+        ),
     ],
 ], 'Marketing.Providers.index');

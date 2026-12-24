@@ -3,7 +3,7 @@
  * Campaigns with the progress of sending, laid out like the travel orders list.
  *
  * @var \App\View\AppView $this
- * @var iterable<\Marketing\Model\Entity\MarketingCampaign> $campaigns
+ * @var \Cake\Datasource\Paging\PaginatedInterface $campaigns
  * @var bool $archive
  * @var array<string, array<string, int>> $counts
  * @var \Marketing\Filter\CampaignsFilter $docFilter
@@ -15,6 +15,7 @@ use Marketing\Model\Entity\MarketingCampaign;
 use Marketing\Model\Entity\MarketingMessage;
 
 $query = $this->getRequest()->getQuery();
+unset($query['page']);
 $filterUrl = fn(string $field, ?string $value): array => ['?' => array_merge($query, [
     'q' => $docFilter->buildQuery($field, $value),
 ])];
@@ -120,11 +121,7 @@ $tableIndex = [
         ],
         'footer' => [
             'params' => ['id' => 'panel-footer'],
-            'lines' => [
-                '<ul class="paginator">' .
-                $this->Paginator->numbers(['first' => 1, 'last' => 1, 'modulus' => 3]) .
-                '</ul>',
-            ],
+            'lines' => [$this->element('Marketing.paginator', ['results' => $campaigns])],
         ],
     ],
 ];

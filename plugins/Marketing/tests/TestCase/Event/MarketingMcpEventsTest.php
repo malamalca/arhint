@@ -34,6 +34,7 @@ class MarketingMcpEventsTest extends TestCase
         'plugin.Marketing.MarketingTemplates',
         'plugin.Marketing.MarketingProviders',
         'plugin.Marketing.MarketingCampaigns',
+        'app.Attachments',
         'plugin.Marketing.MarketingTags',
         'plugin.Marketing.MarketingSubscribersTags',
         'plugin.Marketing.MarketingCampaignsTags',
@@ -299,6 +300,29 @@ class MarketingMcpEventsTest extends TestCase
         $id = ['id' => $created['data']['result']['id']];
         $this->assertFalse($this->callTool('delete_marketing_tag', $id + $write)['error']);
         $this->assertTrue($this->callTool('get_marketing_tag', $id)['error']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCrmAudienceNeverFallsBackToAllSubscribers(): void
+    {
+        $updated = $this->callTool('update_marketing_campaign', [
+            'id' => MARKETING_CAMPAIGN_1, 'crm_contacts' => true, 'dry_run' => false,
+        ]);
+        $this->assertFalse($updated['error'], $updated['text']);
+        $this->assertTrue($updated['data']['result']['crm_contacts']);
+        $this->assertSame([], $updated['data']['result']['tags']);
+        $this->assertSame(0, $updated['data']['result']['recipients_now']);
+        $tables = TableRegistry::getTableLocator();
+        $tables->get('Crm.ContactsEmails')->updateAll([
+            'contact_id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a42', 'email' => 'ana@example.com',
+        ], ['contact_id' => COMPANY_FIRST]);
+        $preview = $this->callTool('preview_marketing_campaign_recipients', ['campaign_id' => MARKETING_CAMPAIGN_1]);
+        $this->assertFalse($preview['error'], $preview['text']);
+        $this->assertSame(1, $preview['data']['total']);
+        $this->assertSame(MARKETING_SUBSCRIBER_1, $preview['data']['recipients'][0]['subscriber_id']);
+        $this->assertSame('Nahtigal Miha', $preview['data']['recipients'][0]['name']);
     }
 
     /**

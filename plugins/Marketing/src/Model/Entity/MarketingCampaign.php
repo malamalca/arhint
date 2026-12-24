@@ -21,6 +21,7 @@ use Marketing\Lib\Tags;
  * @property string|null $tags Form input only.
  * @property array<\Marketing\Model\Entity\MarketingTag> $marketing_tags
  * @property string $tag_match
+ * @property bool $crm_contacts
  * @property bool $track_clicks
  * @property string|null $content
  * @property string $status
@@ -54,6 +55,7 @@ class MarketingCampaign extends Entity
         'id' => false,
         'owner_id' => false,
         'marketing_tags' => false,
+        'attachments' => false,
         'status' => false,
         'template_body' => false,
         'template_styles' => false,
@@ -110,7 +112,7 @@ class MarketingCampaign extends Entity
     {
         return $this->extract([
             'subject', 'from_name', 'from_email', 'reply_to', 'template_id', 'provider_id', 'tag_match',
-            'track_clicks', 'content',
+            'crm_contacts', 'track_clicks', 'content',
         ]) + ['name' => __d('marketing', '{0} (copy)', $this->name), 'tags' => implode(', ', $this->tagList())];
     }
 

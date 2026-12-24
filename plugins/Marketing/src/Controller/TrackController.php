@@ -7,7 +7,6 @@ use App\Controller\AppController as BaseController;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
-use Cake\I18n\DateTime;
 use Cake\Log\Log;
 use Marketing\Lib\Tracking;
 use Marketing\Model\Entity\MarketingSubscriber;
@@ -106,7 +105,7 @@ class TrackController extends BaseController
         }
         /** @var \Marketing\Model\Entity\MarketingMessage|null $message */
         $message = $this->fetchTable('Marketing.MarketingMessages')->find()
-            ->contain(['Subscribers'])
+            ->contain(['Subscribers', 'Campaigns' => ['fields' => ['id', 'owner_id']]])
             ->where(['MarketingMessages.id' => $messageId])
             ->first();
         if ($message === null) {
@@ -116,17 +115,16 @@ class TrackController extends BaseController
         $done = false;
         if ($this->getRequest()->is('post')) {
             $subscriber = $message->subscriber;
-            if (
-                $subscriber && $subscriber->email === $message->email &&
-                $subscriber->status === MarketingSubscriber::SUBSCRIBED
-            ) {
-                $subscriber->patch([
-                    'status' => MarketingSubscriber::UNSUBSCRIBED,
-                    'status_changed' => DateTime::now(),
-                    'status_reason' => $this->getRequest()->getData('List-Unsubscribe') === 'One-Click'
-                        ? 'one-click' : 'link',
-                ]);
-                $this->fetchTable('Marketing.MarketingSubscribers')->saveOrFail($subscriber);
+            if ($message->campaign && ($message->contact_id || $subscriber?->email === $message->email)) {
+                /** @var \Marketing\Model\Table\MarketingSubscribersTable $subscribers */
+                $subscribers = $this->fetchTable('Marketing.MarketingSubscribers');
+                $subscribers->suppress(
+                    $message->campaign->owner_id,
+                    $message->email,
+                    MarketingSubscriber::UNSUBSCRIBED,
+                    $this->getRequest()->getData('List-Unsubscribe') === 'One-Click' ? 'one-click' : 'link',
+                    $message->contact_id !== null,
+                );
             }
             $done = true;
             // Mail clients that unsubscribe in one click only need a success status.

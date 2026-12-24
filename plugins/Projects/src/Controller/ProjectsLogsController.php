@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Projects\Controller;
 
+use App\Lib\HtmlSanitizer;
 use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use Cake\ORM\TableRegistry;
@@ -66,6 +67,9 @@ class ProjectsLogsController extends AppController
                 $requestData = (array)json_decode((string)$this->getRequest()->getBody(), true);
             }
 
+            if (is_string($requestData['descript'] ?? null)) {
+                $requestData['descript'] = HtmlSanitizer::clean($requestData['descript']);
+            }
             /** @var \App\Model\Entity\Log $log */
             $log = $logsTable->patchEntity($log, $requestData);
             $isJson = str_contains($this->getRequest()->getHeaderLine('Content-Type'), 'application/json')

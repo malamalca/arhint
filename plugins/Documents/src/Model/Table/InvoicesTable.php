@@ -139,6 +139,7 @@ class InvoicesTable extends Table
 
             ->notEmptyString('title')
 
+            ->scalar('descript')
             ->allowEmptyString('descript')
 
             ->add('dat_issue', 'valid', ['rule' => 'date'])
