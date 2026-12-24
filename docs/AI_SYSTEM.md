@@ -420,8 +420,11 @@ The worker health is tracked via a heartbeat file at `tmp/ai_jobs/worker_heartbe
 Document jobs read PDF pages with their filenames and page numbers, using OCR when a PDF
 has no text layer. Other supported text attachments are included as well. The model receives
 a separate document prompt to extract conditions, opinions, decisions and requests for corrections.
-The Slovenian summary groups drawing requirements, technical report requirements and other obligations
-and deadlines. It should preserve measurements, references, exceptions and source locations.
+The Slovenian summary starts with the decision and its impact. Short bullet lists cover drawing
+changes, technical report requirements, other obligations and deadlines, then any warnings.
+The job combines identical points across parts. It retains critical measurements, exceptions,
+deadline triggers and short source references. The document view also merges legacy risks and
+blockers into the warnings list.
 
 The 20,000 character limit applies to each request. The job combines all parts without a second
 summarization pass. It flags unreadable attachments and pages for manual review. If a model request

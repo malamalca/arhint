@@ -1,4 +1,5 @@
 <?php
+use App\Lib\DocumentAnalysis;
 use App\Lib\HtmlSanitizer;
 use Cake\Core\Plugin;
 use Cake\Routing\Router;
@@ -11,7 +12,7 @@ $invoiceView = [
         h($document->no),
         h($document->documents_counter->title),
         h($document->counter),
-        h($document->tpl_title)
+        h($document->tpl_title),
     ),
     'menu' => [
         'edit' => [
@@ -227,18 +228,11 @@ if (!empty($document->attachments)) {
 ////////////////////////////////////////////////////////////////////////////////////////////////
 // AI ANALYSIS
 if (!empty($aiAnalysis)) {
-    $aiList = function (?string $json): string {
-        $items = $json === null ? [] : (json_decode($json, true) ?: []);
-        $items = array_filter(array_map(
-            fn($item) => is_scalar($item) ? (string)$item : json_encode($item, JSON_UNESCAPED_UNICODE),
-            (array)$items,
-        ), fn($item) => $item !== '');
-        if ($items === []) {
-            return '';
-        }
-
-        return '<ul>' . implode('', array_map(fn($item) => '<li>' . h($item) . '</li>', $items)) . '</ul>';
-    };
+    $analysis = new DocumentAnalysis();
+    $analysis->addText((string)$aiAnalysis->summary);
+    foreach (['risks', 'blockers'] as $field) {
+        $analysis->add('warnings', (array)json_decode((string)$aiAnalysis->{$field}, true));
+    }
 
     $priorities = [
         1 => __d('documents', 'High'),
@@ -283,12 +277,17 @@ if (!empty($aiAnalysis)) {
             ? ' &middot; ' . h(__d('documents', 'Priority: {0}', $priorities[$aiAnalysis->priority]))
             : '',
     );
-    $aiHtml .= '<p>' . nl2br(h((string)$aiAnalysis->summary)) . '</p>';
-    foreach (['risks' => __d('documents', 'Risks'), 'blockers' => __d('documents', 'Blockers')] as $field => $label) {
-        $list = $aiList($aiAnalysis->{$field});
-        if ($list !== '') {
-            $aiHtml .= sprintf('<h4>%s</h4>%s', h($label), $list);
+    foreach ($analysis->sections() as $key => $items) {
+        $aiHtml .= '<h4>' . h(DocumentAnalysis::HEADINGS[$key]) . '</h4>';
+        if ($key === 'summary') {
+            $aiHtml .= '<p>' . implode('<br>', array_map(fn($line) => h($line), $items)) . '</p>';
+            continue;
         }
+        $aiHtml .= '<ul>';
+        foreach ($items as $item) {
+            $aiHtml .= '<li>' . h($item) . '</li>';
+        }
+        $aiHtml .= '</ul>';
     }
     $aiHtml .= '</div></details>';
 
@@ -323,7 +322,7 @@ if (!empty($links)) {
                     'controller' => $linked['controller'],
                     'action' => 'view',
                     $linkedDocument->id,
-                ]
+                ],
             ),
             $this->Html->link(
                 $this->Html->image('/documents/img/remove.gif'),

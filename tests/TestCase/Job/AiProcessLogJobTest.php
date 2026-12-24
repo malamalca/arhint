@@ -269,10 +269,12 @@ class AiProcessLogJobTest extends TestCase
                 $requests[] = json_decode($payload, true)['messages'];
 
                 return json_encode([
-                    'summary' => 'Zahteva ' . count($requests) . str_repeat('ž', 12000),
+                    'summary' => 'Prejeto soglasje.',
+                    'drawings' => ['Zahteva ' . count($requests) . str_repeat('ž', 12000)],
+                    'report' => ['Utemelji izračun.'],
+                    'other' => ['Rok 15 dni od vročitve.'],
                     'priority' => count($requests) === 2 ? 'high' : 'low',
-                    'risks' => ['Tveganje ' . count($requests)],
-                    'blockers' => [],
+                    'warnings' => ['Manjka podpis.'],
                 ], JSON_THROW_ON_ERROR);
             });
 
@@ -301,7 +303,15 @@ class AiProcessLogJobTest extends TestCase
         $this->assertStringContainsString('Zahteva 3', $row->summary);
         $this->assertGreaterThan(65535, strlen($row->summary));
         $this->assertSame(1, $row->priority);
-        $this->assertCount(3, json_decode($row->risks, true));
+        $this->assertSame(1, substr_count($row->summary, 'Povzetek:'));
+        $this->assertSame(1, substr_count($row->summary, 'Prejeto soglasje.'));
+        $this->assertSame(1, substr_count($row->summary, 'Zahteve za grafične prikaze:'));
+        $this->assertStringContainsString("Zahteve za tehnično poročilo:\n- Utemelji izračun.", $row->summary);
+        $this->assertStringContainsString("Druge zahteve in roki:\n- Rok 15 dni od vročitve.", $row->summary);
+        $this->assertStringContainsString("Opozorila:\n- Manjka podpis.", $row->summary);
+        $this->assertSame(1, substr_count($row->summary, 'Manjka podpis.'));
+        $this->assertStringNotContainsString('Del 1/', $row->summary);
+        $this->assertStringNotContainsString('"blockers"', $requests[0][0]['content']);
         $this->assertNotNull($attachments->get($id)->ai_processed);
     }
 

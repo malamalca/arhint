@@ -148,9 +148,11 @@ class DocumentsControllerTest extends TestCase
         try {
             $table->saveOrFail($table->newEntity([
                 'event_id' => $documentId,
-                'summary' => 'Contract extension request',
+                'summary' => "Povzetek:\nContract extension request\n\nZahteve za grafične prikaze:\n"
+                    . "Kotiraj odmik.\nOznači jašek.\n\nZahteve za tehnično poročilo:\n- Preveri padec.\n"
+                    . "Druge zahteve in roki:\n• 15. 3. 2027 oddaj vlogo.\nOpozorila:\n- Deadline is tight",
                 'risks' => json_encode(['Deadline is tight']),
-                'blockers' => json_encode(['Missing signature']),
+                'blockers' => json_encode(['Deadline is tight', 'Missing signature', '<script>danger()</script>']),
                 'priority' => 1,
             ]));
 
@@ -158,9 +160,14 @@ class DocumentsControllerTest extends TestCase
             $this->get('/documents/documents/view/' . $documentId);
             $this->assertResponseOk();
             $this->assertResponseContains('document-ai-analysis');
-            $this->assertResponseContains('Contract extension request');
-            $this->assertResponseContains('Deadline is tight');
-            $this->assertResponseContains('Missing signature');
+            $this->assertResponseContains('<h4>Povzetek:</h4><p>Contract extension request</p>');
+            $this->assertResponseContains('<h4>Zahteve za grafične prikaze:</h4><ul>'
+                . '<li>Kotiraj odmik.</li><li>Označi jašek.</li></ul>');
+            $this->assertResponseContains('<h4>Zahteve za tehnično poročilo:</h4><ul><li>Preveri padec.</li>');
+            $this->assertResponseContains('<h4>Druge zahteve in roki:</h4><ul><li>15. 3. 2027 oddaj vlogo.</li>');
+            $this->assertResponseContains('<h4>Opozorila:</h4><ul><li>Deadline is tight</li>'
+                . '<li>Missing signature</li><li>&lt;script&gt;danger()&lt;/script&gt;</li></ul>');
+            $this->assertResponseNotContains('<script>danger()</script>');
         } finally {
             $table->deleteAll(['event_id' => $documentId]);
         }

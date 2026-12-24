@@ -1669,14 +1669,6 @@ msgstr "Analizirano {0}"
 msgid "Priority: {0}"
 msgstr "Prednost: {0}"
 
-#: plugins/Documents/templates/Documents/view.php:286
-msgid "Risks"
-msgstr "Tveganja"
-
-#: plugins/Documents/templates/Documents/view.php:286
-msgid "Blockers"
-msgstr "Ovire"
-
 #: plugins/Documents/templates/Documents/view.php:300
 #: plugins/Documents/templates/Invoices/view.php:618
 #: plugins/Documents/templates/TravelOrders/view.php:490
