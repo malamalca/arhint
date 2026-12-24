@@ -3,12 +3,15 @@ declare(strict_types=1);
 
 namespace Projects\Test\TestCase\Event;
 
+use App\Mcp\Exception\ToolException;
 use App\Mcp\McpContext;
 use App\Model\Entity\McpGrant;
 use App\Model\Entity\User;
 use App\Service\McpAccess;
 use ArrayObject;
+use Authorization\AuthorizationService;
 use Authorization\AuthorizationServiceInterface;
+use Authorization\Policy\OrmResolver;
 use Cake\Event\Event;
 use Cake\Event\EventManager;
 use Cake\ORM\TableRegistry;
@@ -16,7 +19,6 @@ use Cake\TestSuite\TestCase;
 use Projects\Event\ProjectsAIToolsEvents;
 use Projects\Event\ProjectsMcpEvents;
 use Projects\Lib\KnowledgeBase\KbDocument;
-use Projects\Lib\KnowledgeBase\KbService;
 
 /**
  * Projects\Event\ProjectsAIToolsEvents Test Case
@@ -30,6 +32,7 @@ class ProjectsAIToolsEventsTest extends TestCase
         'plugin.Projects.Projects',
         'plugin.Projects.ProjectsMilestones',
         'plugin.Projects.ProjectsTasks',
+        'plugin.Projects.ProjectsTasksComments',
         'plugin.Projects.ProjectsWorkhours',
         'plugin.Projects.ProjectsUsers',
         'plugin.Projects.ProjectsKbRevisions',
@@ -547,6 +550,8 @@ class ProjectsAIToolsEventsTest extends TestCase
             }
             $result = json_decode($tool->run($withSummaries, $context), true);
             $this->assertSame('Odmik 3,00 m', $result['documents'][0]['summary']);
+            $nextPage = json_decode($tool->run($withSummaries + ['page' => 2], $context), true);
+            $this->assertSame([], $nextPage['documents']);
             $this->assertSame($plain['documents'][0]['view_url'], $result['documents'][0]['view_url']);
             $this->assertSame($plain, json_decode($tool->run($args + ['include_summaries' => false], $context), true));
 
@@ -818,31 +823,93 @@ class ProjectsAIToolsEventsTest extends TestCase
         $this->assertSame('Opis projekta', $project->toAIArray()['descript']);
     }
 
-    public function testUpdateProjectOfKnowledgeBaseAppendsNoteAndRefusesReplace(): void
+    public function testMcpOverviewPreviewCommitAndLateAnalysis(): void
+    {
+        $this->user->setAuthorization(new AuthorizationService(new OrmResolver()));
+        $locator = TableRegistry::getTableLocator();
+        $locator->get('Documents.Documents')->updateAll(['project_id' => self::PROJECT_1], ['id' => self::DOCUMENT]);
+        $tools = new ArrayObject();
+        (new ProjectsMcpEvents())->mcpTools(new Event('App.Mcp.tools'), $tools);
+        $read = array_find($tools->getArrayCopy(), fn($tool) => $tool->name() === 'get_project_knowledge_base');
+        $write = array_find($tools->getArrayCopy(), fn($tool) => $tool->name() === 'update_project_knowledge_base');
+        $grant = new McpGrant();
+        $grant->set('scope', McpGrant::SCOPE_WRITE, ['guard' => false]);
+        $context = new McpContext(new McpAccess($grant, $this->user));
+        $id = ['project_id' => self::PROJECT_1];
+        $get = fn() => json_decode($read->run($id, $context), true);
+        $initial = $get();
+        $this->assertSame(['unreviewed'], $initial['pending_changes']);
+        $args = $id + [
+            'expected_version' => $initial['version'],
+            'source_version' => $initial['source_version'],
+            'operations' => [
+                ['op' => 'set_section', 'section' => 'status', 'text' => 'Čakamo na mnenje'],
+                ['op' => 'set_section', 'section' => 'next_steps', 'text' => '- Preveri odmik'],
+                ['op' => 'add_item', 'section' => 'deadlines', 'text' => 'Vloga', 'date' => '2020-01-01',
+                    'src' => ['document:' . self::DOCUMENT]],
+            ],
+        ];
+        $invalid = $args;
+        $invalid['operations'][] = ['op' => 'set_section', 'section' => 'notes', 'text' => 'Staro'];
+        foreach ([true, false] as $previewOnly) {
+            try {
+                $write->run($invalid + ['dry_run' => $previewOnly], $context);
+                $this->fail('Invalid operation was accepted.');
+            } catch (ToolException $e) {
+                $this->assertStringContainsString('notes', $e->getMessage());
+            }
+            $this->assertSame($initial, $get());
+        }
+        $preview = json_decode($write->run($args, $context), true);
+        $this->assertTrue($preview['dry_run']);
+        $this->assertStringContainsString('Naslednji koraki', $preview['result']['overview']);
+        $this->assertSame($initial, $get());
+
+        $args['dry_run'] = false;
+        $write->run($args, $context);
+        $current = $get();
+        $this->assertSame(1, $current['version']);
+        $this->assertSame([], $current['pending_changes']);
+        $this->assertTrue($current['sections']['deadlines'][0]['overdue']);
+        $this->assertSame(['document:' . self::DOCUMENT], $current['sections']['deadlines'][0]['src']);
+        $this->assertSame('- Preveri odmik', $current['sections']['next_steps']);
+        $locator->get('Projects.Projects')->updateAll(['kb_synced' => '2019-12-31 12:00:00'], ['id' => self::PROJECT_1]);
+        $this->assertContains('deadlines', $get()['pending_changes']);
+        $analyses = $locator->get('LogsAnalysis');
+        $analyses->saveOrFail($analyses->newEntity(['event_id' => self::DOCUMENT, 'summary' => 'Odmik 3 m']));
+        $this->assertContains('analyses', $get()['pending_changes']);
+        $args['expected_version'] = $current['version'];
+        $args['source_version'] = $current['source_version'];
+        $this->expectException(ToolException::class);
+        $this->expectExceptionMessage('sources changed');
+        $write->run($args, $context);
+    }
+
+    /**
+     * @return void
+     */
+    public function testMcpOverviewDeniesNonMember(): void
+    {
+        $user = TableRegistry::getTableLocator()->get('Users')->get(USER_COMMON);
+        $user->setAuthorization(new AuthorizationService(new OrmResolver()));
+        $context = new McpContext(new McpAccess(new McpGrant(), $user));
+        $tools = new ArrayObject();
+        (new ProjectsMcpEvents())->mcpTools(new Event('App.Mcp.tools'), $tools);
+        $read = array_find($tools->getArrayCopy(), fn($tool) => $tool->name() === 'get_project_knowledge_base');
+        $this->expectException(ToolException::class);
+        $this->expectExceptionMessage('access denied');
+        $read->run(['project_id' => self::PROJECT_1], $context);
+    }
+
+    public function testUpdateProjectCannotBypassKnowledgeBase(): void
     {
         $table = TableRegistry::getTableLocator()->get('Projects.Projects');
-        $table->updateAll(['descript' => 'Opis', 'kb_format' => 0], ['id' => self::PROJECT_1]);
-        (new KbService())->migrateLegacy(self::PROJECT_1);
-
-        $args = ['id' => self::PROJECT_1, 'descript' => 'Prva opomba', 'mode' => 'append'];
-        $event = $this->makeEvent('Projects.update_project', $args);
-        $this->listener->aiAssistantExecuteTool($event, 'Projects.update_project', $args);
-        $this->assertArrayNotHasKey('error', $event->getResult());
-
-        $args = ['id' => self::PROJECT_1, 'descript' => 'Druga opomba', 'mode' => 'append'];
-        $event = $this->makeEvent('Projects.update_project', $args);
-        $this->listener->aiAssistantExecuteTool($event, 'Projects.update_project', $args);
-        $this->assertArrayNotHasKey('error', $event->getResult());
-
-        $doc = KbDocument::parse((string)$table->get(self::PROJECT_1)->descript);
-        $this->assertSame('Opis', $doc->text('description'));
-        $this->assertSame("Prva opomba
-Druga opomba", $doc->text('notes'));
-
-        $args = ['id' => self::PROJECT_1, 'descript' => 'Prepis', 'mode' => 'replace'];
-        $event = $this->makeEvent('Projects.update_project', $args);
-        $this->listener->aiAssistantExecuteTool($event, 'Projects.update_project', $args);
-        $this->assertArrayHasKey('error', $event->getResult());
-        $this->assertSame($doc->text('notes'), KbDocument::parse((string)$table->get(self::PROJECT_1)->descript)->text('notes'));
+        $markdown = KbDocument::empty()->toMarkdown();
+        $table->updateAll(['descript' => $markdown, 'kb_format' => 1], ['id' => self::PROJECT_1]);
+        foreach (['append', 'replace'] as $mode) {
+            $args = ['id' => self::PROJECT_1, 'descript' => 'Prepis', 'mode' => $mode];
+            $this->assertArrayHasKey('error', $this->runTool('Projects.update_project', $args));
+        }
+        $this->assertSame($markdown, $table->get(self::PROJECT_1)->descript);
     }
 }

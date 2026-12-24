@@ -33,7 +33,6 @@ class KbDocumentTest extends TestCase
         $doc->addItem('warnings', 'Manjka geomehansko poročilo', ['severity' => 'high', 'src' => ['log:6b1e']]);
         $doc->addItem('deadlines', 'Dopolnitev vloge', ['date' => '2026-11-15', 'src' => ['authority_event:a1']]);
         $doc->addItem('open_questions', 'Kdo plača priključek?');
-        $doc->addChangelog('25.10.2026 14:30 · AI (paket): dodan rok');
 
         $markdown = $doc->toMarkdown();
         $parsed = KbDocument::parse($markdown);
@@ -47,7 +46,6 @@ class KbDocumentTest extends TestCase
         $deadline = $parsed->items('deadlines')[0];
         $this->assertSame('2026-11-15', $deadline->date);
         $this->assertSame('Dopolnitev vloge', $deadline->text);
-        $this->assertSame(['25.10.2026 14:30 · AI (paket): dodan rok'], $parsed->changelog());
     }
 
     /**
@@ -89,7 +87,7 @@ class KbDocumentTest extends TestCase
     /**
      * @return void
      */
-    public function testHandAddedBulletGetsAnIdAndStrayTextGoesToNotes(): void
+    public function testLegacyBulletGetsAnId(): void
     {
         $markdown = KbDocument::empty()->toMarkdown();
         $markdown = str_replace(
@@ -105,29 +103,23 @@ class KbDocumentTest extends TestCase
         $this->assertCount(1, $warnings);
         $this->assertSame('Ročno dodano opozorilo', $warnings[0]->text);
         $this->assertMatchesRegularExpression('/^w-[0-9a-f]{4}$/', $warnings[0]->id);
-        $this->assertStringContainsString('Pojasnilo brez alineje', $parsed->text('notes'));
-        $this->assertStringContainsString('Besedilo izven poglavij', $parsed->text('notes'));
     }
 
     /**
      * @return void
      */
-    public function testTocAndChangelogAreGenerated(): void
+    public function testRetiredSectionsAreReplacedByNextSteps(): void
     {
         $doc = KbDocument::empty();
-        $doc->addItem('warnings', 'A');
-        $doc->addItem('warnings', 'B');
-        $closed = $doc->addItem('warnings', 'C');
-        $closed->status = 'resolved';
-
-        $markdown = $doc->toMarkdown();
-        $this->assertStringContainsString('- [Opozorila](#kb-opozorila) (2 odprtih)', $markdown);
-
-        for ($i = 1; $i <= 60; $i++) {
-            $doc->addChangelog("vnos $i");
+        $doc->setText('next_steps', '- Preveri odmik');
+        $old = $doc->toMarkdown();
+        foreach (['toc', 'changelog', 'notes', 'description', 'parties', 'procedures', 'documents'] as $id) {
+            $old .= "<!-- kb:section id=$id -->\nStaro\n<!-- /kb:section -->\n";
         }
-        $this->assertCount(50, $doc->changelog());
-        $this->assertSame('vnos 60', $doc->changelog()[0]);
+        $parsed = KbDocument::parse($old);
+        $this->assertCount(7, KbDocument::SECTIONS);
+        $this->assertSame($doc->toMarkdown(), $parsed->toMarkdown());
+        $this->assertSame("## Naslednji koraki\n- Preveri odmik\n", $parsed->toDisplayMarkdown());
     }
 
     /**
@@ -149,25 +141,10 @@ class KbDocumentTest extends TestCase
     /**
      * @return void
      */
-    public function testLegacyDescriptionBecomesDescriptionSection(): void
-    {
-        $doc = KbDocument::fromLegacy("  Stara stanovanjska hiša.\n\nVeč vrstic.  ");
-
-        $this->assertSame("Stara stanovanjska hiša.\n\nVeč vrstic.", $doc->text('description'));
-        $this->assertFalse(KbDocument::isKnowledgeBase('Stara stanovanjska hiša.'));
-    }
-
-    /**
-     * @return void
-     */
     public function testUnknownSectionIsKept(): void
     {
         $markdown = KbDocument::empty()->toMarkdown();
-        $markdown = str_replace(
-            '<!-- kb:section id=changelog -->',
-            "<!-- kb:section id=extra -->\n## Dodatno\nvsebina\n<!-- /kb:section -->\n\n<!-- kb:section id=changelog -->",
-            $markdown,
-        );
+        $markdown .= "<!-- kb:section id=extra -->\n## Dodatno\nvsebina\n<!-- /kb:section -->";
 
         $parsed = KbDocument::parse($markdown);
 

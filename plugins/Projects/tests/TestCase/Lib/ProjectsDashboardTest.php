@@ -119,11 +119,14 @@ class ProjectsDashboardTest extends TestCase
         $doc = KbDocument::empty();
         $doc->setText('status', 'Čakamo na <i>gradbeno</i> dovoljenje.');
         $doc->setText('summary', 'Dolg povzetek projekta.');
+        $doc->setText('next_steps', "- Preveri pogoje\n- Pripravi dopolnitev");
         $project = new Project(['id' => '4dd53305-9715-4be4-b169-20defe113d2a', 'no' => '1', 'title' => 'P', 'descript' => $doc->toMarkdown()]);
 
         $html = ProjectsDashboard::card($project, '', new Date('2026-11-01'));
 
         $this->assertStringContainsString('>Čakamo na gradbeno dovoljenje.</p>', $html);
+        $this->assertStringContainsString('Preveri pogoje', $html);
+        $this->assertStringNotContainsString('Pripravi dopolnitev', $html);
         $this->assertStringNotContainsString('Dolg povzetek', $html);
     }
 

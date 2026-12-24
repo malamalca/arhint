@@ -84,7 +84,7 @@ class KbDiffTest extends TestCase
     /**
      * @return void
      */
-    public function testRendererLinksTocToHeadingsAndStripsHtml(): void
+    public function testRendererKeepsHeadingsAndStripsHtml(): void
     {
         $doc = KbDocument::empty();
         $doc->setText('summary', 'Pozor <script>alert(1)</script> besedilo');
@@ -93,7 +93,7 @@ class KbDiffTest extends TestCase
         $html = (new KbRenderer())->render($doc);
 
         $this->assertStringContainsString('<h2 id="kb-opozorila">Opozorila</h2>', $html);
-        $this->assertStringContainsString('href="#kb-opozorila"', $html);
+        $this->assertStringNotContainsString('Kazalo', $html);
         $this->assertStringNotContainsString('<script>', $html);
     }
 }

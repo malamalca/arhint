@@ -11,7 +11,7 @@ use Projects\Lib\KnowledgeBase\KbOperationApplier;
 use Projects\Lib\KnowledgeBase\KbService;
 
 /**
- * Knowledge base on the project pages: reading, hand editing, history and return to a version.
+ * Knowledge base on the project pages: reading, editing protection, history and return to a version.
  */
 class ProjectsKnowledgeBaseControllerTest extends TestCase
 {
@@ -55,7 +55,7 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
         (new KbService())->apply(
             self::PROJECT,
             [['op' => 'add_item', 'section' => 'warnings', 'severity' => 'high', 'text' => $text]],
-            KbOperationApplier::BATCH,
+            KbOperationApplier::MCP,
         );
     }
 
@@ -96,7 +96,7 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
     /**
      * @return void
      */
-    public function testEditShowsVersionOfKnowledgeBase(): void
+    public function testEditHidesMcpOverview(): void
     {
         $this->addWarning('Manjka PGD');
         $this->login(USER_ADMIN);
@@ -104,15 +104,15 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
         $this->get('/projects/projects/edit/' . self::PROJECT);
 
         $this->assertResponseOk();
-        $this->assertResponseContains('name="kb_version"');
-        $this->assertResponseContains('value="2"');
-        $this->assertResponseContains('kb:item');
+        $this->assertResponseNotContains('name="kb_version"');
+        $this->assertResponseNotContains('name="descript"');
+        $this->assertResponseNotContains('kb:item');
     }
 
     /**
      * @return void
      */
-    public function testEditSavesDescriptionAsKnowledgeBase(): void
+    public function testEditPreservesLegacyDescription(): void
     {
         $this->login(USER_ADMIN);
         $this->enableSecurityToken();
@@ -122,8 +122,8 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
 
         $this->assertRedirect(['action' => 'view', self::PROJECT]);
         $project = $this->project();
-        $this->assertSame(1, $project->kb_format);
-        $this->assertSame('Nov opis projekta', KbDocument::parse($project->descript)->text('description'));
+        $this->assertSame(0, (int)$project->kb_format);
+        $this->assertSame('Nov opis projekta', $project->descript);
     }
 
     /**
@@ -140,32 +140,8 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
 
         $this->assertRedirect(['action' => 'view', self::PROJECT]);
         $project = $this->project();
-        $this->assertSame(2, $project->kb_version);
+        $this->assertSame(1, $project->kb_version);
         $this->assertCount(1, KbDocument::parse($project->descript)->items('warnings'));
-    }
-
-    /**
-     * @return void
-     */
-    public function testEditRefusesOutdatedFormAndKeepsTypedText(): void
-    {
-        $this->addWarning('Manjka PGD');
-        $this->login(USER_ADMIN);
-        $this->enableSecurityToken();
-        $this->enableCsrfToken();
-        $before = $this->project()->descript;
-
-        $data = $this->formData('Moj stari obrazec', 0);
-        $data['title'] = 'Spremenjen naslov';
-        $this->post('/projects/projects/edit/' . self::PROJECT, $data);
-
-        $this->assertResponseOk();
-        $this->assertResponseContains('Moj stari obrazec');
-        // The form now carries the current version, but nothing was saved.
-        $this->assertResponseContains('value="2"');
-        $project = $this->project();
-        $this->assertSame($before, $project->descript);
-        $this->assertSame('First Project Title', $project->title);
     }
 
     /**
@@ -178,9 +154,9 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
 
         $this->get('/projects/projects/history/' . self::PROJECT);
         $this->assertResponseOk();
-        $this->assertResponseContains('AI');
+        $this->assertResponseContains('MCP');
 
-        $this->get('/projects/projects/history/' . self::PROJECT . '?version=2');
+        $this->get('/projects/projects/history/' . self::PROJECT . '?version=1');
         $this->assertResponseOk();
         $this->assertResponseContains('Manjka PGD');
         $this->assertResponseContains('+ ');
@@ -205,7 +181,7 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
     {
         $this->addWarning('Prvo');
         $revisions = TableRegistry::getTableLocator()->get('Projects.ProjectsKbRevisions');
-        $first = $revisions->find()->where(['version' => 2])->firstOrFail();
+        $first = $revisions->find()->where(['version' => 1])->firstOrFail();
         $this->addWarning('Drugo');
         $this->login(USER_ADMIN);
         $this->enableSecurityToken();
@@ -236,6 +212,6 @@ class ProjectsKnowledgeBaseControllerTest extends TestCase
         $this->enableCsrfToken();
         $this->post('/projects/projects/revert/' . $first->id);
         $this->assertResponseError();
-        $this->assertSame(2, $this->project()->kb_version);
+        $this->assertSame(1, $this->project()->kb_version);
     }
 }

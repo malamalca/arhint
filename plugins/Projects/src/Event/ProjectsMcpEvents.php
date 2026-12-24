@@ -7,6 +7,7 @@ use App\Mcp\Tool\DefinesAiBackedToolsTrait;
 use ArrayObject;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
+use Projects\Mcp\KnowledgeBaseTools;
 
 /**
  * Tools of the MCP server for projects: the project, its tasks and milestones, activity log and work hours.
@@ -66,6 +67,7 @@ class ProjectsMcpEvents implements EventListenerInterface
         $text = fn(string $what): array => ['type' => 'string', 'description' => $what];
 
         $definitions = [
+            ...(new KnowledgeBaseTools())->definitions(),
             $this->read(
                 'search_projects',
                 'Projects.search_projects',
@@ -91,9 +93,8 @@ class ProjectsMcpEvents implements EventListenerInterface
                 'update_project',
                 'Projects.update_project',
                 'Update project description',
-                'Writes text into the description field of a project (Markdown, tables allowed). To change '
-                . 'a part of the old text read it with get_project and send the whole new text with mode '
-                . '"replace"; "append" adds after it.',
+                'Edit a legacy project description in Markdown. For converted projects use '
+                . 'get_project_knowledge_base and update_project_knowledge_base.',
                 [
                     'id' => $id('Project id (or its number or title).'),
                     'descript' => $text('Text of the description.'),
@@ -282,6 +283,8 @@ class ProjectsMcpEvents implements EventListenerInterface
                 . 'Use include_summaries for project requirements. Verify details with read_attachment.',
                 [
                     'project_id' => $id('Project id.'),
+                    'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+                    'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 50],
                     'include_summaries' => [
                         'type' => 'boolean',
                         'default' => false,

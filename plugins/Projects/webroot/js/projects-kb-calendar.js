@@ -1,6 +1,4 @@
 // Deadlines of the knowledge base in the personal calendar (templates/Projects/view.php).
-// The links are rendered empty by KbRenderer::render() and filled here, so that the HTML that comes back from the
-// conversation (projects-kb-chat.js) works the same way.
 $(function () {
     var $content = $('#ProjectKbContent');
     if (!$content.length || !$content.data('calendar-url')) return;

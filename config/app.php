@@ -73,14 +73,6 @@ return [
         ],
     ],
 
-    /*
-     * Dav configuration
-     *
-     * - salt - A random string used in security hashing methods.
-     *   The salt value is also used as the encryption key.
-     *   You should treat it as extremely sensitive data.
-     * - cookieKey - A radnom string used for cookie auth hashing.
-     */
     'Dav' => [
         'baseUrl' => '/dav/',
     ],
@@ -91,24 +83,11 @@ return [
      * - salt - A random string used in security hashing methods.
      *   The salt value is also used as the encryption key.
      *   You should treat it as extremely sensitive data.
-     * - cookieKey - A radnom string used for cookie auth hashing.
+     * - cookieKey - Key for encrypting the remember-me cookie.
      */
     'Security' => [
         'salt' => null,
         'cookieKey' => null,
-    ],
-
-    /*
-     * Apply timestamps with the last modified time to static assets (js, css, images).
-     * Will append a querystring parameter containing the time the file was modified.
-     * This is useful for busting browser caches.
-     *
-     * Set to true to apply timestamps when debug is true. Set to 'force' to always
-     * enable timestamping regardless of debug value.
-     */
-    'Asset' => [
-        //'timestamp' => true,
-        // 'cacheTime' => '+1 year'
     ],
 
     /*
@@ -118,15 +97,6 @@ return [
         'default' => [
             'className' => FileEngine::class,
             'path' => CACHE,
-            'url' => null,
-        ],
-
-        'imap-emails' => [
-            'className' => FileEngine::class,
-            'prefix' => 'imap_emails_',
-            'path' => CACHE . 'emails' . DS,
-            'serialize' => true,
-            'duration' => '+5 minutes',
             'url' => null,
         ],
 
@@ -252,11 +222,6 @@ return [
             'host' => 'localhost',
             'port' => 25,
             'timeout' => 30,
-            /*
-             * It is recommended to set these options through your environment or app_local.php
-             */
-            //'username' => null,
-            //'password' => null,
             'client' => null,
             'tls' => false,
             'url' => null,

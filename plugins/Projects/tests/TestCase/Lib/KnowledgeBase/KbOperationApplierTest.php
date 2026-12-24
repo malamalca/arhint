@@ -29,7 +29,7 @@ class KbOperationApplierTest extends TestCase
 
         $result = $this->applier->apply($doc, [
             ['op' => 'set_section', 'section' => 'status', 'text' => "  Čakamo na\n gradbeno   dovoljenje.  "],
-        ], KbOperationApplier::BATCH);
+        ]);
         $this->assertSame(1, $result->applied);
         $this->assertSame('Čakamo na gradbeno dovoljenje.', $doc->text('status'));
 
@@ -37,7 +37,7 @@ class KbOperationApplierTest extends TestCase
             ['op' => 'set_section', 'section' => 'status', 'text' => str_repeat('x', 181)],
             ['op' => 'set_section', 'section' => 'status', 'text' => '  '],
             ['op' => 'append_section', 'section' => 'status', 'text' => 'še'],
-        ], KbOperationApplier::BATCH);
+        ]);
         $this->assertSame(0, $result->applied);
         $this->assertCount(3, $result->rejected);
         $this->assertStringContainsString('predolgo', $result->rejected[0]);
@@ -45,7 +45,7 @@ class KbOperationApplierTest extends TestCase
 
         $result = $this->applier->apply($doc, [
             ['op' => 'set_section', 'section' => 'status', 'text' => str_repeat('č', 180)],
-        ], KbOperationApplier::BATCH);
+        ]);
         $this->assertSame(1, $result->applied);
     }
 
@@ -73,7 +73,7 @@ class KbOperationApplierTest extends TestCase
         $result = $this->applier->apply($doc, [
             ['op' => 'add_item', 'section' => 'deadlines', 'date' => '2026-11-15', 'text' => 'Dopolnitev', 'src' => ['log:1']],
             ['op' => 'add_item', 'section' => 'warnings', 'severity' => 'high', 'text' => 'Manjka PGD'],
-        ], KbOperationApplier::BATCH);
+        ]);
 
         $this->assertSame(2, $result->applied);
         $this->assertSame([], $result->rejected);
@@ -84,7 +84,7 @@ class KbOperationApplierTest extends TestCase
             ['op' => 'update_item', 'id' => $deadline->id, 'date' => '2026-11-20'],
             ['op' => 'resolve_item', 'id' => $warning->id, 'note' => 'PGD prejet'],
             ['op' => 'resolve_item', 'id' => $deadline->id],
-        ], KbOperationApplier::BATCH);
+        ]);
 
         $this->assertSame(3, $result->applied);
         $this->assertSame('2026-11-20', $deadline->date);
@@ -96,45 +96,33 @@ class KbOperationApplierTest extends TestCase
     /**
      * @return void
      */
-    public function testBatchCannotRemoveOrTouchUserSections(): void
+    public function testRetiredSectionsAreRejected(): void
     {
         $doc = KbDocument::empty();
-        $item = $doc->addItem('warnings', 'Obstoječe');
-        $doc->setText('notes', 'moje opombe');
-        $doc->setText('description', 'moj opis');
-
-        $result = $this->applier->apply($doc, [
-            ['op' => 'remove_item', 'id' => $item->id],
-            ['op' => 'set_section', 'section' => 'notes', 'text' => 'AI'],
-            ['op' => 'set_section', 'section' => 'description', 'text' => 'AI'],
-            ['op' => 'append_section', 'section' => 'notes', 'text' => 'AI'],
-            ['op' => 'set_section', 'section' => 'summary', 'text' => 'Novo stanje'],
-        ], KbOperationApplier::BATCH);
-
-        $this->assertSame(1, $result->applied);
-        $this->assertCount(4, $result->rejected);
-        $this->assertNotNull($doc->findItem($item->id));
-        $this->assertSame('moje opombe', $doc->text('notes'));
-        $this->assertSame('moj opis', $doc->text('description'));
-        $this->assertSame('Novo stanje', $doc->text('summary'));
+        foreach (['notes', 'description', 'parties', 'procedures', 'documents', 'toc', 'changelog'] as $section) {
+            $result = $this->applier->apply($doc, [
+                ['op' => 'set_section', 'section' => $section, 'text' => 'Staro'],
+            ]);
+            $this->assertCount(1, $result->rejected);
+        }
     }
 
     /**
      * @return void
      */
-    public function testChatMayRemoveAndEditEverySection(): void
+    public function testRemoveItemAndEditNextSteps(): void
     {
         $doc = KbDocument::empty();
         $item = $doc->addItem('open_questions', 'Vprašanje');
 
         $result = $this->applier->apply($doc, [
             ['op' => 'remove_item', 'id' => $item->id],
-            ['op' => 'set_section', 'section' => 'notes', 'text' => 'Nove opombe'],
-        ], KbOperationApplier::CHAT);
+            ['op' => 'set_section', 'section' => 'next_steps', 'text' => 'Preveri podatke'],
+        ]);
 
         $this->assertSame(2, $result->applied);
         $this->assertNull($doc->findItem($item->id));
-        $this->assertSame('Nove opombe', $doc->text('notes'));
+        $this->assertSame('Preveri podatke', $doc->text('next_steps'));
     }
 
     /**
@@ -153,7 +141,7 @@ class KbOperationApplierTest extends TestCase
             ['op' => 'add_item', 'section' => 'warnings', 'severity' => 'huge', 'text' => 'Resnost'],
             ['op' => 'update_item', 'id' => 'w-0000', 'text' => 'Ne obstaja'],
             ['op' => 'add_item', 'section' => 'warnings', 'text' => 'Veljavno'],
-        ], KbOperationApplier::CHAT);
+        ]);
 
         $this->assertSame(1, $result->applied);
         $this->assertCount(7, $result->rejected);
@@ -168,8 +156,8 @@ class KbOperationApplierTest extends TestCase
         $doc = KbDocument::empty();
         $op = ['op' => 'add_item', 'section' => 'warnings', 'text' => 'Manjka PGD'];
 
-        $this->applier->apply($doc, [$op], KbOperationApplier::BATCH);
-        $result = $this->applier->apply($doc, [array_merge($op, ['text' => 'manjka pgd'])], KbOperationApplier::BATCH);
+        $this->applier->apply($doc, [$op]);
+        $result = $this->applier->apply($doc, [array_merge($op, ['text' => 'manjka pgd'])]);
 
         $this->assertSame(0, $result->applied);
         $this->assertCount(1, $doc->items('warnings'));
@@ -190,7 +178,7 @@ class KbOperationApplierTest extends TestCase
             ['op' => 'update_item', 'id' => $deadline->id, 'severity' => 'high'],
             ['op' => 'update_item', 'id' => $deadline->id, 'status' => 'cancelled'],
             ['op' => 'resolve_item', 'id' => $warning->id, 'status' => 'open'],
-        ], KbOperationApplier::CHAT);
+        ]);
 
         $this->assertSame(1, $result->applied);
         $this->assertSame('cancelled', $deadline->status);
@@ -204,13 +192,13 @@ class KbOperationApplierTest extends TestCase
     {
         $doc = KbDocument::empty();
         $operations = [];
-        for ($i = 0; $i < 35; $i++) {
+        for ($i = 0; $i < 105; $i++) {
             $operations[] = ['op' => 'add_item', 'section' => 'open_questions', 'text' => "Vprašanje $i"];
         }
 
-        $result = $this->applier->apply($doc, $operations, KbOperationApplier::BATCH);
+        $result = $this->applier->apply($doc, $operations);
 
-        $this->assertSame(30, $result->applied);
+        $this->assertSame(100, $result->applied);
         $this->assertCount(5, $result->rejected);
     }
 }

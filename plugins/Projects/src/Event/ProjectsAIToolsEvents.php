@@ -19,9 +19,6 @@ use Cake\Routing\Router;
 use Exception;
 use Projects\Lib\AuthorityRecorder;
 use Projects\Lib\AuthorityWorkflow;
-use Projects\Lib\KnowledgeBase\KbOperationApplier;
-use Projects\Lib\KnowledgeBase\KbService;
-use Projects\Lib\KnowledgeBase\StaleKnowledgeBaseException;
 use Projects\Model\Table\ProjectsTasksCommentsTable;
 
 class ProjectsAIToolsEvents implements EventListenerInterface
@@ -558,38 +555,8 @@ class ProjectsAIToolsEvents implements EventListenerInterface
             return;
         }
 
-        // The description of a converted project is its knowledge base, which a text must not overwrite.
         if ((int)$project->kb_format === 1) {
-            if ($mode === 'replace') {
-                $event->setResult(['error' => 'The description is a knowledge base with sections; use mode "append" '
-                    . 'to add a note to it.']);
-
-                return;
-            }
-
-            try {
-                $write = (new KbService())->apply(
-                    (string)$project->id,
-                    [['op' => 'append_section', 'section' => 'notes', 'text' => $descript]],
-                    KbOperationApplier::TOOL,
-                    (string)$currentUser->get('id'),
-                    summary: 'dodana opomba (AI asistent)',
-                );
-            } catch (StaleKnowledgeBaseException) {
-                $event->setResult(['error' => 'The knowledge base was changed in the meantime, try again.']);
-
-                return;
-            }
-
-            $event->setResult($write->revision === null
-                ? ['error' => 'Failed to update project.', 'errors' => $write->result->rejected]
-                : [
-                    'id' => $project->id,
-                    'no' => $project->no,
-                    'title' => $project->title,
-                    'descript_length' => mb_strlen($descript),
-                    'view_url' => $this->projectViewUrl((string)$project->id),
-                ]);
+            $event->setResult(['error' => 'Use update_project_knowledge_base to change this overview.']);
 
             return;
         }
@@ -1302,12 +1269,14 @@ class ProjectsAIToolsEvents implements EventListenerInterface
             'travel_orders' => [],
         ];
 
+        $limit = max(1, min(50, (int)($arguments['limit'] ?? 50)));
+        $page = max(1, (int)($arguments['page'] ?? 1));
         $invoices = TableRegistry::getTableLocator()->get('Documents.Invoices')
             ->find()
             ->select(['Invoices.id', 'Invoices.no', 'Invoices.title', 'Invoices.dat_issue'])
             ->where(['Invoices.project_id' => $project->id])
-            ->orderBy(['Invoices.dat_issue' => 'DESC'])
-            ->limit(50)
+            ->orderBy(['Invoices.dat_issue' => 'DESC', 'Invoices.id' => 'ASC'])
+            ->limit($limit)->page($page)
             ->all()
             ->toArray();
         foreach ($invoices as $invoice) {
@@ -1320,7 +1289,7 @@ class ProjectsAIToolsEvents implements EventListenerInterface
             ->select(['Documents.id', 'Documents.no', 'Documents.title', 'Documents.dat_issue'])
             ->where(['Documents.project_id' => $project->id, 'Documents.owner_id' => $project->owner_id])
             ->orderBy(['Documents.dat_issue' => 'DESC', 'Documents.id' => 'ASC'])
-            ->limit(50)
+            ->limit($limit)->page($page)
             ->all()
             ->toArray();
         $includeSummaries = filter_var($arguments['include_summaries'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -1349,8 +1318,8 @@ class ProjectsAIToolsEvents implements EventListenerInterface
             ->select(['TravelOrders.id', 'TravelOrders.no', 'TravelOrders.title',
                 'TravelOrders.dat_task', 'TravelOrders.status', 'TravelOrders.total'])
             ->where(['TravelOrders.project_id' => $project->id])
-            ->orderBy(['TravelOrders.dat_task' => 'DESC'])
-            ->limit(50)
+            ->orderBy(['TravelOrders.dat_task' => 'DESC', 'TravelOrders.id' => 'ASC'])
+            ->limit($limit)->page($page)
             ->all()
             ->toArray();
         foreach ($travelOrders as $travelOrder) {

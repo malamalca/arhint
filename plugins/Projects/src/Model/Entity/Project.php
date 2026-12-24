@@ -5,6 +5,7 @@ namespace Projects\Model\Entity;
 
 use App\Lib\AISerializableInterface;
 use Cake\ORM\Entity;
+use Projects\Lib\KnowledgeBase\KbDocument;
 
 /**
  * Project Entity
@@ -86,7 +87,9 @@ class Project extends Entity implements AISerializableInterface
             'id' => $this->id,
             'no' => $this->no,
             'title' => $this->title,
-            'descript' => $this->descript,
+            'descript' => (int)$this->kb_format === 1
+                ? KbDocument::parse((string)$this->descript)->toDisplayMarkdown()
+                : $this->descript,
             'active' => $this->active,
             'view_url' => $this->view_url ?? null,
             'milestones_open' => $this->milestones_open ?? null,

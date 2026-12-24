@@ -11,11 +11,11 @@ use Projects\Model\Entity\ProjectsKbRevision;
 class KbWriteResult
 {
     /**
-     * @param \Projects\Model\Entity\ProjectsKbRevision|null $revision The new revision, null when nothing changed.
+     * @param \Projects\Model\Entity\ProjectsKbRevision $revision The new revision.
      * @param \Projects\Lib\KnowledgeBase\KbApplyResult $result What happened to each operation.
      */
     public function __construct(
-        public ?ProjectsKbRevision $revision,
+        public ProjectsKbRevision $revision,
         public KbApplyResult $result,
     ) {
     }

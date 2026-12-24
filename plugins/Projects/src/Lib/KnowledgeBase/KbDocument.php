@@ -18,8 +18,6 @@ class KbDocument
 {
     public const MARKER = '<!-- kb:v1 -->';
 
-    public const TOC = 'toc';
-    public const CHANGELOG = 'changelog';
     public const STATUS = 'status';
 
     /** Longest status of the project, in characters; it is shown on the cards of the dashboard. */
@@ -27,19 +25,13 @@ class KbDocument
 
     /** Section id => heading. The order is the order in the document. */
     public const SECTIONS = [
-        'toc' => 'Kazalo',
         'status' => 'Stanje',
         'summary' => 'Povzetek',
-        'description' => 'Opis projekta',
+        'next_steps' => 'Naslednji koraki',
         'warnings' => 'Opozorila',
         'deadlines' => 'Roki',
-        'parties' => 'Udeleženci',
-        'procedures' => 'Postopki in soglasja',
-        'decisions' => 'Odločitve',
         'open_questions' => 'Odprta vprašanja',
-        'documents' => 'Ključni dokumenti',
-        'notes' => 'Opombe',
-        'changelog' => 'Changelog',
+        'decisions' => 'Odločitve',
     ];
 
     /** Sections made of items, with the prefix of their ids. */
@@ -58,9 +50,10 @@ class KbDocument
 
     /** Sections holding free markdown. */
     public const TEXT_SECTIONS = [
-        'status', 'summary', 'description', 'parties', 'procedures', 'decisions', 'documents', 'notes',
+        'status', 'summary', 'next_steps', 'decisions',
     ];
 
+    private const RETIRED = ['toc', 'description', 'notes', 'parties', 'procedures', 'documents', 'changelog'];
     private const SEVERITY_MARKERS = ['high' => '🔴', 'medium' => '🟡', 'low' => '🟢'];
     private const STATUS_MARKERS = [
         'warnings' => ['resolved' => '✅'],
@@ -82,11 +75,6 @@ class KbDocument
      * @var array<string, array<int, \Projects\Lib\KnowledgeBase\KbItem>>
      */
     private array $items = [];
-
-    /**
-     * @var array<int, string> Changelog lines, newest first.
-     */
-    private array $changelog = [];
 
     /**
      * @var array<string, string> Sections of an unknown id, kept verbatim.
@@ -123,21 +111,7 @@ class KbDocument
     }
 
     /**
-     * A document that keeps a free-form description as its description section.
-     *
-     * @param string $description The former description.
-     * @return self
-     */
-    public static function fromLegacy(string $description): self
-    {
-        $doc = self::empty();
-        $doc->text['description'] = trim($description);
-
-        return $doc;
-    }
-
-    /**
-     * Parse markdown. Anything outside the sections ends up in the notes section, missing sections are added.
+     * Parse the active sections. Retired content remains available in historical revisions.
      *
      * @param string $markdown Markdown.
      * @return self
@@ -148,33 +122,22 @@ class KbDocument
         $markdown = str_replace(["\r\n", "\r"], "\n", $markdown);
         $pattern = '/<!-- kb:section id=([a-z_]+) -->\n?(.*?)\n?<!-- \/kb:section -->/s';
 
-        $stray = trim((string)preg_replace($pattern, '', str_replace(self::MARKER, '', $markdown)));
-
         preg_match_all($pattern, $markdown, $blocks, PREG_SET_ORDER);
         foreach ($blocks as [$block, $id, $body]) {
+            if (in_array($id, self::RETIRED, true)) {
+                continue;
+            }
             if (!isset(self::SECTIONS[$id])) {
                 $doc->unknown[$id] = trim($block);
                 continue;
             }
             $body = self::stripHeading($body, $id);
 
-            if ($id === self::TOC) {
-                continue;
-            }
-            if ($id === self::CHANGELOG) {
-                $doc->changelog = self::parseChangelog($body);
-            } elseif (isset(self::ITEM_SECTIONS[$id])) {
-                $rest = $doc->parseItems($id, $body);
-                if ($rest !== '') {
-                    $stray = trim($stray . "\n\n" . $rest);
-                }
+            if (isset(self::ITEM_SECTIONS[$id])) {
+                $doc->parseItems($id, $body);
             } else {
                 $doc->text[$id] = self::cleanBody($body);
             }
-        }
-
-        if ($stray !== '') {
-            $doc->text['notes'] = trim($doc->text['notes'] . "\n\n" . $stray);
         }
 
         return $doc;
@@ -304,40 +267,6 @@ class KbDocument
     }
 
     /**
-     * Changelog lines, newest first.
-     *
-     * @return array<int, string>
-     */
-    public function changelog(): array
-    {
-        return $this->changelog;
-    }
-
-    /**
-     * Replace the changelog.
-     *
-     * @param array<int, string> $lines Lines, newest first.
-     * @return void
-     */
-    public function setChangelog(array $lines): void
-    {
-        $this->changelog = array_values(array_map(self::cleanLine(...), $lines));
-    }
-
-    /**
-     * Add a line on top of the changelog and drop the oldest ones.
-     *
-     * @param string $line Changelog entry without the leading dash.
-     * @param int $max Number of entries to keep.
-     * @return void
-     */
-    public function addChangelog(string $line, int $max = 50): void
-    {
-        array_unshift($this->changelog, self::cleanLine($line));
-        $this->changelog = array_slice($this->changelog, 0, $max);
-    }
-
-    /**
      * Number of open items per item section.
      *
      * @return array<string, int>
@@ -353,24 +282,7 @@ class KbDocument
     }
 
     /**
-     * Markdown of every section that can be edited, to find out what a change touched.
-     *
-     * @return array<string, string>
-     */
-    public function renderedSections(): array
-    {
-        $rendered = [];
-        foreach (self::SECTIONS as $id => $title) {
-            if ($id !== self::TOC && $id !== self::CHANGELOG) {
-                $rendered[$id] = $this->renderSection($id, $title);
-            }
-        }
-
-        return $rendered;
-    }
-
-    /**
-     * Build the markdown, with a regenerated table of contents.
+     * Serialize the overview, preserving unrecognized sections for forward compatibility.
      *
      * @return string
      */
@@ -378,15 +290,10 @@ class KbDocument
     {
         $blocks = [self::MARKER];
         foreach (self::SECTIONS as $id => $title) {
-            if ($id === self::CHANGELOG) {
-                foreach ($this->unknown as $block) {
-                    $blocks[] = $block;
-                }
-            }
             $blocks[] = $this->renderSection($id, $title);
         }
 
-        return implode("\n\n", $blocks) . "\n";
+        return implode("\n\n", array_merge($blocks, $this->unknown)) . "\n";
     }
 
     /**
@@ -402,26 +309,18 @@ class KbDocument
     }
 
     /**
-     * The sections for reading, one markdown block each: the table of contents first, then the sections that
-     * are not empty. Nothing at all for an empty document.
+     * Readable nonempty sections in display order.
      *
      * @return array<string, string> Markdown by section id.
      */
     public function displayBlocks(): array
     {
-        $shown = [];
+        $blocks = [];
         foreach (self::SECTIONS as $id => $title) {
-            if ($id !== self::TOC && $this->sectionBody($id, true) !== '') {
-                $shown[$id] = $title;
+            $body = $this->sectionBody($id, true);
+            if ($body !== '') {
+                $blocks[$id] = "## $title\n" . $body;
             }
-        }
-        if ($shown === []) {
-            return [];
-        }
-
-        $blocks = [self::TOC => "## Kazalo\n" . $this->renderToc($shown)];
-        foreach ($shown as $id => $title) {
-            $blocks[$id] = "## $title\n" . $this->sectionBody($id, true);
         }
 
         return $blocks;
@@ -434,12 +333,6 @@ class KbDocument
      */
     private function sectionBody(string $id, bool $display = false): string
     {
-        if ($id === self::TOC) {
-            return $this->renderToc(self::SECTIONS);
-        }
-        if ($id === self::CHANGELOG) {
-            return implode("\n", array_map(fn(string $line): string => '- ' . $line, $this->changelog));
-        }
         if (isset(self::ITEM_SECTIONS[$id])) {
             return implode("\n", array_map(
                 fn(KbItem $item): string => $this->renderItem($item, $display),
@@ -460,36 +353,6 @@ class KbDocument
         $body = $this->sectionBody($id);
 
         return "<!-- kb:section id=$id -->\n## $title" . ($body === '' ? '' : "\n" . $body) . "\n<!-- /kb:section -->";
-    }
-
-    /**
-     * @param array<string, string> $sections Sections to list, id => heading.
-     * @return string
-     */
-    private function renderToc(array $sections): string
-    {
-        $open = $this->openCounts();
-        $lines = [];
-        foreach ($sections as $id => $title) {
-            if ($id === self::TOC) {
-                continue;
-            }
-            $suffix = !empty($open[$id]) ? sprintf(' (%d odprtih)', $open[$id]) : '';
-            $lines[] = sprintf('- [%s](#%s)%s', $title, self::anchor($title), $suffix);
-        }
-
-        return implode("\n", $lines);
-    }
-
-    /**
-     * @param string $title Heading.
-     * @return string
-     */
-    private static function anchor(string $title): string
-    {
-        $slug = trim((string)preg_replace('/[^\p{L}\p{N}]+/u', '-', mb_strtolower($title)), '-');
-
-        return self::ANCHOR_PREFIX . $slug;
     }
 
     /**
@@ -544,18 +407,16 @@ class KbDocument
      *
      * @param string $section Section id.
      * @param string $body Body of the section.
-     * @return string Lines that are not items.
+     * @return void
      */
-    private function parseItems(string $section, string $body): string
+    private function parseItems(string $section, string $body): void
     {
-        $stray = [];
         foreach (explode("\n", trim($body)) as $line) {
             $line = rtrim($line);
             if ($line === '') {
                 continue;
             }
             if (!preg_match('/^[-*] (.*)$/', $line, $match)) {
-                $stray[] = $line;
                 continue;
             }
 
@@ -578,8 +439,6 @@ class KbDocument
 
             $this->items[$section][] = $this->itemFromLine($section, $visible, $attributes);
         }
-
-        return implode("\n", $stray);
     }
 
     /**
@@ -679,22 +538,6 @@ class KbDocument
         }
 
         return $body;
-    }
-
-    /**
-     * @param string $body Body of the changelog section.
-     * @return array<int, string>
-     */
-    private static function parseChangelog(string $body): array
-    {
-        $lines = [];
-        foreach (explode("\n", trim($body)) as $line) {
-            if (preg_match('/^[-*] (.+)$/', rtrim($line), $match)) {
-                $lines[] = self::cleanLine($match[1]);
-            }
-        }
-
-        return $lines;
     }
 
     /**

@@ -14,7 +14,7 @@ use InvalidArgumentException;
 use Projects\Lib\AuthorityWorkflow;
 use Projects\Lib\KnowledgeBase\KbDiff;
 use Projects\Lib\KnowledgeBase\KbService;
-use Projects\Lib\KnowledgeBase\StaleKnowledgeBaseException;
+use Projects\Lib\KnowledgeBase\KbSources;
 use Projects\Lib\ProjectsFuncs;
 use Projects\Model\Entity\Project;
 
@@ -199,6 +199,16 @@ class ProjectsController extends AppController
             ->setOption('rootNode', 'arhint')
             ->setOption('serialize', ['project']);
 
+        if ((int)$project->kb_format === 1) {
+            $sources = new KbSources();
+            $doc = (new KbService())->document($project);
+            $pending = !$project->kb_synced || $sources->pending(
+                $project,
+                $sources->snapshot($project, $this->getCurrentUser()),
+                $doc,
+            );
+            $this->set(['kbPending' => $pending, 'kbDocument' => $doc]);
+        }
         $this->set(compact('project', 'logs', 'users', 'projectsStatuses', 'workDuration', 'milestones'));
 
         if ($this->getRequest()->getQuery('tab', 'authorities') === 'authorities') {
@@ -230,21 +240,12 @@ class ProjectsController extends AppController
         $this->Authorization->authorize($project);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            // The description is the knowledge base; it is saved by KbService, not as a plain field.
             $data = (array)$this->getRequest()->getData();
-            $markdown = array_key_exists('descript', $data) ? (string)$data['descript'] : null;
-            $expectedVersion = ($data['kb_version'] ?? '') === '' ? null : (int)$data['kb_version'];
-            unset($data['descript'], $data['kb_version']);
-
-            $isNew = $project->isNew();
-            $project = $this->Projects->patchEntity($project, $data);
-
-            if (!$isNew && $markdown !== null && !$this->saveKnowledgeBase($project, $markdown, $expectedVersion)) {
-                $this->set('projectStatuses', $this->projectStatuses());
-                $this->set(compact('project'));
-
-                return null;
+            unset($data['kb_version'], $data['kb_format'], $data['kb_synced']);
+            if ((int)$project->kb_format === 1) {
+                unset($data['descript']);
             }
+            $project = $this->Projects->patchEntity($project, $data);
 
             $icoFile = $this->getRequest()->getData('ico_file');
             if ($icoFile) {
@@ -259,9 +260,6 @@ class ProjectsController extends AppController
             }
 
             if ($this->Projects->save($project)) {
-                if ($isNew && $markdown !== null) {
-                    $this->saveKnowledgeBase($project, $markdown, null);
-                }
                 $this->Flash->success(__d('projects', 'The project has been saved.'));
                 $redirect = $this->getRequest()->getData('referer', ['action' => 'view', $project->id]);
 
@@ -274,60 +272,6 @@ class ProjectsController extends AppController
         $this->set(compact('project'));
 
         return null;
-    }
-
-    /**
-     * Save the description field as the knowledge base of the project.
-     *
-     * @param \Projects\Model\Entity\Project $project Saved project; on failure it shows the submitted text.
-     * @param string $markdown Submitted text.
-     * @param int|null $expectedVersion Version of the knowledge base the form was rendered from.
-     * @return bool False when the text was refused and the form has to be shown again.
-     */
-    private function saveKnowledgeBase(Project $project, string $markdown, ?int $expectedVersion): bool
-    {
-        if (trim($markdown) === '') {
-            if ((int)$project->kb_format === 1) {
-                $this->Flash->error(__d('projects', 'The knowledge base cannot be emptied, the text was not changed.'));
-            }
-
-            return true;
-        }
-
-        try {
-            (new KbService())->saveManual(
-                (string)$project->id,
-                $markdown,
-                $expectedVersion,
-                (string)$this->getCurrentUser()->get('id'),
-            );
-        } catch (StaleKnowledgeBaseException) {
-            $this->Flash->error(__d(
-                'projects',
-                // phpcs:ignore Generic.Files.LineLength.TooLong
-                'The knowledge base was changed in the meantime. Your text is kept in the form; check the history before saving it again.',
-            ));
-            // Saving again replaces what was written meanwhile, so the form carries the current version.
-            // The form helper takes values from the request before the entity.
-            $this->setRequest($this->getRequest()->withData(
-                'kb_version',
-                (int)$this->Projects->get($project->id)->kb_version,
-            ));
-
-            return false;
-        }
-
-        // The form can be shown again (e.g. a field of the project is invalid), and then it has to match the stored text.
-        $stored = $this->Projects->get($project->id);
-        foreach (['descript', 'kb_version', 'kb_format'] as $field) {
-            $project->set($field, $stored->get($field), ['guard' => false]);
-            $project->setDirty($field, false);
-        }
-        $this->setRequest($this->getRequest()
-            ->withData('kb_version', (int)$stored->kb_version)
-            ->withData('descript', $stored->descript));
-
-        return true;
     }
 
     /**

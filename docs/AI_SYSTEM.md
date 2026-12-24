@@ -130,7 +130,7 @@ The central orchestrator class. Responsible for:
 **Tool Selection Algorithm:**
 
 1. **App tools** (prefixed `App.`) are always included and don't count toward the limit
-2. If total module tools ≤ `MAX_TOOLS_PER_REQUEST`, all are sent (e.g. the knowledge base chat)
+2. If total module tools ≤ `MAX_TOOLS_PER_REQUEST`, all are sent
 3. Otherwise the **tool catalog** is used (default, see below)
 4. With `ai_assistant.tool_catalog = false`, or when the caller set its own system prompt, the
    older module router is used instead:

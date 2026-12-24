@@ -49,27 +49,9 @@ return [
     'Datasources' => [
         'default' => [
             'host' => '__DBHOST__',
-            /*
-             * CakePHP will use the default DB port based on the driver selected
-             * MySQL on MAMP uses port 8889, MAMP users will want to uncomment
-             * the following line and set the port accordingly
-             */
-            //'port' => 'non_standard_port_number',
-
             'username' => '__DBUSER__',
             'password' => '__DBPASS__',
-
             'database' => '__DATABASE__',
-            /**
-             * If not using the default 'public' schema with the PostgreSQL driver
-             * set it here.
-             */
-            //'schema' => 'myapp',
-
-            /**
-             * You can use a DSN string to set the entire configuration
-             */
-            'url' => null,
         ],
 
         /*
@@ -77,29 +59,9 @@ return [
          */
         'test' => [
             'host' => '127.0.0.1',
-            //'port' => 'non_standard_port_number',
             'username' => 'my_app',
             'password' => 'secret',
             'database' => 'test_myapp',
-            //'schema' => 'myapp',
-        ],
-    ],
-
-    /*
-     * Email configuration.
-     *
-     * Host and credential configuration in case you are using SmtpTransport
-     *
-     * See app.php for more configuration options.
-     */
-    'EmailTransport' => [
-        'default' => [
-            'host' => 'localhost',
-            'port' => 25,
-            'username' => null,
-            'password' => null,
-            'client' => null,
-            'url' => null,
         ],
     ],
 

@@ -68,23 +68,22 @@ class KbServiceTest extends TestCase
         $projects = $this->getTableLocator()->get('Projects.Projects');
         $projects->updateAll(['descript' => 'Stara stanovanjska hiša.'], ['id' => self::PROJECT]);
 
-        $write = $this->service->apply(self::PROJECT, $this->warning('Manjka PGD'), KbOperationApplier::BATCH);
+        $write = $this->service->apply(self::PROJECT, $this->warning('Manjka PGD'), KbOperationApplier::MCP);
 
         $this->assertNotNull($write->revision);
         $project = $this->project();
         $this->assertSame(1, $project->kb_format);
-        $this->assertSame(2, $project->kb_version);
+        $this->assertSame(1, $project->kb_version);
 
         $doc = KbDocument::parse($project->descript);
-        $this->assertSame('Stara stanovanjska hiša.', $doc->text('description'));
+        $this->assertStringNotContainsString('Stara stanovanjska hiša.', $project->descript);
         $this->assertSame('Manjka PGD', $doc->items('warnings')[0]->text);
-        $this->assertCount(2, $doc->changelog());
-        $this->assertStringContainsString('AI (paket): dodano opozorilo', $doc->changelog()[0]);
+        $this->assertNotNull($project->kb_synced);
 
         $revisions = $this->revisions()->all()->toList();
-        $this->assertSame([0, 1, 2], array_map(fn($r) => $r->version, $revisions));
+        $this->assertSame([0, 1], array_map(fn($r) => $r->version, $revisions));
         $this->assertSame('Stara stanovanjska hiša.', $revisions[0]->descript);
-        $this->assertSame($project->descript, $revisions[2]->descript);
+        $this->assertSame($project->descript, $revisions[1]->descript);
     }
 
     /**
@@ -92,24 +91,24 @@ class KbServiceTest extends TestCase
      */
     public function testEmptyLegacyDescriptionStoresNoOriginalRevision(): void
     {
-        $this->service->apply(self::PROJECT, $this->warning('A'), KbOperationApplier::BATCH);
+        $this->service->apply(self::PROJECT, $this->warning('A'), KbOperationApplier::MCP);
 
-        $this->assertSame([1, 2], array_map(fn($r) => $r->version, $this->revisions()->all()->toList()));
+        $this->assertSame([1], array_map(fn($r) => $r->version, $this->revisions()->all()->toList()));
     }
 
     /**
      * @return void
      */
-    public function testNothingIsWrittenWhenNoOperationApplies(): void
+    public function testInvalidOperationRollsBackWholeUpdate(): void
     {
-        $write = $this->service->apply(
-            self::PROJECT,
-            [['op' => 'remove_item', 'id' => 'w-0000']],
-            KbOperationApplier::BATCH,
-        );
-
-        $this->assertNull($write->revision);
-        $this->assertCount(1, $write->result->rejected);
+        $operations = $this->warning('Preveri');
+        $operations[] = ['op' => 'remove_item', 'id' => 'w-0000'];
+        try {
+            $this->service->apply(self::PROJECT, $operations, KbOperationApplier::MCP);
+            $this->fail('Expected an invalid operation.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('w-0000', $e->getMessage());
+        }
         $this->assertSame(0, $this->project()->kb_version);
         $this->assertSame(0, $this->revisions()->count());
     }
@@ -117,20 +116,19 @@ class KbServiceTest extends TestCase
     /**
      * @return void
      */
-    public function testChatChangeIsAttributedToTheUser(): void
+    public function testMcpChangeIsAttributedToTheUser(): void
     {
         $write = $this->service->apply(
             self::PROJECT,
             $this->warning('Preveri statiko'),
-            KbOperationApplier::CHAT,
+            KbOperationApplier::MCP,
             USER_ADMIN,
             summary: 'Dodano opozorilo o statiki',
         );
 
-        $doc = KbDocument::parse($this->project()->descript);
-        $this->assertStringContainsString('Admin User (pogovor): Dodano opozorilo o statiki', $doc->changelog()[0]);
+        $this->assertSame('Dodano opozorilo o statiki', $write->revision->summary);
         $this->assertSame(USER_ADMIN, $write->revision->user_id);
-        $this->assertSame('chat', $write->revision->source);
+        $this->assertSame('mcp', $write->revision->source);
     }
 
     /**
@@ -138,13 +136,13 @@ class KbServiceTest extends TestCase
      */
     public function testStaleVersionIsRefused(): void
     {
-        $this->service->apply(self::PROJECT, $this->warning('Prvo'), KbOperationApplier::BATCH);
+        $this->service->apply(self::PROJECT, $this->warning('Prvo'), KbOperationApplier::MCP);
         $version = (int)$this->project()->kb_version;
 
-        $this->service->apply(self::PROJECT, $this->warning('Drugo'), KbOperationApplier::BATCH, null, $version);
+        $this->service->apply(self::PROJECT, $this->warning('Drugo'), KbOperationApplier::MCP, null, $version);
 
         $this->expectException(StaleKnowledgeBaseException::class);
-        $this->service->apply(self::PROJECT, $this->warning('Tretje'), KbOperationApplier::CHAT, null, $version);
+        $this->service->apply(self::PROJECT, $this->warning('Tretje'), KbOperationApplier::MCP, null, $version);
     }
 
     /**
@@ -156,7 +154,7 @@ class KbServiceTest extends TestCase
         $projects->updateAll(['descript' => 'Stara'], ['id' => self::PROJECT]);
 
         try {
-            $this->service->apply(self::PROJECT, $this->warning('A'), KbOperationApplier::CHAT, null, 5);
+            $this->service->apply(self::PROJECT, $this->warning('A'), KbOperationApplier::MCP, null, 5);
             $this->fail('Expected a stale version.');
         } catch (StaleKnowledgeBaseException) {
             $project = $this->project();
@@ -169,60 +167,21 @@ class KbServiceTest extends TestCase
     /**
      * @return void
      */
-    public function testManualSaveReplacesSectionsAndKeepsChangelog(): void
+    public function testEmptyUpdateCannotClearOverview(): void
     {
-        $this->service->apply(self::PROJECT, $this->warning('Prvo'), KbOperationApplier::BATCH);
-        $project = $this->project();
-
-        $edited = str_replace('## Povzetek', "## Povzetek\nRočno napisan povzetek", $project->descript);
-        $edited = preg_replace('/<!-- kb:section id=changelog -->.*<!-- \/kb:section -->/s', '', $edited);
-
-        $revision = $this->service->saveManual(self::PROJECT, $edited, (int)$project->kb_version, USER_ADMIN);
-
-        $this->assertNotNull($revision);
-        $doc = KbDocument::parse($this->project()->descript);
-        $this->assertSame('Ročno napisan povzetek', $doc->text('summary'));
-        $this->assertSame('Prvo', $doc->items('warnings')[0]->text);
-        $this->assertGreaterThanOrEqual(2, count($doc->changelog()));
-        $this->assertStringContainsString('Admin User: ročna sprememba: Povzetek', $doc->changelog()[0]);
-    }
-
-    /**
-     * @return void
-     */
-    public function testManualSaveWithoutChangeWritesNothing(): void
-    {
-        $this->service->apply(self::PROJECT, $this->warning('Prvo'), KbOperationApplier::BATCH);
-        $project = $this->project();
-
-        $revision = $this->service->saveManual(self::PROJECT, $project->descript, (int)$project->kb_version);
-
-        $this->assertNull($revision);
-        $this->assertSame($project->kb_version, $this->project()->kb_version);
-    }
-
-    /**
-     * @return void
-     */
-    public function testManualSaveOfFreeTextForLegacyProjectSetsDescription(): void
-    {
-        $this->getTableLocator()->get('Projects.Projects')
-            ->updateAll(['descript' => 'Stara'], ['id' => self::PROJECT]);
-
-        $this->service->saveManual(self::PROJECT, 'Nov opis projekta', 0, USER_ADMIN);
-
-        $doc = KbDocument::parse($this->project()->descript);
-        $this->assertSame('Nov opis projekta', $doc->text('description'));
-        $this->assertSame('', $doc->text('notes'));
-    }
-
-    /**
-     * @return void
-     */
-    public function testManualSaveCannotEmptyTheKnowledgeBase(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->service->saveManual(self::PROJECT, "  \n");
+        $this->service->apply(self::PROJECT, [
+            ['op' => 'set_section', 'section' => 'summary', 'text' => 'Vloga oddana'],
+        ], KbOperationApplier::MCP);
+        $before = $this->project();
+        try {
+            $this->service->apply(self::PROJECT, [
+                ['op' => 'set_section', 'section' => 'summary', 'text' => ''],
+            ], KbOperationApplier::MCP);
+            $this->fail('Expected an empty overview error.');
+        } catch (InvalidArgumentException) {
+            $this->assertSame($before->descript, $this->project()->descript);
+            $this->assertSame($before->kb_version, $this->project()->kb_version);
+        }
     }
 
     /**
@@ -230,9 +189,9 @@ class KbServiceTest extends TestCase
      */
     public function testRevertRestoresContentAsNewRevisionAndKeepsHistory(): void
     {
-        $this->service->apply(self::PROJECT, $this->warning('Prvo'), KbOperationApplier::BATCH);
+        $this->service->apply(self::PROJECT, $this->warning('Prvo'), KbOperationApplier::MCP);
         $afterFirst = $this->revisions()->orderBy(['version' => 'DESC'])->first();
-        $this->service->apply(self::PROJECT, $this->warning('Drugo'), KbOperationApplier::CHAT, USER_ADMIN);
+        $this->service->apply(self::PROJECT, $this->warning('Drugo'), KbOperationApplier::MCP, USER_ADMIN);
 
         $revision = $this->service->revert(self::PROJECT, $afterFirst->id, USER_ADMIN);
 
@@ -241,7 +200,7 @@ class KbServiceTest extends TestCase
         $doc = KbDocument::parse($project->descript);
         $this->assertCount(1, $doc->items('warnings'));
         $this->assertSame('Prvo', $doc->items('warnings')[0]->text);
-        $this->assertStringContainsString('Admin User (razveljavitev): vrnjeno stanje verzije', $doc->changelog()[0]);
+        $this->assertNull($project->kb_synced);
         // The entry about the reverted change is not lost.
         $this->assertStringContainsString('Drugo', implode("\n", array_map(
             fn($r) => (string)$r->operations,
@@ -257,7 +216,7 @@ class KbServiceTest extends TestCase
     {
         $this->getTableLocator()->get('Projects.Projects')
             ->updateAll(['descript' => 'Stara'], ['id' => self::PROJECT]);
-        $this->service->apply(self::PROJECT, $this->warning('A'), KbOperationApplier::BATCH);
+        $this->service->apply(self::PROJECT, $this->warning('A'), KbOperationApplier::MCP);
         $original = $this->revisions()->where(['version' => 0])->firstOrFail();
 
         $this->expectException(InvalidArgumentException::class);
@@ -267,27 +226,12 @@ class KbServiceTest extends TestCase
     /**
      * @return void
      */
-    public function testMigrateLegacyIsIdempotent(): void
-    {
-        $this->getTableLocator()->get('Projects.Projects')
-            ->updateAll(['descript' => 'Stara'], ['id' => self::PROJECT]);
-
-        $this->assertTrue($this->service->migrateLegacy(self::PROJECT));
-        $this->assertFalse($this->service->migrateLegacy(self::PROJECT));
-        $this->assertSame(1, $this->project()->kb_version);
-    }
-
-    /**
-     * Markers and AI texts are four-byte characters; the column has to hold them (see the utf8mb4 migration).
-     *
-     * @return void
-     */
     public function testFourByteCharactersSurviveStorage(): void
     {
         $this->service->apply(self::PROJECT, [
             ['op' => 'add_item', 'section' => 'warnings', 'severity' => 'high', 'text' => 'Pozor 🔴 rok 🟡'],
             ['op' => 'set_section', 'section' => 'summary', 'text' => 'Vse 🟢 v redu'],
-        ], KbOperationApplier::BATCH);
+        ], KbOperationApplier::MCP);
 
         $doc = KbDocument::parse((string)$this->project()->descript);
 

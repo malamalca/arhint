@@ -72,8 +72,9 @@ class KbCalendarTest extends TestCase
     private function addDeadline(string $date = '2026-11-15', string $text = 'Dopolnitev vloge'): string
     {
         $this->service->apply(self::PROJECT, [
+            ['op' => 'set_section', 'section' => 'status', 'text' => 'V pripravi'],
             ['op' => 'add_item', 'section' => 'deadlines', 'date' => $date, 'text' => $text],
-        ], KbOperationApplier::BATCH);
+        ], KbOperationApplier::MCP);
         $doc = KbDocument::parse((string)$this->getTableLocator()->get('Projects.Projects')->get(self::PROJECT)->descript);
 
         return $doc->items('deadlines')[0]->id;
@@ -136,19 +137,19 @@ class KbCalendarTest extends TestCase
 
         $this->service->apply(self::PROJECT, [
             ['op' => 'update_item', 'id' => $item, 'date' => '2026-11-20', 'text' => 'Dopolnitev vloge na UE'],
-        ], KbOperationApplier::CHAT, USER_ADMIN);
+        ], KbOperationApplier::MCP, USER_ADMIN);
         $entry = $this->events()->get($link->event_id);
         $this->assertSame('2026-11-20', $entry->dat_start->format('Y-m-d'));
         $this->assertStringContainsString('Dopolnitev vloge na UE', $entry->title);
 
-        $this->service->apply(self::PROJECT, [['op' => 'resolve_item', 'id' => $item]], KbOperationApplier::CHAT, USER_ADMIN);
+        $this->service->apply(self::PROJECT, [['op' => 'resolve_item', 'id' => $item]], KbOperationApplier::MCP, USER_ADMIN);
         $this->assertFalse($this->events()->exists(['id' => $link->event_id]));
         $this->assertSame(0, $this->links()->find()->count());
 
         // Reopening does not bring the entry back; the user has to opt in again.
         $this->service->apply(self::PROJECT, [
             ['op' => 'update_item', 'id' => $item, 'status' => 'open'],
-        ], KbOperationApplier::CHAT, USER_ADMIN);
+        ], KbOperationApplier::MCP, USER_ADMIN);
         $this->assertSame(0, $this->links()->find()->count());
     }
 
@@ -161,7 +162,7 @@ class KbCalendarTest extends TestCase
         (new KbCalendar())->subscribe(self::PROJECT, $item, $this->admin());
         $entryId = $this->links()->find()->firstOrFail()->event_id;
 
-        $this->service->apply(self::PROJECT, [['op' => 'remove_item', 'id' => $item]], KbOperationApplier::CHAT, USER_ADMIN);
+        $this->service->apply(self::PROJECT, [['op' => 'remove_item', 'id' => $item]], KbOperationApplier::MCP, USER_ADMIN);
 
         $this->assertFalse($this->events()->exists(['id' => $entryId]));
         $this->assertSame(0, $this->links()->find()->count());
@@ -192,11 +193,11 @@ class KbCalendarTest extends TestCase
         $this->service->apply(self::PROJECT, [
             ['op' => 'add_item', 'section' => 'warnings', 'text' => 'Opozorilo'],
             ['op' => 'add_item', 'section' => 'deadlines', 'date' => '2026-11-15', 'text' => 'Zaprt rok'],
-        ], KbOperationApplier::BATCH);
+        ], KbOperationApplier::MCP);
         $doc = KbDocument::parse((string)$this->getTableLocator()->get('Projects.Projects')->get(self::PROJECT)->descript);
         $warning = $doc->items('warnings')[0]->id;
         $closed = $doc->items('deadlines')[0]->id;
-        $this->service->apply(self::PROJECT, [['op' => 'resolve_item', 'id' => $closed]], KbOperationApplier::CHAT, USER_ADMIN);
+        $this->service->apply(self::PROJECT, [['op' => 'resolve_item', 'id' => $closed]], KbOperationApplier::MCP, USER_ADMIN);
 
         foreach ([$warning, $closed, 'd-0000'] as $id) {
             try {

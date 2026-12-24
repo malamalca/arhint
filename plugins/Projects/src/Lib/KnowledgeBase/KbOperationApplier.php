@@ -7,19 +7,12 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 
 /**
- * Validates operations proposed by AI (or a user) and applies the valid ones to a document.
- *
- * An invalid operation never fails the others; it is left out and its reason is reported. The batch
- * source is the most restricted one: it can neither remove anything nor touch what users wrote.
+ * Validates operations on a working copy. KbService only saves fully valid changes.
  */
 class KbOperationApplier
 {
-    public const BATCH = 'batch';
-    public const CHAT = 'chat';
-    public const MANUAL = 'manual';
+    public const MCP = 'mcp';
     public const BACKFILL = 'backfill';
-    public const REGENERATE = 'regenerate';
-    public const TOOL = 'tool';
     public const REVERT = 'revert';
 
     public const OPERATIONS = [
@@ -27,13 +20,7 @@ class KbOperationApplier
     ];
 
     private const MAX_TEXT = 8000;
-    private const MAX_OPERATIONS = ['batch' => 30, 'default' => 100];
-    private const MAX_BATCH_SET_SECTION = 8;
-
-    /** What the batch run may do. */
-    private const BATCH_SET_SECTIONS = ['status', 'summary', 'parties', 'procedures'];
-    private const BATCH_APPEND_SECTIONS = ['summary', 'parties', 'procedures', 'decisions', 'documents'];
-    private const BATCH_OPERATIONS = ['set_section', 'append_section', 'add_item', 'update_item', 'resolve_item'];
+    public const MAX_OPERATIONS = 100;
 
     private const ITEM_NAMES = ['warnings' => 'opozorilo', 'deadlines' => 'rok', 'open_questions' => 'vprašanje'];
 
@@ -42,14 +29,12 @@ class KbOperationApplier
      *
      * @param \Projects\Lib\KnowledgeBase\KbDocument $doc Document, changed in place.
      * @param array<int, mixed> $operations Operations as decoded from JSON.
-     * @param string $source One of the source constants.
      * @return \Projects\Lib\KnowledgeBase\KbApplyResult
      */
-    public function apply(KbDocument $doc, array $operations, string $source): KbApplyResult
+    public function apply(KbDocument $doc, array $operations): KbApplyResult
     {
         $result = new KbApplyResult();
-        $limit = self::MAX_OPERATIONS[$source] ?? self::MAX_OPERATIONS['default'];
-        $setSections = 0;
+        $limit = self::MAX_OPERATIONS;
 
         foreach (array_values($operations) as $index => $operation) {
             $label = sprintf('#%d', $index + 1);
@@ -62,12 +47,13 @@ class KbOperationApplier
                 if (!is_array($operation)) {
                     throw new InvalidArgumentException('operacija ni objekt');
                 }
-                $name = (string)($operation['op'] ?? '');
-                $tooManySets = $name === 'set_section' && ++$setSections > self::MAX_BATCH_SET_SECTION;
-                if ($source === self::BATCH && $tooManySets) {
-                    throw new InvalidArgumentException('preveč zamenjav poglavij naenkrat');
+                foreach ($operation as $key => $value) {
+                    if ($key === 'src' ? !is_array($value) : !is_string($value)) {
+                        throw new InvalidArgumentException("Invalid field $key");
+                    }
                 }
-                $result->descriptions[] = $this->applyOne($doc, $name, $operation, $source);
+                $name = $operation['op'] ?? '';
+                $result->descriptions[] = $this->applyOne($doc, $name, $operation);
                 $result->applied++;
             } catch (InvalidArgumentException $e) {
                 $result->rejected[] = $label . ': ' . $e->getMessage();
@@ -81,21 +67,27 @@ class KbOperationApplier
      * @param \Projects\Lib\KnowledgeBase\KbDocument $doc Document.
      * @param string $name Operation name.
      * @param array<string, mixed> $op Operation.
-     * @param string $source Source.
      * @return string Description of what was done.
      */
-    private function applyOne(KbDocument $doc, string $name, array $op, string $source): string
+    private function applyOne(KbDocument $doc, string $name, array $op): string
     {
         if (!in_array($name, self::OPERATIONS, true)) {
             throw new InvalidArgumentException("neznana operacija '$name'");
         }
-        if ($source === self::BATCH && !in_array($name, self::BATCH_OPERATIONS, true)) {
-            throw new InvalidArgumentException("operacija '$name' ni dovoljena v paketni obdelavi");
+        $fields = match ($name) {
+            'set_section', 'append_section' => ['section', 'text'],
+            'add_item' => ['section', 'text', 'date', 'severity', 'src'],
+            'update_item' => ['id', 'text', 'date', 'severity', 'status', 'src'],
+            'resolve_item' => ['id', 'status', 'note'],
+            'remove_item' => ['id'],
+        };
+        if (array_diff(array_keys($op), ['op', ...$fields])) {
+            throw new InvalidArgumentException("Unexpected field for $name");
         }
 
         return match ($name) {
-            'set_section' => $this->setSection($doc, $op, $source),
-            'append_section' => $this->appendSection($doc, $op, $source),
+            'set_section' => $this->setSection($doc, $op),
+            'append_section' => $this->appendSection($doc, $op),
             'add_item' => $this->addItem($doc, $op),
             'update_item' => $this->updateItem($doc, $op),
             'resolve_item' => $this->resolveItem($doc, $op),
@@ -106,15 +98,11 @@ class KbOperationApplier
     /**
      * @param \Projects\Lib\KnowledgeBase\KbDocument $doc Document.
      * @param array<string, mixed> $op Operation.
-     * @param string $source Source.
      * @return string
      */
-    private function setSection(KbDocument $doc, array $op, string $source): string
+    private function setSection(KbDocument $doc, array $op): string
     {
         $section = $this->textSection($op);
-        if ($source === self::BATCH && !in_array($section, self::BATCH_SET_SECTIONS, true)) {
-            throw new InvalidArgumentException("poglavja '$section' paketna obdelava ne sme zamenjati");
-        }
         $text = $this->body($op, true);
         if ($section === KbDocument::STATUS) {
             $text = $this->statusText($text);
@@ -127,19 +115,19 @@ class KbOperationApplier
     /**
      * @param \Projects\Lib\KnowledgeBase\KbDocument $doc Document.
      * @param array<string, mixed> $op Operation.
-     * @param string $source Source.
      * @return string
      */
-    private function appendSection(KbDocument $doc, array $op, string $source): string
+    private function appendSection(KbDocument $doc, array $op): string
     {
         $section = $this->textSection($op);
         if ($section === KbDocument::STATUS) {
             throw new InvalidArgumentException('stanja ni mogoče dopolnjevati, zamenjaj ga (set_section)');
         }
-        if ($source === self::BATCH && !in_array($section, self::BATCH_APPEND_SECTIONS, true)) {
-            throw new InvalidArgumentException("v poglavje '$section' paketna obdelava ne sme dodajati");
+        $body = $this->body($op, false);
+        if (mb_strlen($doc->text($section) . "\n\n" . $body) > self::MAX_TEXT) {
+            throw new InvalidArgumentException('besedilo je predolgo');
         }
-        $doc->appendText($section, $this->body($op, false));
+        $doc->appendText($section, $body);
 
         return sprintf('dodano v poglavje %s', KbDocument::SECTIONS[$section]);
     }
@@ -154,6 +142,9 @@ class KbOperationApplier
         $section = (string)($op['section'] ?? '');
         if (!isset(KbDocument::ITEM_SECTIONS[$section])) {
             throw new InvalidArgumentException("poglavje '$section' nima elementov");
+        }
+        if ((isset($op['date']) && $section !== 'deadlines') || (isset($op['severity']) && $section !== 'warnings')) {
+            throw new InvalidArgumentException('Incompatible item fields');
         }
         $text = $this->itemText($op);
         foreach ($doc->items($section) as $existing) {
@@ -237,7 +228,8 @@ class KbOperationApplier
 
         $note = trim((string)($op['note'] ?? ''));
         if ($note !== '') {
-            $item->text = KbDocument::cleanText(rtrim($item->text, '. ') . ' – ' . $note);
+            $text = rtrim($item->text, '. ') . ' – ' . $note;
+            $item->text = KbDocument::cleanText($this->itemText(['text' => $text]));
         }
 
         return sprintf('zaprt element %s', $item->id);
@@ -281,6 +273,9 @@ class KbOperationApplier
         if (!is_string($text) || (!$allowEmpty && trim($text) === '')) {
             throw new InvalidArgumentException('manjka besedilo');
         }
+        if (preg_match('/<!--\s*\/?kb:/i', $text)) {
+            throw new InvalidArgumentException('Reserved markup in section text');
+        }
         if (mb_strlen($text) > self::MAX_TEXT) {
             throw new InvalidArgumentException('besedilo je predolgo');
         }
@@ -320,6 +315,10 @@ class KbOperationApplier
         $text = $op['text'] ?? null;
         if (!is_string($text) || trim($text) === '') {
             throw new InvalidArgumentException('manjka besedilo elementa');
+        }
+
+        if (mb_strlen($text) > KbDocument::MAX_ITEM_TEXT || KbDocument::cleanText($text) === '') {
+            throw new InvalidArgumentException('Invalid item text');
         }
 
         return $text;
@@ -393,7 +392,15 @@ class KbOperationApplier
     private function src(array $op): array
     {
         $src = $op['src'] ?? [];
+        if (!is_array($src) || !array_is_list($src) || count($src) > 50) {
+            throw new InvalidArgumentException('Expected an array of source references');
+        }
+        foreach ($src as $ref) {
+            if (!is_string($ref) || !preg_match('/^[A-Za-z0-9:_.-]{1,128}$/D', $ref)) {
+                throw new InvalidArgumentException('Invalid source reference');
+            }
+        }
 
-        return KbDocument::cleanSrc(array_filter(is_array($src) ? $src : [$src], is_string(...)));
+        return KbDocument::cleanSrc($src);
     }
 }

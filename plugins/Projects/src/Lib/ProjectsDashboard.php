@@ -104,6 +104,11 @@ class ProjectsDashboard
                 $body .= '<p' . $title . ' style="margin: 0; font-size: .9rem; line-height: 1.45; '
                     . self::clamp(4) . '">' . h($lead) . '</p>';
             }
+            $next = trim(explode("\n", $knowledge->text('next_steps'))[0]);
+            if ($next !== '') {
+                $body .= '<p class="small" style="margin: 0; ' . self::clamp(2) . '">'
+                    . h(__d('projects', 'Next step')) . ' · ' . h(self::plain(ltrim($next, '-* '), 160)) . '</p>';
+            }
             $body .= self::deadlines($knowledge, $today);
         }
 

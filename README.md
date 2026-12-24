@@ -55,7 +55,7 @@ Run `bash tests/deploy.sh` to check the deployment flow with simulated systemd u
 ### Hourly heartbeat
 
 `bin/cake hourly` sends hourly emails, runs Marketing delivery, fetches Documents
-mail, updates the Projects knowledge base and cleans up MCP data. Install the
+mail and cleans up MCP data. Install the
 timer once, after deployment and configuration. Check `WorkingDirectory` and
 the PHP path in the service first.
 

@@ -22,7 +22,7 @@ the consent page and when creating a personal token. A client that asks only for
 | Documents | `list_document_counters`, `get_vat_rates`, `search_invoices`, `get_invoice`, `get_invoice_report`, `create_invoice` (parties from `*_contact_id`), `set_invoice_clients`, `add_invoice_item`, `update_invoice_item`, `delete_invoice_item`, `search_documents`, `get_document`, `read_counter_documents`, `create_document`, `update_document` (description, `project_id` and/or client from `contact_id`), `search_travel_orders`, `get_travel_order`, `create_travel_order`, `add_travel_expense`, `submit_travel_order`, `send_document_email` |
 | Documents — attachments | `list_attachments`, `read_attachment` (text of PDF/text/CSV, paging, OCR), `add_attachment` (base64, at most 10 MB, editor role) |
 | Expenses | `list_bank_accounts`, `search_bank_statements`, `get_bank_statement`, `search_bank_transactions`, `import_bank_statement` (camt.053 XML, editor role), `search_expenses` |
-| Projects | `search_projects`, `get_project`, `update_project`, `set_project_active`, `add_authority_case`, `add_authority_event`, `get_project_tasks`, `get_task`, `create_task`, `update_task`, `add_task_comment`, `add_project_log`, `log_workhours`, `create_milestone`, `get_project_logs`, `get_project_users`, `get_project_documents` |
+| Projects | `search_projects`, `get_project`, `update_project`, `set_project_active`, `add_authority_case`, `add_authority_event`, `get_project_tasks`, `get_task`, `create_task`, `update_task`, `add_task_comment`, `add_project_log`, `log_workhours`, `create_milestone`, `get_project_logs`, `get_project_users`, `get_project_documents`, `get_project_knowledge_base`, `update_project_knowledge_base` |
 | Tasks | `list_tasks`, `list_task_folders`, `save_task`, `delete_task` |
 | Marketing — campaigns | `list_marketing_campaigns`, `get_marketing_campaign`, `list_marketing_campaign_recipients`, `preview_marketing_campaign`, `preview_marketing_campaign_recipients`, `create_marketing_campaign`, `update_marketing_campaign`, `duplicate_marketing_campaign`, `archive_marketing_campaign`, `delete_marketing_campaign` |
 | Marketing — templates | `list_marketing_templates`, `get_marketing_template`, `preview_marketing_template`, `create_marketing_template`, `update_marketing_template`, `delete_marketing_template` |
@@ -32,15 +32,22 @@ the consent page and when creating a personal token. A client that asks only for
 | Calendar | `search_events`, `get_event`, `get_upcoming_events`, `get_events_for_date`, `create_event`, `update_event`, `delete_event` |
 | CRM contacts | `search_contacts`, `get_contact`, `get_contact_logs`, `lookup_company`, `create_contact`, `update_contact`, `add_contact_log`, and `add_/edit_/delete_contact_phone`, `_email`, `_address`, `_account` |
 
-Not exposed yet: the project knowledge base (`kb_*`, it reads the project from the assistant's conversation)
-and of Expenses the payments, partners and booking orders.
+Expenses payments, partners and booking orders are not exposed yet.
+
+### Project overview
+
+`get_project_knowledge_base` returns the seven overview sections, review date and changed source groups.
+For a project editor with a write grant, `update_project_knowledge_base` previews an atomic list of operations.
+Pass the returned `version` as `expected_version` and include `source_version` from the same read.
+After confirmation, submit the same operations with `dry_run=false`. A stale read requires a fresh review.
+See [Project overview](../plugins/Projects/docs/knowledgeBase.md) for the schema and example.
 
 ### Project documents
 
 `get_project_documents` takes `project_id` and an optional boolean `include_summaries` (default `false`).
 With `true`, each entry in `documents` has a `summary` with the latest saved AI analysis or `null`
-when unavailable. Invoices and travel orders keep their existing fields. The call reads up to 50 records
-per group. It does not start a new analysis. Check requirements against the original via `read_attachment`.
+when unavailable. Invoices and travel orders keep their existing fields. Use `page` (starting at 1) and `limit`
+(up to 50 per group) to page through results. It does not start a new analysis. Check requirements against the original via `read_attachment`.
 
 ### Marketing
 
