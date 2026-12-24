@@ -57,7 +57,7 @@ class AiProcessLogJobLiveTest extends TestCase
     }
 
     // =========================================================================
-    // Full pipeline tests — live AI + Embedding + ChromaDB
+    // Full pipeline tests — live AI
     // =========================================================================
 
     /**
@@ -68,7 +68,7 @@ class AiProcessLogJobLiveTest extends TestCase
     {
         $this->skipIfAiUnavailable();
 
-        // Use a real Log entity from the fixture so storeInVectorDb picks up metadata.
+        // Use a real Log entity from the fixture.
         $log = new Log([
             'id' => uniqid('live-log-', true),
             'model' => 'Project',

@@ -104,39 +104,6 @@ return [
     ],
 
     /*
-     * Embedding service configuration.
-     *
-     * - provider (string) "local" or "openai".
-     * - url (string)      The embedding API endpoint. For "local", e.g.
-     *                     "http://localhost:8001/embed". For "openai", leave empty to
-     *                     use "https://api.openai.com/v1/embeddings".
-     * - model (string)    Model name (openai only), e.g. "text-embedding-3-small".
-     * - api_key (string)  Bearer token (openai only).
-     * - timeout (int)     cURL timeout in seconds.
-     */
-    'Embedding' => [
-        'provider' => 'local',
-        'url' => '',
-        'model' => 'text-embedding-3-small',
-        'api_key' => '',
-        'timeout' => 30,
-    ],
-
-    /*
-     * Chroma vector database configuration.
-     *
-     * - host (string)     Host and port, e.g. "192.168.88.30:8001"
-     * - scheme (string)   HTTP or HTTPS.
-     * - collection (string) Collection name.
-     * - timeout (int)     cURL timeout in seconds.
-     */
-    'VectorDB' => [
-        'host' => '',
-        'scheme' => 'http',
-        'collection' => 'events',
-        'timeout' => 30,
-    ],
-    /*
      * Import of unread e-mails as received documents, hourly from `bin/cake hourly`
      * (all keys in plugins/Documents/config/config.php). Try it with `bin/cake documents mail_fetch --dry-run`.
      */

@@ -374,7 +374,7 @@ class ArhintHelper extends Helper
     }
 
     /**
-     * Icon showing whether the text of an attachment was analysed by AI and stored in the vector database.
+     * Icon showing whether the text of an attachment was analysed by AI.
      *
      * @param \App\Model\Entity\Attachment $attachment Attachment.
      * @return string Empty for attachments which are not analysed (other than those of documents).
@@ -461,7 +461,7 @@ class ArhintHelper extends Helper
         }
 
         if ($attachments->count() > 0) {
-            // Text of document attachments is analysed by AI and stored in the vector database.
+            // Text of document attachments is analysed by AI.
             $showAi = $attachments->some(fn($attachment): bool => $attachment->model === 'Document');
 
             $headColumns = [__('Filename'), __('Size')];

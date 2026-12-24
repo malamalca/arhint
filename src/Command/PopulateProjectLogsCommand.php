@@ -161,7 +161,6 @@ class PopulateProjectLogsCommand extends Command
         $io->hr();
         $io->out("\n✓ Created {$createdCount} log entries");
         $io->out("✓ Processed {$processedCount}/{$createdCount} through AI analysis");
-        $io->out('✓ ChromaDB embeddings stored for processed entries');
 
         return static::CODE_SUCCESS;
     }
@@ -352,7 +351,7 @@ class PopulateProjectLogsCommand extends Command
     }
 
     /**
-     * Process a log entry through AI analysis and ChromaDB storage.
+     * Process a log entry through AI analysis and save the analysis.
      */
     private function processLog(Log $log, ConsoleIo $io): bool
     {

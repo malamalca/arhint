@@ -37,7 +37,6 @@ class KnowledgeBaseAIToolsEvents implements EventListenerInterface
         'Projects.get_project_logs',
         'Projects.get_project_documents',
         'Projects.get_project_users',
-        'App.vector_search',
         'App.list_attachments',
         'App.read_attachment',
     ];

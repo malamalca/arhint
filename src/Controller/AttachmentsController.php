@@ -149,7 +149,7 @@ class AttachmentsController extends AppController
     /**
      * Queue a new AI analysis of the document the attachment belongs to.
      *
-     * The analysis replaces the previous one in the vector database and covers all attachments
+     * The analysis replaces the previous one and covers all attachments
      * of the document.
      *
      * @param string|null $id Attachment id.

@@ -3,13 +3,18 @@ declare(strict_types=1);
 
 namespace Projects\Test\TestCase\Event;
 
+use App\Mcp\McpContext;
+use App\Model\Entity\McpGrant;
 use App\Model\Entity\User;
+use App\Service\McpAccess;
 use ArrayObject;
 use Authorization\AuthorizationServiceInterface;
 use Cake\Event\Event;
+use Cake\Event\EventManager;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
 use Projects\Event\ProjectsAIToolsEvents;
+use Projects\Event\ProjectsMcpEvents;
 use Projects\Lib\KnowledgeBase\KbDocument;
 use Projects\Lib\KnowledgeBase\KbService;
 
@@ -21,6 +26,7 @@ class ProjectsAIToolsEventsTest extends TestCase
     protected array $fixtures = [
         'app.Users',
         'app.Logs',
+        'plugin.Projects.LogsAnalysis',
         'plugin.Projects.Projects',
         'plugin.Projects.ProjectsMilestones',
         'plugin.Projects.ProjectsTasks',
@@ -505,6 +511,52 @@ class ProjectsAIToolsEventsTest extends TestCase
         $this->assertIsArray($result['invoices']);
         $this->assertIsArray($result['documents']);
         $this->assertIsArray($result['travel_orders']);
+    }
+
+    public function testMcpProjectDocumentsOptionallyIncludesLatestSavedSummary(): void
+    {
+        TableRegistry::getTableLocator()->get('Documents.Documents')
+            ->updateAll(['project_id' => self::PROJECT_1], ['id' => self::DOCUMENT]);
+        $tools = new ArrayObject();
+        (new ProjectsMcpEvents())->mcpTools(new Event('App.Mcp.tools'), $tools);
+        $tool = array_find($tools->getArrayCopy(), fn($tool) => $tool->name() === 'get_project_documents');
+        $this->assertNotNull($tool);
+        $schema = $tool->inputSchema();
+        $this->assertSame('boolean', $schema['properties']['include_summaries']['type']);
+        $this->assertSame(['project_id'], $schema['required']);
+
+        $context = new McpContext(new McpAccess(new McpGrant(), $this->user));
+        $args = ['project_id' => self::PROJECT_1];
+        $withSummaries = $args + ['include_summaries' => true];
+        $events = EventManager::instance();
+        $events->on($this->listener);
+        try {
+            $plain = json_decode($tool->run($args, $context), true);
+            $this->assertArrayNotHasKey('summary', $plain['documents'][0]);
+            $missing = json_decode($tool->run($withSummaries, $context), true);
+            $this->assertArrayHasKey('summary', $missing['documents'][0]);
+            $this->assertNull($missing['documents'][0]['summary']);
+
+            $analyses = TableRegistry::getTableLocator()->get('LogsAnalysis');
+            foreach (['2026-01-02' => 'Odmik 3,00 m', '2026-01-01' => 'Stari pogoj'] as $date => $summary) {
+                $analyses->saveOrFail($analyses->newEntity([
+                    'event_id' => self::DOCUMENT,
+                    'created' => $date . ' 12:00:00',
+                    'summary' => $summary,
+                ]));
+            }
+            $result = json_decode($tool->run($withSummaries, $context), true);
+            $this->assertSame('Odmik 3,00 m', $result['documents'][0]['summary']);
+            $this->assertSame($plain['documents'][0]['view_url'], $result['documents'][0]['view_url']);
+            $this->assertSame($plain, json_decode($tool->run($args + ['include_summaries' => false], $context), true));
+
+            $this->user->privileges = 10;
+            $this->user->access = 0;
+            $restricted = json_decode($tool->run($withSummaries, $context), true);
+            $this->assertNull($restricted['documents'][0]['summary']);
+        } finally {
+            $events->off($this->listener);
+        }
     }
 
     public function testGetProjectDocumentsProjectNotFound(): void

@@ -5,7 +5,6 @@ namespace App\Event;
 
 use App\Lib\AITool;
 use App\Lib\AttachmentTextReader;
-use App\Lib\VectorDBSearchTool;
 use ArrayObject;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
@@ -69,26 +68,6 @@ class AppAIToolsEvents implements EventListenerInterface
                 ],
             ],
             description: 'Lists users in the current company. Returns id, name, username, email, and active status.',
-        ));
-
-        $toolsList->append(new AITool(
-            name: 'App.vector_search',
-            arguments: [
-                'query' => [
-                    'type' => 'string',
-                    'description' => 'Natural language question to answer using project intelligence logs. ' .
-                        'e.g. "What is going on with the current project?" or "Are there any blockers?"',
-                ],
-                'entity_id' => [
-                    'type' => 'string',
-                    'description' => 'UUID of the related entity to filter by '
-                        . '(e.g. project UUID). Optional but recommended.',
-                ],
-            ],
-            description: 'Searches project intelligence logs using semantic similarity (ChromaDB) ' .
-                'and returns an AI-synthesized answer based on recent activity, risks, blockers, ' .
-                'and status updates.',
-            summary: 'Semantic search over project activity; returns a synthesized answer.',
         ));
 
         $toolsList->append(new AITool(
@@ -194,32 +173,6 @@ class AppAIToolsEvents implements EventListenerInterface
 
             if ($tool === 'App.read_attachment') {
                 $event->setResult($this->executeReadAttachment($arguments, $currentUser));
-            }
-
-            if ($tool === 'App.vector_search') {
-                $searchTool = new VectorDBSearchTool($currentUser);
-
-                // Build ChromaDB where filter if entity_id is provided. Besides the entity's own events
-                // it matches events of documents that belong to the entity (a project).
-                $where = null;
-                if (!empty($arguments['entity_id'])) {
-                    $where = [
-                        '$or' => [
-                            ['log_foreign_id' => (string)$arguments['entity_id']],
-                            ['log_project_id' => (string)$arguments['entity_id']],
-                        ],
-                    ];
-                }
-
-                $result = $searchTool->searchAndAnalyze(
-                    query: (string)($arguments['query'] ?? ''),
-                    where: $where,
-                );
-
-                $event->setResult([
-                    'answer' => $result,
-                    'source' => 'ChromaDB semantic intelligence search',
-                ]);
             }
         } catch (Exception $e) {
             Log::error(

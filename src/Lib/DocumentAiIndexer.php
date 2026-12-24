@@ -11,10 +11,10 @@ use DateTimeInterface;
 use Throwable;
 
 /**
- * Queues AI analysis of documents and their attachments, so they get an event in the vector database.
+ * Queues a single AI summary for each document and its attachments.
  *
  * The queue job (AiProcessLogJob) reads the text of the attachments, analyses it with AI and stores
- * the result in the vector database. Only documents of counters with the "AI processing" switch
+ * the result in logs_analysis. Only documents of counters with the "AI processing" switch
  * (documents_counters.ai_processing) are analysed.
  */
 class DocumentAiIndexer
@@ -24,7 +24,7 @@ class DocumentAiIndexer
      *
      * @param \Cake\Datasource\EntityInterface $document The saved document.
      * @param array<int, string> $attachmentIds Ids of the attachments whose text is analysed.
-     * @param bool $replace Replace the previous analysis of the document in the vector database.
+     * @param bool $replace Replace the previous analysis of the document.
      * @param string|null $fallbackUserId User to run the analysis as when the document has no owner.
      * @return bool False when the document cannot be analysed or the job could not be queued.
      */

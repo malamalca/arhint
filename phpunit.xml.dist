@@ -17,12 +17,6 @@
     </testsuite>
     <!-- Add plugin test suites here. -->
   </testsuites>
-  <!-- ChromaDB tests need a live vector DB server; run them with the "group chromadb" option of phpunit -->
-  <groups>
-    <exclude>
-      <group>chromadb</group>
-    </exclude>
-  </groups>
   <extensions>
     <bootstrap class="Cake\TestSuite\Fixture\Extension\PHPUnitExtension"/>
   </extensions>

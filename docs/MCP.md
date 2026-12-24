@@ -32,8 +32,15 @@ the consent page and when creating a personal token. A client that asks only for
 | Calendar | `search_events`, `get_event`, `get_upcoming_events`, `get_events_for_date`, `create_event`, `update_event`, `delete_event` |
 | CRM contacts | `search_contacts`, `get_contact`, `get_contact_logs`, `lookup_company`, `create_contact`, `update_contact`, `add_contact_log`, and `add_/edit_/delete_contact_phone`, `_email`, `_address`, `_account` |
 
-Not exposed yet: the project knowledge base (`kb_*`, it reads the project from the assistant's conversation),
-vector search, and of Expenses the payments, partners and booking orders.
+Not exposed yet: the project knowledge base (`kb_*`, it reads the project from the assistant's conversation)
+and of Expenses the payments, partners and booking orders.
+
+### Project documents
+
+`get_project_documents` takes `project_id` and an optional boolean `include_summaries` (default `false`).
+With `true`, each entry in `documents` has a `summary` with the latest saved AI analysis or `null`
+when unavailable. Invoices and travel orders keep their existing fields. The call reads up to 50 records
+per group. It does not start a new analysis. Check requirements against the original via `read_attachment`.
 
 ### Marketing
 

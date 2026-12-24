@@ -128,7 +128,7 @@ class AppEvents implements EventListenerInterface
                 $this->attachments = null;
             }
 
-            // Index new documents (and the text of their attachments) in the vector database.
+            // Queue AI summaries for new documents and their attachments.
             if ($event->getSubject() instanceof DocumentsTable && $entity->isNew()) {
                 // Imported documents have no owner; the logged-in user stands in for it.
                 $identity = Router::getRequest()?->getAttribute('identity');

@@ -14,7 +14,7 @@ This document describes the architecture, components, tools, and configuration o
 4. [Tool System](#4-tool-system)
 5. [Available AI Tools](#5-available-ai-tools)
 6. [Queue Processing](#6-queue-processing)
-7. [Project Intelligence (Vector Search)](#7-project-intelligence-vector-search)
+7. [Document requirements](#7-document-requirements)
 8. [Frontend Chat UI](#8-frontend-chat-ui)
 9. [Configuration](#9-configuration)
 10. [API Endpoints](#10-api-endpoints)
@@ -31,7 +31,7 @@ Arhint4's AI system provides a conversational assistant that can:
 - **Answer questions** about projects, contacts, invoices, documents, and travel orders
 - **Perform actions** — create invoices, update tasks, send emails, search records
 - **Analyze activity logs** — automatically extract risks, blockers, and summaries from project events
-- **Semantic search** — answer natural-language questions about project status using vector embeddings
+- **Document requirements** — extract requirements for drawings and reports from document attachments
 
 The system uses a **plugin-based tool architecture** where each module (Crm, Documents, Projects) registers its own tools via CakePHP events. The AI assistant selects relevant tools at runtime based on the user's request context.
 
@@ -232,7 +232,6 @@ Examples:
 - `Documents.create_invoice`
 - `Projects.log_workhours`
 - `App.get_users`
-- `App.qdrant_search`
 
 ### 4.3 Tool Execution Flow
 
@@ -269,7 +268,8 @@ Tools can return a `redirect_url` in their result. The AI assistant captures thi
 | Tool | Description |
 |------|-------------|
 | `App.get_users` | List users in the current company (filter by active/search) |
-| `App.qdrant_search` | Semantic search across project intelligence logs |
+| `App.list_attachments` | List accessible attachments |
+| `App.read_attachment` | Read attachment text and selected PDF pages |
 
 ### 5.2 Crm Module
 
@@ -327,7 +327,7 @@ Tools can return a `redirect_url` in their result. The AI assistant captures thi
 | `Projects.create_milestone` | Create a new milestone |
 | `Projects.get_project_logs` | List activity logs for a project |
 | `Projects.get_project_users` | List team members assigned to a project |
-| `Projects.get_project_documents` | List linked invoices, documents, and travel orders |
+| `Projects.get_project_documents` | List linked invoices, documents and travel orders, with optional document summaries |
 
 ---
 
@@ -389,7 +389,7 @@ Automatically analyzes activity log entries for project intelligence.
    }
    ```
 3. Save analysis to `logs_analysis` table
-4. Embed the summary and upsert into Qdrant (best-effort)
+4. Mark the source log or the attachments read for the document as processed.
 
 **Priority mapping:**
 | String | Integer |
@@ -415,124 +415,22 @@ The worker health is tracked via a heartbeat file at `tmp/ai_jobs/worker_heartbe
 
 ---
 
-## 7. Project Intelligence (Vector Search)
+## 7. Document requirements
 
-### 7.1 Architecture
+Document jobs read PDF pages with their filenames and page numbers, using OCR when a PDF
+has no text layer. Other supported text attachments are included as well. The model receives
+a separate document prompt to extract conditions, opinions, decisions and requests for corrections.
+The Slovenian summary groups drawing requirements, technical report requirements and other obligations
+and deadlines. It should preserve measurements, references, exceptions and source locations.
 
-```
-Log Event Created
-       │
-       ▼
-┌─────────────────────┐
-│  AiProcessLogJob    │ ← AI analyzes the log entry
-└──────────┬──────────┘
-           │ Produces: {summary, risks, blockers, priority}
-           ▼
-┌─────────────────────┐
-│  logs_analysis       │ ← Structured analysis stored in DB
-│  (MySQL table)       │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│  EmbeddingService    │ ← Text → Vector
-│  (external API)      │
-└──────────┬──────────┘
-           │ Produces: float[] embedding vector
-           ▼
-┌─────────────────────┐
-│  QdrantService       │ ← Vector + metadata stored
-│  (Qdrant DB)         │    for semantic search
-└─────────────────────┘
-```
+The 20,000 character limit applies to each request. The job combines all parts without a second
+summarization pass. It flags unreadable attachments and pages for manual review. If a model request
+fails after retries, no partial summary is saved. Manual re-analysis replaces the previous analysis
+after the new one succeeds. Re-analyze older documents to apply the new prompt.
 
-### 7.2 `EmbeddingService` (`src/Lib/EmbeddingService.php`)
-
-Generates embedding vectors by calling an external API. Supports two providers,
-selected via the `Embedding.provider` config key.
-
-**Configuration:** `Configure::read('Embedding')`
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `provider` | `local` | `local` or `openai` |
-| `url` | `http://127.0.0.1:8000/embed` | Embedding API endpoint. For `openai`, defaults to `https://api.openai.com/v1/embeddings` when empty |
-| `model` | `text-embedding-3-small` | Model name (openai only) |
-| `api_key` | `""` | Bearer token (openai only; required when provider=`openai`) |
-| `timeout` | 30 | cURL timeout in seconds |
-
-**Request format by provider:**
-
-| Provider | Payload | Auth header |
-|----------|---------|-------------|
-| `local` | `{"text": "..."}` | none |
-| `openai` | `{"input": "...", "model": "..."}` | `Authorization: Bearer {api_key}` |
-
-**Supported response formats** (both providers; auto-detected):
-```json
-{"vector": [0.1, 0.2, ...]}           // Direct vector key (local)
-{"embedding": [0.1, 0.2, ...]}        // OpenAI-style top-level
-{"data": [{"embedding": [...]}]}      // OpenAI data array format
-```
-
-> ⚠️ **Switching providers changes the vector dimension** (e.g. OpenAI
-> `text-embedding-3-small` = 1536). You **cannot mix vectors of different
-> dimensions in one VectorDB collection**. After changing provider, recreate the
-> collection and re-embed existing analyses with `ReindexEmbeddingsCommand`:
->
-> ```bash
-> # Re-embed everything into a fresh collection using the now-configured provider
-> bin/cake reindex_embeddings --recreate
->
-> # Or target a provider-specific collection (set VectorDB.collection to match)
-> bin/cake reindex_embeddings --collection events_openai --recreate
->
-> # Preview without writing
-> bin/cake reindex_embeddings --dry-run
-> ```
->
-> `ReindexEmbeddingsCommand` iterates `logs_analysis` summaries, embeds each with
-> the **currently configured** `Embedding.provider`, and upserts into the target
-> collection — mirroring the metadata written by `AiProcessLogJob`. Filter scope
-> with `--project <foreign_id>` or `--model "Projects.Project"`.
-
-### 7.3 `QdrantService` (`src/Lib/QdrantService.php`)
-
-Interacts with a Qdrant vector database.
-
-**Configuration:** `Configure::read('Qdrant')`
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `host` | *(required)* | Host and port, e.g. `127.0.0.1:6333` |
-| `scheme` | `http` | HTTP or HTTPS |
-| `collection` | `events` | Default collection name |
-| `api_key` | `""` | Optional API key |
-| `timeout` | 30 | cURL timeout in seconds |
-
-**Payload schema stored per point:**
-```json
-{
-    "log_id": "uuid",
-    "log_model": "Projects.Project",
-    "log_foreign_id": "project-uuid",
-    "log_user_id": "user-uuid",
-    "log_action": "Comment",
-    "summary": "AI-generated summary text",
-    "priority": 1,
-    "model": "Projects.Project"
-}
-```
-
-### 7.4 `QdrantSearchTool` (`src/Lib/QdrantSearchTool.php`)
-
-Semantic search tool that combines embedding + Qdrant query + LLM synthesis.
-
-**Flow:**
-1. Embed the user's natural-language question
-2. Query Qdrant for top-N similar log entries (with optional filter)
-3. Extract summaries from results, formatted as bullet points with priority labels
-4. Call LLM to synthesize a concise answer from the context
+Use `get_project_documents` with `include_summaries: true` over MCP to read the latest saved
+summary for each accessible document. A missing summary is returned as `null`. The corresponding
+assistant tool is `Projects.get_project_documents`. Check the underlying attachment when in doubt.
 
 ---
 
@@ -592,35 +490,11 @@ Each user's AI configuration is stored in the `properties` JSON column of the `u
 | `native_tool_calls` | boolean | auto | Force native tool calling on/off (auto = OpenAI=yes, others=no) |
 | `tool_catalog` | boolean | `true` | Tool catalog with `load_tools`; `false` falls back to the module router |
 
-### 9.2 Application-Level Configuration (`config/app.php`)
-
-```php
-// Embedding service configuration
-'Embedding' => [
-    'provider' => 'local',                  // 'local' | 'openai'
-    'url' => 'http://127.0.0.1:8000/embed', // openai: defaults to OpenAI endpoint when empty
-    'model' => 'text-embedding-3-small',    // openai only
-    'api_key' => '',                        // openai only
-    'timeout' => 30,
-],
-
-// Qdrant vector database configuration
-'Qdrant' => [
-    'host' => '192.168.88.30:6333',
-    'scheme' => 'http',
-    'collection' => 'events',
-    'api_key' => '',
-    'timeout' => 30,
-],
-```
-
-### 9.3 External Services Required
+### 9.2 External Services Required
 
 | Service | Purpose | Default Endpoint | Protocol |
 |---------|---------|-----------------|----------|
 | **LLM API** | Chat completions (OpenAI-compatible) | `http://192.168.68.58:8080/v1/chat/completions` | OpenAI chat completions format |
-| **Embedding API** | Text → vector embedding | `http://127.0.0.1:8000/embed` (local) or `https://api.openai.com/v1/embeddings` (openai) | Local: custom JSON (`{text}`→`{vector}`). OpenAI: `{input,model}`→`{data:[{embedding}]}` |
-| **Qdrant** | Vector database for semantic search | `http://192.168.88.30:6333` | Qdrant REST API |
 
 ---
 
@@ -801,7 +675,6 @@ class MyEntity implements AISerializableInterface
 | Chat returns `pending` forever | Queue worker not running | Start with `bin/cake queue worker` |
 | Worker heartbeat warning shown | Worker crashed or not started | Check `tmp/ai_jobs/worker_heartbeat` and queue logs |
 | Tool calls fail silently | Model doesn't support native tool calls | Set `native_tool_calls: false` on user config, or use a compatible model |
-| Qdrant search returns empty results | Embedding API unreachable or collection not populated | Check `Embedding.url` and verify Qdrant collection has points |
 | Log analysis not running | `AiProcessLogJob` not being queued | Verify `Model.afterSave` event fires on the log table; check for `isNew()` / `isDirty()` conditions |
 | Conversation history lost | Session expired or cleared | History is stored in PHP session — ensure session lifetime is sufficient |
 
@@ -839,11 +712,8 @@ bin/cake queue run AiChatJob '{"user_id": "...", "message": "test", "history": [
 | Serialization Interface | `src/Lib/AISerializableInterface.php` | Marker interface for AI-facing entity serialization |
 | Chat Controller | `src/Controller/AiController.php` | API endpoints for chat, status, worker health |
 | Chat Job | `src/Job/AiChatJob.php` | Queue job — processes user messages via AIAssistant |
-| Log Analysis Job | `src/Job/AiProcessLogJob.php` | Queue job — analyzes log entries and embeds summaries |
-| Embedding Service | `src/Lib/EmbeddingService.php` | Text → vector embedding via external API |
-| Qdrant Service | `src/Lib/QdrantService.php` | Qdrant vector database client |
-| Qdrant Search Tool | `src/Lib/QdrantSearchTool.php` | Semantic search combining embedding + Qdrant + LLM |
-| App Tools Listener | `src/Event/AppAIToolsEvents.php` | Core tools (users, qdrant_search) |
+| Log Analysis Job | `src/Job/AiProcessLogJob.php` | Queue job — analyzes log entries and saves summaries |
+| App Tools Listener | `src/Event/AppAIToolsEvents.php` | Core tools (users, attachment listing and reading) |
 | Crm Tools Listener | `plugins/Crm/src/Event/CrmAIToolsEvents.php` | Contact management tools |
 | Documents Tools | `plugins/Documents/src/Event/DocumentsAIToolsEvents.php` | Invoices, documents, travel orders |
 | Projects Tools | `plugins/Projects/src/Event/ProjectsAIToolsEvents.php` | Projects, tasks, milestones, logs |
@@ -873,28 +743,13 @@ bin/cake queue run AiChatJob '{"user_id": "...", "message": "test", "history": [
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | UUID | Primary key |
-| `log_id` | UUID | FK to `logs.id` |
-| `summary` | text | AI-generated summary |
-| `risks` | json | Array of risk descriptions |
-| `blockers` | json | Array of blocker descriptions |
-| `next_steps` | json | Array of next step suggestions |
-| `priority` | tinyint | 1=high, 2=medium, 3=low |
-| `sentiment` | varchar(50) | Sentiment label |
-| `created` | datetime | Timestamp |
-
-### Qdrant Collection (`events`)
-
-| Field | Type | Description |
-|-------|------|-------------|
-| *(vector)* | float[] | Embedding vector of the summary text |
-| `log_id` | string | UUID of the log entry |
-| `log_model` | string | Model name (e.g. `Projects.Project`) |
-| `log_foreign_id` | string | Related entity UUID |
-| `log_user_id` | string | User UUID |
-| `log_action` | string | Action type |
-| `summary` | string | AI summary text |
-| `priority` | integer | Priority level (1–3) |
-| `model` | string | Model name for filtering |
+| `event_id` | UUID | Source log id or document id |
+| `summary` | mediumtext | AI-generated summary |
+| `risks` | mediumtext | JSON array of risks |
+| `blockers` | mediumtext | JSON array of blockers |
+| `priority` | integer | 1=high, 2=medium, 3=low |
+| `created` | datetime | Time of analysis |
+| `modified` | datetime | Last modified |
 
 ---
 

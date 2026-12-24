@@ -486,7 +486,7 @@ class AIAssistantTest extends TestCase
             }
         };
 
-        $tools = [new AITool('App.vector_search', [], 'Searches everything.')];
+        $tools = [new AITool('App.get_users', [], 'Lists users.')];
         foreach (['Fake', 'Other'] as $module) {
             for ($index = 1; $index <= 6; $index++) {
                 $tools[] = new AITool(
@@ -579,7 +579,7 @@ class AIAssistantTest extends TestCase
         $this->assertStringContainsString('- Other.tool6: Does Other thing 6.', $system);
         $this->assertStringNotContainsString('Second sentence', $system);
         $this->assertStringContainsString('- Fake.create: Creates a fake.', $system);
-        $this->assertSame(['load_tools', 'App__vector_search'], $this->offeredTools($assistant->requests[0]));
+        $this->assertSame(['load_tools', 'App__get_users'], $this->offeredTools($assistant->requests[0]));
         $this->assertContains('Fake__create', $this->offeredTools($assistant->requests[1]));
 
         // load_tools is handled by the assistant, only the real tool reaches the listeners.
@@ -673,7 +673,5 @@ class AIAssistantTest extends TestCase
         $job = (string)file_get_contents(dirname(__DIR__, 3) . '/src/Job/AiProcessLogJob.php');
         $this->assertStringContainsString('AIAssistant::LANGUAGE_RULE', $job);
         $this->assertStringContainsString('must be in', $job);
-        $search = (string)file_get_contents(dirname(__DIR__, 3) . '/src/Lib/VectorDBSearchTool.php');
-        $this->assertStringContainsString('AIAssistant::LANGUAGE_RULE', $search);
     }
 }

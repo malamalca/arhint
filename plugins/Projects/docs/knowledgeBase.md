@@ -29,7 +29,7 @@ Baza ima vedno kazalo, changelog, roke in opozorila. Roke je mogoče izrecno dod
 ## Obstoječa infrastruktura, na katero se naslanjamo
 
 - `App.Logs` (`model='Project'`, `foreign_id=project_id`) – vsi projektni logi; `ProjectsEvents` ob dodelitvi dokumenta/računa projektu zapiše log, `ProjectsAuthoritiesController::logProcedure()` zapiše log ob spremembi postopka, `ProjectsLogsController::edit` sprejme JSON (gumb v e-poštnem odjemalcu).
-- `AiProcessLogJob` – analiza vsakega loga v `logs_analysis` (+ ChromaDB), branje priponk z `AttachmentTextReader` (tudi OCR). Povzetek iz `logs_analysis.summary` uporabimo kot cenejši vhod za knowledge base, kadar obstaja.
+- `AiProcessLogJob` – analiza vsakega loga v `logs_analysis`, branje priponk z `AttachmentTextReader` (tudi OCR). Povzetek iz `logs_analysis.summary` uporabimo kot cenejši vhod za knowledge base, kadar obstaja.
 - `AiChatJob` / `AiController` – vzorec klepeta prek čakalne vrste (`QueueManager::push`, rezultat v `TMP/ai_jobs/<job>_result.json`, poll).
 - `AIAssistant` – orodja (`App.AIAssistant.tools`), `complete()`, `LANGUAGE_RULE`.
 - `ProjectsAIToolsEvents` – orodje `Projects.update_project` danes neposredno prepiše `descript`; ga je treba preusmeriti na knowledge base API.

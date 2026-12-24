@@ -14,6 +14,7 @@ use Interop\Queue\Context;
 use Interop\Queue\Message as QueueMessage;
 use Interop\Queue\Processor;
 use ReflectionMethod;
+use RuntimeException;
 
 class AiProcessLogJobTest extends TestCase
 {
@@ -25,7 +26,10 @@ class AiProcessLogJobTest extends TestCase
     protected array $fixtures = [
         'app.Users',
         'app.Attachments',
+        'plugin.Projects.LogsAnalysis',
     ];
+
+    private const DOCUMENT = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
 
     private AiProcessLogJob $job;
     private string $originalUploadFolder = '';
@@ -250,44 +254,116 @@ class AiProcessLogJobTest extends TestCase
     // Attachment text of document events
     // =========================================================================
 
-    public function testWithAttachmentTextAddsTextOfAttachments(): void
+    public function testDocumentSummaryIncludesEveryPartAndReplacesPreviousAnalysis(): void
     {
         $uploads = $this->prepareUploads();
-        $this->writePdf($uploads . 'Test' . DS . 'test.pdf', ['Zahteva: toplotna prehodnost U 0.15']);
+        $attachments = TableRegistry::getTableLocator()->get('Attachments');
+        $id = '3e7c2fba-1c29-4e5b-9bb2-000000000001';
+        $attachments->updateAll(['filename' => 'pogoji.txt', 'ext' => 'txt', 'mimetype' => 'text/plain'], ['id' => $id]);
+        $analyses = TableRegistry::getTableLocator()->get('LogsAnalysis');
+        $analyses->saveOrFail($analyses->newEntity(['event_id' => self::DOCUMENT, 'summary' => 'Staro']));
+        $requests = [];
+        $job = $this->createPartialMock(AiProcessLogJob::class, ['callAiApi']);
+        $job->expects($this->exactly(3))->method('callAiApi')
+            ->willReturnCallback(function (array $config, string $payload) use (&$requests): string {
+                $requests[] = json_decode($payload, true)['messages'];
 
-        $readIds = [];
-        $result = $this->callWithAttachmentText([
-            'id' => 'doc-1',
-            'attachment_ids' => ['3e7c2fba-1c29-4e5b-9bb2-000000000001'],
-        ], $readIds);
+                return json_encode([
+                    'summary' => 'Zahteva ' . count($requests) . str_repeat('ž', 12000),
+                    'priority' => count($requests) === 2 ? 'high' : 'low',
+                    'risks' => ['Tveganje ' . count($requests)],
+                    'blockers' => [],
+                ], JSON_THROW_ON_ERROR);
+            });
 
-        $this->cleanUploads($uploads);
-        $this->assertSame(['3e7c2fba-1c29-4e5b-9bb2-000000000001'], $readIds);
-        $this->assertArrayNotHasKey('attachment_ids', $result);
-        $this->assertSame('doc-1', $result['id']);
-        $this->assertStringContainsString('--- Attachment: test.pdf ---', $result['attachments_text']);
-        $this->assertStringContainsString('toplotna prehodnost U 0.15', $result['attachments_text']);
+        try {
+            file_put_contents($uploads . 'Test' . DS . 'pogoji.txt', 'Začetek' . str_repeat('č', 43000) . 'Zadnji pogoj');
+            $this->assertSame(Processor::ACK, $job->execute($this->documentMessage([$id])));
+        } finally {
+            $this->cleanUploads($uploads);
+        }
+
+        $this->assertStringContainsString('Zahteve za grafične prikaze', $requests[0][0]['content']);
+        $this->assertStringContainsString('Zahteve za tehnično poročilo', $requests[0][0]['content']);
+        $this->assertStringContainsString('Druge zahteve in roki', $requests[0][0]['content']);
+        $this->assertStringNotContainsString('Začetek', $requests[0][0]['content']);
+        $this->assertStringContainsString('Začetek', $requests[0][1]['content']);
+        $this->assertStringContainsString('Zadnji pogoj', $requests[2][1]['content']);
+        foreach ($requests as $request) {
+            $this->assertLessThanOrEqual(20000, mb_strlen($request[1]['content']));
+            $this->assertStringContainsString('pogoji.txt', $request[1]['content']);
+        }
+        $rows = $analyses->find()->where(['event_id' => self::DOCUMENT])->all();
+        $this->assertCount(1, $rows);
+        $row = $rows->first();
+        $this->assertStringContainsString('Zahteva 1', $row->summary);
+        $this->assertStringContainsString('Zahteva 2', $row->summary);
+        $this->assertStringContainsString('Zahteva 3', $row->summary);
+        $this->assertGreaterThan(65535, strlen($row->summary));
+        $this->assertSame(1, $row->priority);
+        $this->assertCount(3, json_decode($row->risks, true));
+        $this->assertNotNull($attachments->get($id)->ai_processed);
     }
 
-    public function testWithAttachmentTextNotesUnreadableAttachment(): void
+    public function testFailedLaterPartPreservesPreviousDocumentSummary(): void
+    {
+        $analyses = TableRegistry::getTableLocator()->get('LogsAnalysis');
+        $analyses->saveOrFail($analyses->newEntity(['event_id' => self::DOCUMENT, 'summary' => 'Staro']));
+        $job = $this->createPartialMock(AiProcessLogJob::class, ['callAiApi']);
+        $calls = 0;
+        $job->expects($this->exactly(2))->method('callAiApi')->willReturnCallback(function () use (&$calls): string {
+            if (++$calls > 1) {
+                throw new RuntimeException('Second part failed');
+            }
+
+            return '{"summary":"Prvi del"}';
+        });
+        $message = $this->documentMessage([], str_repeat('a', 21000));
+        $this->assertSame(Processor::REJECT, $job->execute($message));
+        $this->assertSame(['Staro'], $analyses->find()->all()->extract('summary')->toList());
+    }
+
+    public function testDocumentAnalysisLabelsPdfPagesAndReportsMissingText(): void
     {
         $uploads = $this->prepareUploads();
+        $id = '3e7c2fba-1c29-4e5b-9bb2-000000000001';
+        $job = $this->createPartialMock(AiProcessLogJob::class, ['callAiApi']);
+        $job->expects($this->once())->method('callAiApi')
+            ->willReturnCallback(function (array $config, string $payload): string {
+                $messages = json_decode($payload, true)['messages'];
+                $this->assertStringContainsString('test.pdf (PDF, str. 1)', $messages[1]['content']);
+                $this->assertStringContainsString('test.pdf (PDF, str. 3)', $messages[1]['content']);
+                $this->assertStringContainsString('toplotna prehodnost U 0.15', $messages[1]['content']);
 
-        $readIds = [];
-        $result = $this->callWithAttachmentText([
-            'attachment_ids' => ['3e7c2fba-1c29-4e5b-9bb2-000000000001'],
-        ], $readIds);
+                return '{"summary":"Pogoji","priority":"medium"}';
+            });
+        try {
+            $this->writePdf($uploads . 'Test' . DS . 'test.pdf', ['Prva stran', '', 'toplotna prehodnost U 0.15']);
+            $this->assertSame(Processor::ACK, $job->execute($this->documentMessage([$id])));
+        } finally {
+            $this->cleanUploads($uploads);
+        }
 
-        $this->cleanUploads($uploads);
-        $this->assertSame([], $readIds);
-        $this->assertStringContainsString('(text could not be read)', $result['attachments_text']);
+        $row = TableRegistry::getTableLocator()->get('LogsAnalysis')->find()->firstOrFail();
+        $this->assertStringContainsString('test.pdf (PDF, str. 2)', $row->summary);
+        $this->assertStringContainsString('Pogoji', $row->summary);
     }
 
-    public function testWithAttachmentTextWithoutAttachments(): void
+    public function testUnreadableAttachmentIsFlaggedAndNotStamped(): void
     {
-        $result = $this->callWithAttachmentText(['id' => 'doc-1', 'attachment_ids' => []]);
+        $uploads = $this->prepareUploads();
+        $id = '3e7c2fba-1c29-4e5b-9bb2-000000000001';
+        $job = $this->createPartialMock(AiProcessLogJob::class, ['callAiApi']);
+        $job->expects($this->once())->method('callAiApi')->willReturn('{"summary":"Opis","priority":"low"}');
+        try {
+            $this->assertSame(Processor::ACK, $job->execute($this->documentMessage([$id])));
+        } finally {
+            $this->cleanUploads($uploads);
+        }
 
-        $this->assertSame(['id' => 'doc-1'], $result);
+        $row = TableRegistry::getTableLocator()->get('LogsAnalysis')->find()->firstOrFail();
+        $this->assertStringContainsString('test.pdf ni bilo mogoče prebrati', $row->summary);
+        $this->assertNull(TableRegistry::getTableLocator()->get('Attachments')->get($id)->ai_processed);
     }
 
     public function testMarkAttachmentsProcessedStampsAttachments(): void
@@ -313,17 +389,24 @@ class AiProcessLogJobTest extends TestCase
     // =========================================================================
 
     /**
-     * Call the private withAttachmentText() method.
-     *
-     * @param array<string, mixed> $entity Event data.
-     * @param array<int, string> $readIds Output: ids of attachments whose text was added.
-     * @return array<string, mixed>
+     * @param list<string> $ids Attachment ids.
+     * @param string $description Document description.
+     * @return \Cake\Queue\Job\Message
      */
-    private function callWithAttachmentText(array $entity, array &$readIds = []): array
+    private function documentMessage(array $ids, string $description = 'Projektni pogoji'): Message
     {
-        $method = new ReflectionMethod($this->job, 'withAttachmentText');
-
-        return $method->invokeArgs($this->job, [$entity, &$readIds]);
+        return $this->createMessage([
+            'user_id' => USER_ADMIN,
+            'job_id' => self::DOCUMENT,
+            'entity' => [
+                'id' => self::DOCUMENT,
+                'model' => 'Document',
+                'action' => 'document_created',
+                'descript' => $description,
+                'attachment_ids' => $ids,
+                'replace' => true,
+            ],
+        ]);
     }
 
     /**

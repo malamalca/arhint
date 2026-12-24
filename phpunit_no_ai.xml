@@ -13,7 +13,6 @@
       <exclude>tests/TestCase/Job/AiProcessLogJobTest.php</exclude>
       <exclude>tests/TestCase/Lib/AIAssistantLiveTest.php</exclude>
       <exclude>tests/TestCase/Lib/AIAssistantTest.php</exclude>
-      <exclude>tests/TestCase/Lib/EmbeddingServiceLiveTest.php</exclude>
       <exclude>tests/TestCase/Lib/LilPdfFactoryTest.php</exclude>
       <directory>plugins/Crm/tests/TestCase/</directory>
       <exclude>plugins/Crm/tests/TestCase/Event/CrmAIToolsEventsTest.php</exclude>
@@ -24,12 +23,6 @@
       <exclude>plugins/Projects/tests/TestCase/Event/ProjectsAIToolsEventsTest.php</exclude>
     </testsuite>
   </testsuites>
-  <!-- ChromaDB tests need a live vector DB server; run them with the "group chromadb" option of phpunit -->
-  <groups>
-    <exclude>
-      <group>chromadb</group>
-    </exclude>
-  </groups>
   <extensions>
     <bootstrap class="Cake\TestSuite\Fixture\Extension\PHPUnitExtension"/>
   </extensions>

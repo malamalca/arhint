@@ -71,7 +71,7 @@ class AttachmentTextReader
      * @param int $firstPage First PDF page (1-based).
      * @param int|null $lastPage Last PDF page, null for the last page of the document.
      * @param bool $ocr Run OCR first (PDF only), for documents without a text layer.
-     * @return array{text?: string, pages?: int, first_page?: int, last_page?: int, error?: string}
+     * @return array{text?: string, page_texts?: array<int, string>, pages?: int, first_page?: int, last_page?: int, error?: string}
      */
     public function read(Attachment $attachment, int $firstPage = 1, ?int $lastPage = null, bool $ocr = false): array
     {
@@ -103,7 +103,7 @@ class AttachmentTextReader
      * Read a PDF; when it has no text layer retry with OCR. Intended for background jobs.
      *
      * @param \App\Model\Entity\Attachment $attachment Attachment.
-     * @return array{text?: string, pages?: int, first_page?: int, last_page?: int, error?: string}
+     * @return array{text?: string, page_texts?: array<int, string>, pages?: int, first_page?: int, last_page?: int, error?: string}
      */
     public function readWithOcrFallback(Attachment $attachment): array
     {
@@ -122,7 +122,7 @@ class AttachmentTextReader
      * @param int $firstPage First page (1-based).
      * @param int|null $lastPage Last page.
      * @param bool $ocr Run OCR first.
-     * @return array{text?: string, pages?: int, first_page?: int, last_page?: int, error?: string, no_text_layer?: bool}
+     * @return array{text?: string, page_texts?: array<int, string>, pages?: int, first_page?: int, last_page?: int, error?: string, no_text_layer?: bool}
      */
     private function readPdf(string $path, int $firstPage, ?int $lastPage, bool $ocr): array
     {
@@ -143,7 +143,8 @@ class AttachmentTextReader
                 return ['error' => 'first_page is beyond the last page. The document has ' . $pages . ' pages.'];
             }
 
-            $text = implode("\n\n", array_slice($allPages, $first - 1, $last - $first + 1));
+            $pageTexts = array_slice($allPages, $first - 1, $last - $first + 1, true);
+            $text = implode("\n\n", $pageTexts);
         } catch (Exception $e) {
             return ['error' => 'Could not read PDF: ' . $e->getMessage()];
         } finally {
@@ -164,7 +165,7 @@ class AttachmentTextReader
             ];
         }
 
-        return $info + ['text' => $text];
+        return $info + ['text' => $text, 'page_texts' => $pageTexts];
     }
 
     /**
