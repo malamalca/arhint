@@ -5,6 +5,7 @@ namespace Projects\Model\Table;
 
 use App\Model\Entity\User;
 use ArrayObject;
+use Cake\Database\Driver\Sqlite;
 use Cake\Database\Query\SelectQuery;
 use Cake\Event\Event;
 use Cake\I18n\Date;
@@ -16,7 +17,6 @@ use Cake\Validation\Validator;
 use DateTimeInterface;
 use Projects\Filter\ProjectsTasksFilter;
 use Projects\Lib\ProjectsFuncs;
-use Throwable;
 
 /**
  * ProjectsTasks Model
@@ -92,7 +92,14 @@ class ProjectsTasksTable extends Table
     {
         $validator
             ->uuid('project_id')
-            ->allowEmptyString('project_id');
+            ->notEmptyString('project_id');
+
+        $validator
+            ->inList('status', array_keys(ProjectsFuncs::getTaskStatuses()));
+
+        $validator
+            ->uuid('assigned_user_id')
+            ->allowEmptyString('assigned_user_id');
 
         $validator
             ->uuid('user_id')
@@ -104,7 +111,7 @@ class ProjectsTasksTable extends Table
 
         $validator
             ->scalar('title')
-            ->allowEmptyString('title');
+            ->notEmptyString('title');
 
         $validator
             ->scalar('descript')
@@ -133,7 +140,22 @@ class ProjectsTasksTable extends Table
     {
         $rules->add($rules->existsIn(['project_id'], 'Projects'), ['errorField' => 'project_id']);
         $rules->add($rules->existsIn(['user_id'], 'Users'), ['errorField' => 'user_id']);
-        $rules->add($rules->existsIn(['milestone_id'], 'Milestones'), ['errorField' => 'milestone_id']);
+        $rules->add(function ($task): bool {
+            return $task->project_id && $task->milestone_id && $this->Milestones->exists([
+                'id' => $task->milestone_id,
+                'project_id' => $task->project_id,
+            ]);
+        }, 'milestoneInProject', ['errorField' => 'milestone_id']);
+        $rules->add(function ($task): bool {
+            if (!$task->assigned_user_id || !$task->isDirty('assigned_user_id')) {
+                return true;
+            }
+
+            return $this->Users->exists([
+                'id' => $task->assigned_user_id,
+                'company_id IN' => $this->Projects->find()->select(['owner_id'])->where(['id' => $task->project_id]),
+            ]);
+        }, 'assigneeInCompany', ['errorField' => 'assigned_user_id']);
 
         return $rules;
     }
@@ -189,27 +211,34 @@ class ProjectsTasksTable extends Table
             ];
         }
 
-        try {
-            $commentsTable = $this->Comments;
-            $commentData = [
-                'task_id' => $entity->id ?? null,
-                'user_id' => $options['auditUserId'] ?? ($entity->user_id ?? null),
-                'kind' => ProjectsTasksCommentsTable::KIND_STATUS_CHANGE,
-                'descript' => json_encode($changes, JSON_UNESCAPED_UNICODE),
-            ];
-
-            $comment = $commentsTable->newEntity($commentData);
-            $commentsTable->save($comment);
-        } catch (Throwable $e) {
-            // Do not break task save on comment failures. Fail silently.
+        if (!$changes) {
+            return;
         }
+        if (isset($changes['milestone_id'])) {
+            foreach (['old', 'new'] as $side) {
+                $id = $changes['milestone_id'][$side];
+                if ($id) {
+                    $milestone = $this->Milestones->find()->select(['title'])
+                        ->where(['id' => $id, 'project_id' => $entity->project_id])->first();
+                    $changes['milestone_id'][$side . '_title'] = $milestone?->title;
+                }
+            }
+        }
+
+        // Let the task transaction roll back if its history cannot be written.
+        $this->Comments->saveOrFail($this->Comments->newEntity([
+            'task_id' => $entity->id,
+            'user_id' => $options['auditUserId'] ?? $entity->user_id,
+            'kind' => ProjectsTasksCommentsTable::KIND_STATUS_CHANGE,
+            'descript' => json_encode($changes, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ]));
     }
 
     /**
      * beforeSave method
      *
      * @param \Cake\Event\Event $event Event object.
-     * @param \Crm\Model\Entity\ContactsAccount $entity Entity object.
+     * @param \Cake\ORM\Entity $entity Entity object.
      * @param \ArrayObject $options Array object.
      * @return void
      */
@@ -217,44 +246,29 @@ class ProjectsTasksTable extends Table
     {
         /** @var \Projects\Model\Entity\ProjectsTask $entity */
         if ($entity->isNew()) {
-            $maxNo = $this->find()
-                ->where(['project_id' => $entity->project_id])
-                ->select(['max_no' => $this->find()->func()->max('no')])
-                ->firstOrFail()
-                ->get('max_no');
-            $entity->no = $maxNo + 1;
+            // Serialize numbers per project. Both reads must see the latest commit under REPEATABLE READ.
+            $project = $this->Projects->find()->select(['id'])->where(['id' => $entity->project_id]);
+            $last = $this->find()->select(['no'])->where(['project_id' => $entity->project_id])
+                ->orderByDesc('no')->limit(1);
+            if (!$this->getConnection()->getDriver() instanceof Sqlite) {
+                $project->epilog('FOR UPDATE');
+                $last->epilog('FOR UPDATE');
+            }
+            $project->firstOrFail();
+            $entity->no = (int)($last->first()->no ?? 0) + 1;
         }
 
+        // Invalid tasks are terminal and included in the closed counters.
         if ($entity->isDirty('status')) {
-            if ($entity->get('status') === ProjectsFuncs::STATUS_CLOSED) {
-                $entity->closed = new Date();
-                $entity->reopened = null;
-            } elseif ($entity->get('status') === ProjectsFuncs::STATUS_OPEN) {
-                $entity->closed = null;
-                $entity->reopened = null;
-            } elseif ($entity->get('status') === ProjectsFuncs::STATUS_REOPENED) {
-                $entity->closed = null;
-                $entity->reopened = new DateTime();
-            } else {
-                $entity->closed = null;
-                $entity->reopened = null;
-            }
-        }
-
-        if ($entity->isDirty('closed') && $entity->get('closed') !== null) {
-            $entity->status = ProjectsFuncs::STATUS_CLOSED;
-        } elseif ($entity->isDirty('closed') && $entity->get('closed') === null) {
-            $entity->status = ProjectsFuncs::STATUS_OPEN;
-        }
-
-        if ($entity->isDirty('reopened') && $entity->get('reopened') !== null) {
+            $terminal = in_array($entity->status, [ProjectsFuncs::STATUS_CLOSED, ProjectsFuncs::STATUS_INVALID], true);
+            $entity->closed = $terminal ? ($entity->closed ?? Date::today()) : null;
+            $entity->reopened = $entity->status === ProjectsFuncs::STATUS_REOPENED ? DateTime::now() : null;
+        } elseif ($entity->isDirty('reopened') && $entity->reopened !== null) {
             $entity->status = ProjectsFuncs::STATUS_REOPENED;
-        } elseif ($entity->isDirty('reopened') && $entity->get('reopened') === null) {
-            if ($entity->get('closed') !== null) {
-                $entity->status = ProjectsFuncs::STATUS_CLOSED;
-            } else {
-                $entity->status = ProjectsFuncs::STATUS_OPEN;
-            }
+            $entity->closed = null;
+        } elseif ($entity->isDirty('closed') || $entity->isDirty('reopened')) {
+            $entity->status = $entity->closed ? ProjectsFuncs::STATUS_CLOSED : ProjectsFuncs::STATUS_OPEN;
+            $entity->reopened = null;
         }
     }
 

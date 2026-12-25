@@ -46,6 +46,7 @@ class ContactsEmail extends Entity implements EntityInterface, AISerializableInt
     public function toAIArray(): array
     {
         return [
+            'id' => $this->id,
             'email' => $this->email,
             'kind' => $this->kind,
             'primary' => $this->primary,

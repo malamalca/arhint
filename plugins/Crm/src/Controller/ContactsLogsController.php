@@ -65,20 +65,18 @@ class ContactsLogsController extends AppController
             $contactsLog->user_id = $this->getCurrentUser()->get('id');
         }
 
-        $this->Authorization->Authorize($contactsLog);
+        $this->Authorization->authorize($contactsLog);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
             /** @var \Crm\Model\Entity\ContactsLog $contactsLog */
-            $contactsLog = $this->ContactsLogs->patchEntity($contactsLog, $this->getRequest()->getData());
+            $contactsLog = $this->ContactsLogs->patchEntity($contactsLog, $this->getRequest()->getData(), [
+                'fields' => ['descript'],
+            ]);
 
             if ($this->ContactsLogs->save($contactsLog)) {
                 if ($this->getRequest()->is('ajax')) {
-                    header('Content-Type: text/hml');
-
-                    /** @var \App\Model\Entity\User $user */
-                    $user = TableRegistry::getTableLocator()->get('Users')->get($contactsLog->user_id);
-                    $this->set(compact('contactsLog', 'user'));
-                    die((string)$this->render('/Element/contacts_log'));
+                    return $this->getResponse()->withType('application/json')
+                        ->withStringBody(json_encode($contactsLog, JSON_THROW_ON_ERROR));
                 }
 
                 $this->Flash->success(__d('crm', 'The contact log has been saved.'));
@@ -113,11 +111,9 @@ class ContactsLogsController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
-
         /** @var \Crm\Model\Entity\ContactsLog $contactsLog */
         $contactsLog = $this->ContactsLogs->get($id);
-        $this->Authorization->Authorize($contactsLog);
+        $this->Authorization->authorize($contactsLog);
 
         if ($this->ContactsLogs->delete($contactsLog)) {
             $this->Flash->success(__d('crm', 'The contacts log has been deleted.'));

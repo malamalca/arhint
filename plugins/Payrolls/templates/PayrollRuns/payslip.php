@@ -1,6 +1,6 @@
 <?php
 /**
- * Payslip (plačilna lista) of one employee as PDF (via the global report).
+ * Payslip (plačilna lista) of one employee as PDF.
  *
  * @var \App\View\AppView $this
  * @var \Payrolls\Model\Entity\PayrollRun $run

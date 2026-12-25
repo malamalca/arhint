@@ -82,7 +82,7 @@ foreach ($taxPremises as $taxPremise) {
                     'escape' => false,
                     'title' => $taxPremise->closed ? __d('documents', 'Send closing') : __d('documents', 'Register'),
                 ],
-            ) . ' ' . $this->Lil->editLink($taxPremise->id) . ' ' . $this->Lil->deleteLink($taxPremise->id),
+            ) . ' ' . $this->Lil->editLink($taxPremise->id) . ' ' . $this->Form->postLink(__('Delete'), ['action' => 'delete', $taxPremise->id], ['confirm' => __('Are you sure you want to delete this item?')]),
         ],
     ];
 }

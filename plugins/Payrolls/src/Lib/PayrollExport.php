@@ -23,14 +23,12 @@ class PayrollExport
     public ?string $lastError = null;
 
     /**
-     * Render a PayrollRuns template, convert it to PDF and save it to the TMP
-     * folder (with the 'xml2pdf' prefix, like ArhintReport, so it is cleaned up
-     * with the other reports). The file is displayed by Pages::report/Pages::pdf.
+     * Render a PDF for the current authorized response only.
      *
      * @param string $template Template name within the PayrollRuns templates.
      * @param array<string, mixed> $vars View variables for the template.
      * @param string $ownerId Company (owner) id for the header/footer templates.
-     * @return string|null Temp file name (without the extension) or null on error.
+     * @return string|null PDF bytes or null on error.
      */
     public function export(string $template, array $vars, string $ownerId): ?string
     {
@@ -96,14 +94,25 @@ class PayrollExport
 
         $pdf->newPage($html);
 
-        $tmpFilename = uniqid('xml2pdf') . '.pdf';
-        if (!$pdf->saveAs(constant('TMP') . $tmpFilename)) {
-            $this->lastError = (string)$pdf->getError();
-
+        // Never create a .pdf that the shared Pages controller could serve.
+        $path = tempnam(constant('TMP'), 'payroll-');
+        if ($path === false) {
             return null;
         }
+        try {
+            if (!$pdf->saveAs($path)) {
+                $this->lastError = (string)$pdf->getError();
 
-        return substr($tmpFilename, 0, -4);
+                return null;
+            }
+            $contents = file_get_contents($path);
+
+            return $contents ?: null;
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
     }
 
     /**

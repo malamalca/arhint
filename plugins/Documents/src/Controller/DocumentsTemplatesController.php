@@ -76,7 +76,7 @@ class DocumentsTemplatesController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['get', 'delete']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
 
         $template = $this->DocumentsTemplates->get($id);
         $this->Authorization->authorize($template);

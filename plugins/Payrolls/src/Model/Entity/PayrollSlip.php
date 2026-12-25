@@ -8,6 +8,7 @@ use Cake\ORM\Entity;
 /**
  * PayrollSlip Entity: pay of one employee in a payroll run.
  *
+ * @property bool $performance_eligible
  * @property string $id
  * @property string $payroll_run_id
  * @property string $employee_id
@@ -51,7 +52,8 @@ class PayrollSlip extends Entity
      * @var array<string>
      */
     public const OTHER_INPUTS = [
-        'winter_allowance', 'performance_bonus', 'tax_rate', 'deductions', 'deductions_descript',
+        'winter_allowance', 'performance_bonus', 'performance_eligible', 'tax_rate', 'deductions',
+        'deductions_descript',
     ];
 
     /**
@@ -71,6 +73,7 @@ class PayrollSlip extends Entity
         'deductions_descript' => true,
         'winter_allowance' => true,
         'performance_bonus' => true,
+        'performance_eligible' => true,
         'tax_rate' => true,
     ];
 

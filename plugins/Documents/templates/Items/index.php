@@ -56,7 +56,7 @@ foreach ($items as $item) {
         ],
         'actions' => !$this->getCurrentUser()->hasRole('editor') ? '' : [
             'parameters' => ['class' => 'right-align'],
-            'html' => $this->Lil->editLink($item->id) . ' ' . $this->Lil->deleteLink($item->id),
+            'html' => $this->Lil->editLink($item->id) . ' ' . $this->Form->postLink(__('Delete'), ['action' => 'delete', $item->id], ['confirm' => __('Are you sure you want to delete this item?')]),
         ],
     ];
 }

@@ -124,8 +124,8 @@ msgstr "Pogodbena bruto plača je nižja od minimalne plače ({0} EUR za polni d
 msgid "The deductions exceed the pay."
 msgstr "Odtegljaji presegajo plačo."
 
-msgid "The tax-free limit of performance bonuses is not set (Payroll.rates.bonus_tax_free_cap); the whole bonus is taxed."
-msgstr "Neobdavčena meja za poslovno uspešnost ni nastavljena (Payroll.rates.bonus_tax_free_cap); obdavčen je celoten znesek."
+msgid "The tax-free limit of performance bonuses is not set (Payrolls.rates.YYYY-MM-DD.bonus_tax_free_cap); the whole bonus is taxed."
+msgstr "Neobdavčena meja za poslovno uspešnost ni nastavljena (Payrolls.rates.YYYY-MM-DD.bonus_tax_free_cap); obdavčen je celoten znesek."
 
 msgid "Salary"
 msgstr "Plača"
@@ -628,3 +628,69 @@ msgstr "Sklic"
 
 msgid "The payment reference is too long."
 msgstr "Sklic je predolg."
+
+msgid "Employment cannot end before it starts."
+msgstr "Datum prenehanja zaposlitve ne sme biti pred datumom začetka."
+
+msgid "Full winter allowance despite part-time work (statutory exception)"
+msgstr "Polni zimski regres kljub krajšemu delovnemu času (zakonska izjema)"
+
+msgid "The bonus and any excess qualify for reporting as performance pay."
+msgstr "Nagrada in morebitni presežek izpolnjujeta pogoje za poročanje kot plačilo za poslovno uspešnost."
+
+msgid "Invalid payroll rates."
+msgstr "Neveljavne nastavitve za obračun plač."
+
+msgid "There are no positive payments."
+msgstr "Ni pozitivnih zneskov za izplačilo."
+
+msgid "Confirm eligibility for performance pay before export."
+msgstr "Potrdite izpolnjevanje pogojev za poslovno uspešnost. Če pogoji niso izpolnjeni, presežek obračunajte ločeno na VD 1150/1109."
+
+msgid "Inconsistent payroll totals. Recalculate the payroll."
+msgstr "Podatki in izračun se ne ujemajo. Ponovno preračunajte obračun."
+
+msgid "Check payment order. Confirm earlier payments or reopen later bookings first."
+msgstr "Preverite vrstni red izplačil. Najprej potrdite prejšnja izplačila ali ponovno odprite poznejše knjižene obračune."
+
+msgid "The payroll kind cannot be changed."
+msgstr "Vrste obstoječega obračuna ni mogoče spremeniti."
+
+msgid "Holiday hours exceed the monthly fund."
+msgstr "Ure praznikov presegajo mesečni fond ur."
+
+msgid "Only booked payments due by today can be confirmed."
+msgstr "Potrdite lahko le knjižene obračune z datumom izplačila do vključno danes."
+
+msgid "A confirmed payment cannot be reopened."
+msgstr "Obračuna s potrjenim izplačilom ni mogoče znova odpreti."
+
+msgid "Check hours and reimbursement days for {0}."
+msgstr "Preverite ure ter število dni za prehrano in prevoz za osebo {0}."
+
+msgid "Check the title, monthly fund and holiday hours."
+msgstr "Preverite naslov, mesečni fond ur in ure praznikov."
+
+msgid "Payment confirmed."
+msgstr "Izplačilo je potrjeno."
+
+msgid "Delete this employee?"
+msgstr "Želite izbrisati zaposlenega?"
+
+msgid "Confirm payment"
+msgstr "Potrdi izplačilo"
+
+msgid "Confirm actual payment on {0}? This locks the payroll."
+msgstr "Potrjujete, da je bilo izplačilo izvedeno dne {0}? S potrditvijo boste zaklenili obračun."
+
+msgid "Year"
+msgstr "Leto"
+
+msgid "Filter"
+msgstr "Filtriraj"
+
+msgid "Salary covers employees in the month. Winter allowance includes former employees with an end date in the year."
+msgstr "Plača zajema zaposlene v izbranem mesecu. Zimski regres vključuje tudi nekdanje zaposlene z vpisanim datumom prenehanja zaposlitve v tem letu."
+
+msgid "Remaining winter allowance exempt from contributions is {0} EUR. Confirm eligibility before treating any excess as performance pay."
+msgstr "Preostanek zimskega regresa, oproščen prispevkov, znaša {0} EUR. Pred obravnavo presežka kot poslovne uspešnosti potrdite izpolnjevanje pogojev."

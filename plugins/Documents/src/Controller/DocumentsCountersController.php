@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Documents\Controller;
 
-use Cake\Cache\Cache;
 use Cake\Http\Response;
 use Cake\ORM\TableRegistry;
 
@@ -57,13 +56,14 @@ class DocumentsCountersController extends AppController
         $this->Authorization->authorize($counter);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $counter = $this->DocumentsCounters->patchEntity($counter, $this->getRequest()->getData());
+            $data = $this->getRequest()->getData();
+            $expected = $data['expected_counter'] ?? $counter->counter;
+            unset($data['expected_counter'], $data['owner_id']);
+            $counter = $this->DocumentsCounters->patchEntity($counter, $data);
 
             if (!$counter->getErrors()) {
-                if ($this->DocumentsCounters->save($counter)) {
+                if ($this->DocumentsCounters->save($counter, ['expectedCounter' => $expected])) {
                     $this->Flash->success(__d('documents', 'The documents counter has been saved.'));
-
-                    Cache::delete('Documents.sidebarCounters.' . $this->getCurrentUser()->id);
 
                     return $this->redirect(['action' => 'index']);
                 }
@@ -96,13 +96,12 @@ class DocumentsCountersController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $DocumentsCounter = $this->DocumentsCounters->get($id);
         $this->Authorization->authorize($DocumentsCounter);
 
         if ($this->DocumentsCounters->delete($DocumentsCounter)) {
             $this->Flash->success(__d('documents', 'The documents counter has been deleted.'));
-
-            Cache::delete('Documents.sidebarCounters.' . $this->getCurrentUser()->id);
         } else {
             $this->Flash->error(__d('documents', 'The documents counter could not be deleted. Please, try again.'));
         }

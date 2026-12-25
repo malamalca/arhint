@@ -60,6 +60,7 @@ $adremaEdit = [
                         'label' => __d('crm', 'Label Type') . ':',
                         'options' => Configure::read('Crm.labelTemplates'),
                         'id' => 'label-template-select',
+                        'default' => $adrema->kind === 'labels' ? $adrema->kind_type : null,
                     ],
                 ],
             ],

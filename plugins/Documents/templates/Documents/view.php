@@ -69,6 +69,7 @@ $invoiceView = [
             ],
         ],
         'delete' => [
+            'method' => 'post',
             'title' => __d('documents', 'Delete'),
             'visible' => $document->documents_counter->active && $this->getCurrentUser()->hasRole('editor'),
             'url' => [
@@ -324,7 +325,7 @@ if (!empty($links)) {
                     $linkedDocument->id,
                 ],
             ),
-            $this->Html->link(
+            $this->Form->postLink(
                 $this->Html->image('/documents/img/remove.gif'),
                 [
                     'controller' => 'DocumentsLinks',

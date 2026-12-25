@@ -5,6 +5,7 @@ namespace Documents\Lib;
 
 use Cake\Core\Plugin;
 use Cake\Utility\Xml;
+use Documents\Model\Entity\InvoicesItem;
 use DOMDocument;
 use Exception;
 use SimpleXMLElement;
@@ -51,7 +52,7 @@ class EslogImport
      * @param string $xmlString Raw XML content.
      * @return array<string, mixed>|null Parsed invoice data or null on error.
      */
-    public function parse(string $xmlString): ?array
+    public function parse(string $xmlString, bool $legacyApi = false): ?array
     {
         if (trim($xmlString) === '') {
             $this->lastError = 'Empty XML content';
@@ -99,7 +100,11 @@ class EslogImport
         ];
 
         // Parse invoice header fields
+        $this->lastError = null;
         $result['invoice'] = $this->parseInvoiceHeader($mInvoic);
+        if ($this->lastError !== null) {
+            return null;
+        }
 
         // Parse parties (BY=buyer, SE=seller/issuer)
         $parties = $this->parseParties($mInvoic);
@@ -108,7 +113,10 @@ class EslogImport
         $result['buyer'] = $parties['BY'] ?? [];
 
         // Parse line items
-        $result['items'] = $this->parseItems($mInvoic);
+        $result['items'] = $this->parseItems($mInvoic, $legacyApi, $result['invoice']);
+        if ($this->lastError !== null) {
+            return null;
+        }
         $reverseLines = array_filter($result['items'], fn($line) => ($line['vat_category'] ?? '') === 'AE');
         if ($reverseLines) {
             $groups = $this->reverseChargeBases($mInvoic);
@@ -121,7 +129,7 @@ class EslogImport
             $result['reverse_charge_bases'] = $groups;
             // AE lines carry 0%. Never guess a rate if the OTH totals cannot identify it.
             foreach ($result['items'] as $index => $line) {
-                $base = round($line['qty'] * $line['price'], 2);
+                $base = (new InvoicesItem($line))->net_total;
                 $matches = count($groups) === 1 ? $groups : array_filter(
                     $groups,
                     fn($amount) => count($groups) === count($reverseLines) && abs($amount - $base) < 0.005,
@@ -303,23 +311,31 @@ class EslogImport
     {
         $result = [];
 
-        if (empty($mInvoic['G_SG1']['S_RFF']['C_C506'])) {
-            return $result;
-        }
-
-        $cC506 = $mInvoic['G_SG1']['S_RFF']['C_C506'];
-        $qualifier = (string)($cC506['D_1153'] ?? '');
-
-        if ($qualifier === 'PQ' && !empty($cC506['D_1154'])) {
-            $ref = (string)$cC506['D_1154'];
-            // Parse payment reference: first 2 chars = type, next 2 = module, rest = ref
-            if (strlen($ref) >= 4) {
-                $result['pmt_type'] = substr($ref, 0, 2);
-                $result['pmt_module'] = substr($ref, 2, 2);
-                $result['pmt_ref'] = substr($ref, 4);
-            } else {
-                $result['pmt_ref'] = $ref;
+        foreach ($this->normalizeArray($mInvoic['G_SG1'] ?? []) as $group) {
+            $entry = $group['S_RFF']['C_C506'] ?? [];
+            if (($entry['D_1153'] ?? '') !== 'PQ') {
+                continue;
             }
+            $value = trim((string)($entry['D_1154'] ?? ''));
+            if (preg_match('/^\d+(?:-\d+)*$/D', $value)) {
+                $value = 'SI00' . $value;
+            } elseif (preg_match('/^(SI|RF)/i', $value)) {
+                $value = strtoupper((string)preg_replace('/\s+/', '', $value));
+            }
+            if ($value === '') {
+                continue;
+            }
+            if (isset($ref) && $ref !== $value) {
+                $this->lastError = 'Conflicting payment references.';
+
+                return [];
+            }
+            $ref = $value;
+            $result = strlen($ref) >= 4 ? [
+                'pmt_type' => substr($ref, 0, 2),
+                'pmt_module' => substr($ref, 2, 2),
+                'pmt_ref' => substr($ref, 4),
+            ] : ['pmt_ref' => $ref];
         }
 
         return $result;
@@ -348,7 +364,13 @@ class EslogImport
 
             $cC516 = $element['S_MOA']['C_C516'];
             $code = (string)($cC516['D_5025'] ?? '');
-            $amount = (float)($cC516['D_5004'] ?? 0);
+            $raw = $cC516['D_5004'] ?? null;
+            if (in_array($code, ['113', '388', '389', '9'], true) && (!is_numeric($raw) || !is_finite((float)$raw))) {
+                $this->lastError = 'Invalid invoice amount.';
+
+                return [];
+            }
+            $amount = (float)$raw;
 
             switch ($code) {
                 case '389': // Amount excluding VAT
@@ -358,11 +380,17 @@ class EslogImport
                     $totals['total'] = $amount;
                     break;
                 case '9': // Amount due/payable
+                    $totals['amount_due'] = $amount;
                     if (!isset($totals['total'])) {
                         $totals['total'] = $amount;
                     }
                     break;
                 case '113': // Prepaid amount (EN 16931 BT-113)
+                    if ($amount < 0) {
+                        $this->lastError = 'Invalid prepaid amount.';
+
+                        return [];
+                    }
                     $totals['paid_amount'] = $amount;
                     break;
             }
@@ -505,10 +533,12 @@ class EslogImport
      * Parse line items from G_SG26 elements.
      *
      * @param array<string, mixed> $mInvoic The M_INVOIC data block.
+     * @param array<string, mixed> $header Parsed invoice amounts.
      * @return array<array<string, mixed>>
      */
-    private function parseItems(array $mInvoic): array
+    private function parseItems(array $mInvoic, bool $legacyApi, array $header): array
     {
+        $legacyLines = [];
         $items = [];
 
         if (empty($mInvoic['G_SG26'])) {
@@ -519,6 +549,8 @@ class EslogImport
 
         foreach ($sg26Elements as $sg26) {
             $item = [];
+            $legacyDiscount = null;
+            $legacyPrice = 0;
 
             // Description from S_IMD/C_C273/D_7008
             if (!empty($sg26['S_IMD']['C_C273']['D_7008'])) {
@@ -528,7 +560,12 @@ class EslogImport
             // Quantity from S_QTY/C_C186
             if (!empty($sg26['S_QTY']['C_C186'])) {
                 $cC186 = $sg26['S_QTY']['C_C186'];
-                if (!empty($cC186['D_6060'])) {
+                if (isset($cC186['D_6060'])) {
+                    if (!is_numeric($cC186['D_6060'])) {
+                        $this->lastError = 'Invalid line quantity.';
+
+                        return [];
+                    }
                     $item['qty'] = (float)$cC186['D_6060'];
                 }
                 if (!empty($cC186['D_6411'])) {
@@ -539,6 +576,7 @@ class EslogImport
 
             // Price from G_SG29/S_PRI/C_C509 with qualifier AAA
             if (!empty($sg26['G_SG29'])) {
+                $originalPrice = null;
                 $sg29Elements = $this->normalizeArray($sg26['G_SG29']);
 
                 foreach ($sg29Elements as $sg29) {
@@ -549,21 +587,38 @@ class EslogImport
                     $cC509 = $sg29['S_PRI']['C_C509'];
                     $qualifier = (string)($cC509['D_5125'] ?? '');
 
-                    if ($qualifier === 'AAA' && !empty($cC509['D_5118'])) {
-                        $item['price'] = (float)$cC509['D_5118'];
-                    } elseif ($qualifier === 'AAB' && !empty($cC509['D_5118'])) {
-                        // Line total - can be used to derive discount if needed
-                        $lineTotal = (float)$cC509['D_5118'];
-                        if (isset($item['qty']) && isset($item['price'])) {
-                            $calculated = round((float)$item['qty'] * (float)$item['price'], 2);
-                            if ($calculated > 0 && $lineTotal < $calculated) {
-                                // There might be a discount
-                                $discountPercent = round((1 - $lineTotal / $calculated) * 100, 2);
-                                if ($discountPercent > 0) {
-                                    $item['discount'] = $discountPercent;
-                                }
-                            }
+                    // AAA is the net unit price. AAB is never a line total.
+                    if ($qualifier === 'AAA') {
+                        if (!is_numeric($cC509['D_5118'] ?? null)) {
+                            $this->lastError = 'Invalid unit price.';
+
+                            return [];
                         }
+                        $item['price'] = (float)$cC509['D_5118'];
+                    } elseif ($qualifier === 'AAB' && is_numeric($cC509['D_5118'] ?? null)) {
+                        $originalPrice = (float)$cC509['D_5118'];
+                    }
+                }
+                // Some existing sites use AAB for a discounted line total. Retain the
+                // historical calculation as a candidate, without changing ordinary eSlog imports.
+                if ($legacyApi && $originalPrice !== null && isset($item['price'], $item['qty'])) {
+                    $extended = round($item['price'] * $item['qty'], 2);
+                    if ($extended > 0 && $originalPrice > 0 && $originalPrice < $extended) {
+                        $legacyDiscount = round((1 - $originalPrice / $extended) * 100, 2);
+                        $legacyPrice = $item['price'];
+                    }
+                }
+                // Restore a representable allowance so the four-decimal price column loses no precision.
+                if ($originalPrice !== null && !isset($item['price'])) {
+                    $item['price'] = $originalPrice;
+                } elseif ($originalPrice) {
+                    $discount = round((1 - $item['price'] / $originalPrice) * 100, 2);
+                    if (
+                        $discount >= 0 && $discount <= 100
+                        && abs($originalPrice * (1 - $discount / 100) - $item['price']) < 0.00000001
+                    ) {
+                        $item['price'] = $originalPrice;
+                        $item['discount'] = $discount;
                     }
                 }
             }
@@ -571,17 +626,28 @@ class EslogImport
             // VAT from G_SG34/S_TAX
             if (!empty($sg26['G_SG34']['S_TAX'])) {
                 $tax = $sg26['G_SG34']['S_TAX'];
-                if (!empty($tax['C_C243']['D_5278'])) {
-                    $item['vat_percent'] = (float)$tax['C_C243']['D_5278'];
+                $rawRate = $tax['C_C243']['D_5278'] ?? null;
+                if ($rawRate !== null) {
+                    if (!is_numeric($rawRate) || !is_finite((float)$rawRate) || (float)$rawRate < 0) {
+                        $this->lastError = 'Invalid VAT rate.';
+
+                        return [];
+                    }
+                    $item['vat_percent'] = (float)$rawRate;
                 }
                 // Tax category from D_5305
                 if (!empty($tax['D_5305'])) {
                     $item['vat_category'] = (string)$tax['D_5305'];
-                    if ($item['vat_category'] === 'AE') {
-                        // AAA is already the discounted unit price. AAB is the original unit price.
-                        $item['discount'] = 0;
-                    }
                 }
+            }
+
+            if (
+                $legacyApi && !isset($item['vat_percent'])
+                && !in_array($item['vat_category'] ?? '', ['Z', 'E', 'O', 'AE'], true)
+            ) {
+                $this->lastError = 'Missing VAT rate.';
+
+                return [];
             }
 
             // Set defaults for missing fields
@@ -593,7 +659,50 @@ class EslogImport
                 'vat_percent' => 0,
             ];
 
+            if ($legacyDiscount !== null && ($item['vat_category'] ?? '') !== 'AE') {
+                $candidate = ['price' => $legacyPrice, 'discount' => $legacyDiscount] + $item;
+                $specified = false;
+                foreach ($this->normalizeArray($sg26['G_SG27'] ?? []) as $amountGroup) {
+                    $amount = $amountGroup['S_MOA']['C_C516'] ?? [];
+                    if (($amount['D_5025'] ?? '') === '203') {
+                        $specified = true;
+                        $expected = (float)($amount['D_5004'] ?? 0);
+                        if (abs((new InvoicesItem($item))->net_total - $expected) >= 0.005) {
+                            if (abs((new InvoicesItem($candidate))->net_total - $expected) >= 0.005) {
+                                $this->lastError = 'Inconsistent line amount.';
+
+                                return [];
+                            }
+                            $item = $candidate;
+                        }
+                    }
+                }
+                if (!$specified) {
+                    $legacyLines[count($items)] = $candidate;
+                }
+            }
             $items[] = $item;
+        }
+
+        if ($legacyLines) {
+            $legacy = $legacyLines + $items;
+            ksort($legacy);
+            $field = isset($header['net_total']) ? 'net_total' : 'total';
+            if (!isset($header[$field])) {
+                return $legacy;
+            }
+            foreach ([$items, $legacy] as $lines) {
+                $sum = 0;
+                foreach ($lines as $line) {
+                    $sum += (new InvoicesItem($line))->$field;
+                }
+                if (abs($sum - $header[$field]) < 0.005) {
+                    return $lines;
+                }
+            }
+            $this->lastError = 'Ambiguous AAB prices do not match the invoice amount.';
+
+            return [];
         }
 
         return $items;

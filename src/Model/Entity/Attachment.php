@@ -35,6 +35,12 @@ class Attachment extends Entity
         'id' => false,
     ];
 
+    public function isAdremaAttachment(): bool
+    {
+        return in_array($this->model, ['Adrema', 'AdremasContact'], true)
+            || str_starts_with((string)$this->model, 'Adrema.');
+    }
+
     /**
      * Returns full path for attachment
      *

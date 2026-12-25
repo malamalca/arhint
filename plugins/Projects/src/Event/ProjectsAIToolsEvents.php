@@ -9,7 +9,6 @@ use App\Policy\LogPolicy;
 use ArrayObject;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
-use Cake\I18n\Date;
 use Cake\I18n\DateTime;
 use Cake\Log\Log;
 use Cake\ORM\Exception\PersistenceFailedException;
@@ -18,7 +17,9 @@ use Cake\Routing\Exception\MissingRouteException;
 use Cake\Routing\Router;
 use Exception;
 use Projects\Lib\AuthorityRecorder;
+use Projects\Lib\AuthorityType;
 use Projects\Lib\AuthorityWorkflow;
+use Projects\Lib\ProjectsFuncs;
 use Projects\Model\Table\ProjectsTasksCommentsTable;
 
 class ProjectsAIToolsEvents implements EventListenerInterface
@@ -135,6 +136,12 @@ class ProjectsAIToolsEvents implements EventListenerInterface
             name: 'Projects.add_authority_case',
             arguments: [
                 'project_id' => ['type' => 'string', 'description' => 'UUID of the project.'],
+                'type' => [
+                    'type' => 'string',
+                    'enum' => array_keys(AuthorityType::labels()),
+                    'description' => 'opinion (default): conditions and opinion of an authority; building_permit: '
+                        . 'application for a building permit; use_permit: application for a use permit.',
+                ],
                 'contact_id' => [
                     'type' => 'string',
                     'description' => 'UUID of the authority: a CRM company (Crm.search_contacts, kind C).',
@@ -147,11 +154,12 @@ class ProjectsAIToolsEvents implements EventListenerInterface
                 'descript' => ['type' => 'string', 'description' => 'Note.'],
                 'exempt_reason' => [
                     'type' => 'string',
-                    'description' => 'Reason why the opinion is not required; marks the case as exempt.',
+                    'description' => 'Reason why the procedure is not required; marks the case as exempt.',
                 ],
             ],
-            description: 'Adds an authority case (one authority whose conditions or opinion the project needs) to '
-                . 'a project. Read the existing cases with Projects.get_project first and do not add one twice.',
+            description: 'Adds an authority case (one authority whose conditions or opinion the project needs, or '
+                . 'an application for a building or use permit) to a project. '
+                . 'Read the existing cases with Projects.get_project first and do not add one twice.',
         ));
 
         $toolsList->append(new AITool(
@@ -163,26 +171,30 @@ class ProjectsAIToolsEvents implements EventListenerInterface
                     'enum' => array_keys(AuthorityWorkflow::kinds()),
                     'description' => 'submission: application submitted; conditions: project conditions received; '
                         . 'opinion: opinion received; request: supplement requested; supplement: supplement '
-                        . 'submitted; other: other response; void: invalidates a wrong event.',
+                        . 'submitted; other: other response; void: invalidates a wrong event. Only for permits: '
+                        . 'demand: another demand of the authority, e.g. a payment; fulfilment: that demand is '
+                        . 'fulfilled; permit: permit issued; final: the issued permit became final, which completes '
+                        . 'the procedure; rejection: application rejected or dismissed. conditions and opinion are '
+                        . 'only for cases of type opinion.',
                 ],
                 'event_date' => ['type' => 'string', 'description' => 'Date of the event, YYYY-MM-DD; default today.'],
                 'parent_id' => [
                     'type' => 'string',
                     'description' => 'Related event of the case. A response answers the open application by default; '
-                        . 'supplement needs its request; void needs the event it invalidates.',
+                        . 'supplement needs its request, fulfilment its demand; void needs the event it invalidates.',
                 ],
                 'date_due' => ['type' => 'string', 'description' => 'Deadline, YYYY-MM-DD (e.g. of a supplement).'],
-                'date_valid' => ['type' => 'string', 'description' => 'Validity of conditions or opinion, YYYY-MM-DD.'],
+                'date_valid' => ['type' => 'string', 'description' => 'Validity of conditions, opinion or permit.'],
                 'descript' => ['type' => 'string', 'description' => 'Note; required for void (the reason).'],
                 'document_ids' => [
                     'type' => 'array',
                     'items' => ['type' => 'string'],
-                    'description' => 'Documents of the project with the response; required for conditions, opinion '
-                        . 'and request. A document must be linked to the project first.',
+                    'description' => 'Documents of the project with the response; required for conditions, opinion, '
+                        . 'request, permit and rejection. A document must be linked to the project first.',
                 ],
             ],
             description: 'Records an event in the procedure of an authority case: an application, conditions, an '
-                . 'opinion, a supplement request or its supplement. Events are never edited: a wrong one is '
+                . 'opinion, a supplement request or its supplement, a permit. Events are never edited: a wrong one is '
                 . 'invalidated with kind void. Returns the event and the new state of the case.',
         ));
 
@@ -719,9 +731,14 @@ class ProjectsAIToolsEvents implements EventListenerInterface
         }
 
         $kind = (string)($arguments['kind'] ?? '');
-        if (!isset(AuthorityWorkflow::kinds()[$kind])) {
+        $type = AuthorityType::of($case);
+        if (!in_array($kind, AuthorityType::kinds($type), true)) {
             $event->setResult([
-                'error' => 'kind must be one of: ' . implode(', ', array_keys(AuthorityWorkflow::kinds())) . '.',
+                'error' => sprintf(
+                    'kind of a case of type %s must be one of: %s.',
+                    $type,
+                    implode(', ', AuthorityType::kinds($type)),
+                ),
             ]);
 
             return;
@@ -852,13 +869,14 @@ class ProjectsAIToolsEvents implements EventListenerInterface
             $conditions['ProjectsTasks.milestone_id'] = $arguments['milestone_id'];
         }
         if (!empty($arguments['user_id'])) {
-            $conditions['ProjectsTasks.user_id'] = $arguments['user_id'];
+            $conditions['ProjectsTasks.assigned_user_id'] = $arguments['user_id'];
         }
 
         $tasks = TableRegistry::getTableLocator()->get('Projects.ProjectsTasks')
             ->find()
             ->select(['ProjectsTasks.id', 'ProjectsTasks.no', 'ProjectsTasks.title',
-                'ProjectsTasks.closed', 'ProjectsTasks.user_id', 'ProjectsTasks.milestone_id'])
+                'ProjectsTasks.closed', 'ProjectsTasks.status', 'ProjectsTasks.user_id',
+                'ProjectsTasks.assigned_user_id', 'ProjectsTasks.milestone_id'])
             ->contain(['Users', 'Milestones'])
             ->where($conditions)
             ->orderBy(['ProjectsTasks.created' => 'DESC'])
@@ -944,7 +962,8 @@ class ProjectsAIToolsEvents implements EventListenerInterface
         /** @var \Projects\Model\Entity\ProjectsTask $task */
         $task = $tasksTable->newEntity([
             'project_id' => $project->id,
-            'user_id' => $arguments['user_id'] ?? $currentUser->get('id'),
+            'user_id' => $currentUser->get('id'),
+            'assigned_user_id' => $arguments['user_id'] ?? $currentUser->get('id'),
             'title' => $arguments['title'] ?? '',
             'descript' => $arguments['descript'] ?? null,
             'milestone_id' => $milestoneId,
@@ -957,7 +976,10 @@ class ProjectsAIToolsEvents implements EventListenerInterface
         }
 
         if (!$task->getErrors() && $tasksTable->save($task, ['auditUserId' => $currentUser->get('id')])) {
-            $event->setResult(['id' => $task->id, 'no' => $task->no, 'title' => $task->title]);
+            $event->setResult([
+                'id' => $task->id, 'no' => $task->no, 'title' => $task->title,
+                'user_id' => $task->user_id, 'assigned_user_id' => $task->assigned_user_id,
+            ]);
         } else {
             $event->setResult(['error' => 'Failed to create task.', 'errors' => $task->getErrors()]);
         }
@@ -994,17 +1016,25 @@ class ProjectsAIToolsEvents implements EventListenerInterface
 
         $updateData = array_intersect_key(
             $arguments,
-            array_flip(['title', 'descript', 'milestone_id', 'user_id']),
+            array_flip(['title', 'descript', 'milestone_id']),
         );
 
+        if (array_key_exists('user_id', $arguments)) {
+            $updateData['assigned_user_id'] = $arguments['user_id'];
+        }
         if (array_key_exists('closed', $arguments)) {
-            $updateData['closed'] = $arguments['closed'] ? Date::now() : null;
+            $updateData['status'] = $arguments['closed']
+                ? ProjectsFuncs::STATUS_CLOSED
+                : ProjectsFuncs::STATUS_REOPENED;
         }
 
         $tasksTable->patchEntity($task, $updateData);
 
         if (!$task->getErrors() && $tasksTable->save($task, ['auditUserId' => $currentUser->get('id')])) {
-            $event->setResult(['id' => $task->id, 'no' => $task->no, 'title' => $task->title]);
+            $event->setResult([
+                'id' => $task->id, 'no' => $task->no, 'title' => $task->title,
+                'user_id' => $task->user_id, 'assigned_user_id' => $task->assigned_user_id,
+            ]);
         } else {
             $event->setResult(['error' => 'Failed to update task.', 'errors' => $task->getErrors()]);
         }

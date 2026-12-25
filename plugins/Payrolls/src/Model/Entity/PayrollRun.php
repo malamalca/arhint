@@ -8,6 +8,7 @@ use Cake\ORM\Entity;
 /**
  * PayrollRun Entity: payroll of one month.
  *
+ * @property bool $paid
  * @property string $id
  * @property string $owner_id
  * @property string $kind
@@ -38,6 +39,8 @@ class PayrollRun extends Entity
         'title' => true,
         'payment_date' => true,
         'payment_reference' => true,
+        'fund_hours' => true,
+        'holiday_hours' => true,
     ];
 
     /**

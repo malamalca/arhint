@@ -32,6 +32,7 @@ trait TravelCostTrait
         ) {
             return false;
         }
+        $options['lockedOrder'] = $parent;
         $options['actor'] = $actor->id;
         $history->record($row->travel_order_id, 'before-cost', $actor->id);
 
@@ -66,6 +67,18 @@ trait TravelCostTrait
                 $entity->exchange_rate = $entity->rate_date = $entity->rate_source = null;
             }
             if ($entity->category === 'daily') {
+                $order = $options['lockedOrder'];
+                $start = $entity->start_time?->getTimestamp();
+                $offset = $start - strtotime((string)$order['departure']);
+                $arrival = strtotime((string)$order['arrival']);
+                if (!$start || !$order['departure'] || $offset < 0 || $offset % 86400 !== 0 || $arrival <= $start) {
+                    $entity->setError('start_time', __d('documents', 'Check allowance period.'));
+                    $event->stopPropagation();
+                    $event->setResult(false);
+
+                    return;
+                }
+                $entity->end_time = $entity->start_time->setTimestamp(min($arrival, $start + 86400));
                 $entity->evidence = null;
             } elseif ($entity->category) {
                 $entity->breakfast = false;

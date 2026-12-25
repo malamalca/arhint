@@ -21,6 +21,8 @@ use Cake\Validation\Validator;
  */
 class ContactsAccountsTable extends Table
 {
+    use TouchContactTrait;
+
     /**
      * Initialize method
      *
@@ -33,6 +35,7 @@ class ContactsAccountsTable extends Table
         $this->setDisplayField('id');
         $this->setPrimaryKey('id');
         $this->addBehavior('Timestamp');
+        $this->addBehavior('Crm.PrimaryDetail', ['priority' => 5]);
 
         $this->belongsTo('Crm.Contacts', [
             'foreignKey' => 'contact_id',
@@ -116,21 +119,13 @@ class ContactsAccountsTable extends Table
      */
     public function beforeSave(Event $event, Entity $entity, ArrayObject $options): void
     {
-        if (!$this->exists(['contact_id' => $entity->contact_id, 'primary' => true])) {
-            $entity->primary = true;
-        }
         if (!empty($entity->iban)) {
             $entity->iban = str_replace(' ', '', $entity->iban);
         }
 
-        if (!empty($entity->bic) && empty($entity->bank)) {
-            $banks = Configure::read('Crm.banks');
-            foreach ($banks as $bank) {
-                if ($bank['bic'] == $entity->bic) {
-                    $entity->bank = $bank['name'];
-                    break;
-                }
-            }
+        if (empty($entity->bank) || (!$entity->isNew() && $entity->isDirty('bic') && !$entity->isDirty('bank'))) {
+            $banks = array_column(Configure::read('Crm.banks', []), 'name', 'bic');
+            $entity->bank = $banks[strtoupper(trim((string)$entity->bic))] ?? null;
         }
     }
 
@@ -150,6 +145,7 @@ class ContactsAccountsTable extends Table
                 'NOT' => ['id' => $entity->id],
             ]);
         }
+        $this->touchContact($entity, $options);
     }
 
     /**

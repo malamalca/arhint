@@ -47,6 +47,10 @@ class PayrollRunsTable extends Table
     {
         $validator->scalar('title')->maxLength('title', 200)->notEmptyString('title');
         $validator->date('payment_date')->requirePresence('payment_date', 'create')->notEmptyDate('payment_date');
+        $validator->regex('fund_hours', '/^\d+(?:\.\d{1,2})?$/')
+            ->greaterThan('fund_hours', 0)->lessThanOrEqual('fund_hours', 744);
+        $validator->regex('holiday_hours', '/^\d+(?:\.\d{1,2})?$/')
+            ->greaterThanOrEqual('holiday_hours', 0)->lessThanOrEqual('holiday_hours', 744);
         $validator->scalar('payment_reference')->maxLength('payment_reference', 35)
             ->allowEmptyString('payment_reference');
 
@@ -66,7 +70,7 @@ class PayrollRunsTable extends Table
             'booked',
             [
                 'errorField' => 'id',
-                'message' => __d('payrolls', 'The payroll is booked; delete its booking order first.'),
+                'message' => __d('payrolls', 'The payroll is booked; reopen it to change it.'),
             ],
         );
 

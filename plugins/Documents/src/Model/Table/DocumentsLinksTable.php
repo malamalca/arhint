@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace Documents\Model\Table;
 
 use ArrayObject;
+use Cake\Datasource\EntityInterface;
 use Cake\Datasource\ResultSetInterface;
 use Cake\Event\Event;
 use Cake\ORM\Entity;
-use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Text;
@@ -39,6 +39,7 @@ class DocumentsLinksTable extends Table
         $this->belongsTo('Documents.Invoices', [
             'foreignKey' => 'document_id',
         ]);
+        $this->belongsTo('Documents.TravelOrders', ['foreignKey' => 'document_id']);
         $this->belongsTo('Documents.Documents', [
             'foreignKey' => 'document_id',
         ]);
@@ -63,46 +64,54 @@ class DocumentsLinksTable extends Table
         return $validator;
     }
 
-    /**
-     * Returns a rules checker object that will be used for validating
-     * application integrity.
-     *
-     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
-     * @return \Cake\ORM\RulesChecker
-     */
-    public function buildRules(RulesChecker $rules): RulesChecker
+    /** Resolve a supported document type for authorization or locking. */
+    public function target(string $model, string $id, bool $lock = false): ?EntityInterface
     {
-        /*$rules->add(function ($entity, $options) use($rules) {
-            if (get_class($entity) == \Documents\Model\Entity\Invoice::class) {
-                $rule = $rules->existsIn(['document_id'], 'Invoices');
-                return $rule();
-            }
+        if (!in_array($model, ['Invoice', 'Document', 'TravelOrder'], true)) {
+            return null;
+        }
+        $table = TableRegistry::getTableLocator()->get('Documents.' . $model . 's');
+        $query = $table->find()->where(['id' => $id]);
+        if ($lock) {
+            $query->epilog('FOR UPDATE');
+        }
 
-            if (get_class($entity) == \Documents\Model\Entity\Document::class) {
-                $rule = $rules->existsIn(['document_id'], 'Documents');
-                return $rule();
-            }
-
-            if (get_class($entity) == \Documents\Model\Entity\TravelOrder::class) {
-                $rule = $rules->existsIn(['document_id'], 'TravelOrders');
-                return $rule();
-            }
-
-            return false;
-
-        }, 'userExists');*/
-
-        return $rules;
+        return $query->first();
     }
 
-    /**
-     * afterDelete method
-     *
-     * @param \Cake\Event\Event $event Event object.
-     * @param \Documents\Model\Entity\DocumentsLink $entity Entity object.
-     * @param \ArrayObject $options Array object.
-     * @return void
-     */
+    /** Lock the targets in a consistent order, checking ownership and issuance state. */
+    private function editable(array $members): bool
+    {
+        sort($members);
+        $owner = null;
+        foreach ($members as [$model, $id]) {
+            $target = $this->target($model, $id, true);
+            if (!$target || !$target->owner_id || ($owner && $owner !== $target->owner_id)) {
+                return false;
+            }
+            if ($model === 'Invoice' && $this->Invoices->locked($id)) {
+                return false;
+            }
+            $owner = $target->owner_id;
+        }
+
+        return true;
+    }
+
+    /** Check the entire group before removing either side of a pair. */
+    public function beforeDelete(Event $event, Entity $entity, ArrayObject $options): void
+    {
+        $members = [];
+        foreach ($this->find()->where(['link_id' => $entity->link_id]) as $link) {
+            $members[] = [$link->model, $link->document_id];
+        }
+        if (!$this->editable($members)) {
+            $event->stopPropagation();
+            $event->setResult(false);
+        }
+    }
+
+    /** Remove the last membership of a dissolved group. */
     public function afterDelete(Event $event, Entity $entity, ArrayObject $options): void
     {
         $cnt = $this
@@ -127,51 +136,49 @@ class DocumentsLinksTable extends Table
      */
     public function two(string $model, string $id1, string $model2, string $id2): string|false
     {
-        $link_id = Text::uuid();
-        $link1 = $this->newEntity([
-            'link_id' => $link_id,
-            'document_id' => $id1,
-            'model' => $model,
-        ]);
-        $ret1 = $this->save($link1);
+        return $this->getConnection()->transactional(function () use ($model, $id1, $model2, $id2) {
+            $members = [[$model, $id1], [$model2, $id2]];
+            if (($model === $model2 && strcasecmp(trim($id1), trim($id2)) === 0) || !$this->editable($members)) {
+                return false;
+            }
+            $groups = $this->find()->select(['link_id'])->where(['model' => $model, 'document_id' => $id1]);
+            if (
+                $this->find()->where([
+                'link_id IN' => $groups, 'model' => $model2, 'document_id' => $id2,
+                ])->epilog('FOR UPDATE')->first()
+            ) {
+                return false;
+            }
+            $group = Text::uuid();
+            foreach ($members as [$type, $id]) {
+                $link = $this->newEntity(['link_id' => $group, 'document_id' => $id, 'model' => $type]);
+                if (!$this->save($link, ['atomic' => false])) {
+                    return false;
+                }
+            }
 
-        $ret2 = false;
-        if ($ret1) {
-            $link2 = $this->newEntity([
-                'link_id' => $link_id,
-                'document_id' => $id2,
-                'model' => $model2,
-            ]);
-            $ret2 = $this->save($link2);
-        }
-
-        if ((bool)$ret1 && (bool)$ret2) {
-            return $link_id;
-        } else {
-            return false;
-        }
+            return $group;
+        });
     }
 
-    /**
-     * Fetch linked document for specified document's id.
-     *
-     * @param string $id Document id
-     * @param string $documentScope Scope
-     * @return \Cake\Datasource\ResultSetInterface|array<string, string>
-     */
+    /** Return the other members of all groups containing the specified document. */
     public function forDocument(string $id, string $documentScope): ResultSetInterface|array
     {
         $ret = [];
         $links = $this->find()
-            ->where(['document_id' => $id])
+            ->where(['document_id' => $id, 'model' => substr($documentScope, 0, -1)])
             ->all()
             ->combine('link_id', 'document_id')
             ->toArray();
 
         if (!empty($links)) {
             $ret = $this->find()
-                ->where(['document_id !=' => $id, 'link_id IN' => array_keys($links)])
-                ->contain(array_unique([$documentScope, 'Invoices', 'Documents']))
+                ->where([
+                    'OR' => ['document_id !=' => $id, 'model !=' => substr($documentScope, 0, -1)],
+                    'link_id IN' => array_keys($links),
+                ])
+                ->contain(['TravelOrders', 'Invoices', 'Documents'])
+                ->orderBy(['DocumentsLinks.created' => 'ASC'])
                 ->all();
         }
 
@@ -186,20 +193,12 @@ class DocumentsLinksTable extends Table
      */
     public function linkedDocumentNumbers(string $id): array
     {
-        $linkIds = $this->find()
-            ->select(['link_id'])
-            ->where(['document_id' => $id]);
-
-        $links = $this->find()
-            ->where(['DocumentsLinks.document_id !=' => $id, 'DocumentsLinks.link_id IN' => $linkIds])
-            ->contain(['Invoices', 'Documents'])
-            ->orderBy(['DocumentsLinks.created' => 'ASC'])
-            ->all();
+        $links = $this->forDocument($id, 'Invoices');
 
         $numbers = [];
         foreach ($links as $link) {
             /** @var \Documents\Model\Entity\DocumentsLink $link */
-            $linked = $link->model === 'Document' ? $link->document : $link->invoice;
+            $linked = $link->linkedDocument()['document'] ?? null;
             $no = trim((string)($linked->no ?? ''));
             if ($no !== '') {
                 $numbers[$no] = $no;

@@ -93,7 +93,7 @@ foreach ($counters as $counter) {
                     ['escape' => false, 'class' => 'btn-small filled']
                 ) . ' ' .
                 (!$this->getCurrentUser()->hasRole('editor') ? '' : (
-                    $this->Lil->editLink($counter->id) . ' ' . $this->Lil->deleteLink($counter->id)
+                    $this->Lil->editLink($counter->id) . ' ' . $this->Form->postLink(__('Delete'), ['action' => 'delete', $counter->id], ['confirm' => __('Are you sure you want to delete this item?')])
                 )),
         ],
     ];

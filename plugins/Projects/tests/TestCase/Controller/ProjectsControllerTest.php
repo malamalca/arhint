@@ -454,7 +454,9 @@ class ProjectsControllerTest extends TestCase
 
         $this->login(USER_ADMIN);
 
-        $this->get('/projects/projects/deleteUser/4dd53305-9715-4be4-b169-20defe113d2a/' . USER_COMMON);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/projects/projects/deleteUser/4dd53305-9715-4be4-b169-20defe113d2a/' . USER_COMMON);
         $this->assertRedirect(['action' => 'view', '4dd53305-9715-4be4-b169-20defe113d2a', '?' => ['tab' => 'users']]);
     }
 
@@ -468,7 +470,9 @@ class ProjectsControllerTest extends TestCase
         // Set session data
         $this->login(USER_ADMIN);
 
-        $this->get('/projects/projects/delete/4dd53305-9715-4be4-b169-20defe113d2a');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/projects/projects/delete/4dd53305-9715-4be4-b169-20defe113d2a');
         $this->assertRedirect();
     }
 
@@ -482,7 +486,9 @@ class ProjectsControllerTest extends TestCase
         // Set session data
         $this->login(USER_COMMON);
 
-        $this->get('/projects/projects/delete/4dd53305-9715-4be4-b169-20defe113d2a');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/projects/projects/delete/4dd53305-9715-4be4-b169-20defe113d2a');
         $this->assertResponseError();
     }
 }

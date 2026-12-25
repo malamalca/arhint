@@ -4,17 +4,20 @@ declare(strict_types=1);
 namespace Projects\Model\Table;
 
 use App\Model\Entity\User;
-use Cake\Database\Query\SelectQuery;
+use Cake\Database\Driver\Sqlite;
+use Cake\I18n\DateTime;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 use Projects\Filter\ProjectsWorkhoursFilter;
+use Projects\Policy\ProjectsWorkhoursTablePolicy;
 
 /**
  * ProjectsWorkhours Model
  *
- * @property \Projects\Model\Table\ProjectsTable|\Cake\ORM\Association\BelongsTo $Projects
- * @property \Projects\Model\Table\UsersTable|\Cake\ORM\Association\BelongsTo $Users
+ * @property \Projects\Model\Table\ProjectsTable&\Cake\ORM\Association\BelongsTo $Projects
+ * @property \App\Model\Table\UsersTable&\Cake\ORM\Association\BelongsTo $Users
  * @method \Projects\Model\Entity\ProjectsWorkhour get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
  * @method \Projects\Model\Entity\ProjectsWorkhour newEntity($data = null, array $options = [])
  * @method \Projects\Model\Entity\ProjectsWorkhour newEmptyEntity(array $options = [])
@@ -67,13 +70,14 @@ class ProjectsWorkhoursTable extends Table
 
         $validator
             ->dateTime('started')
-            ->allowEmptyString('started');
+            ->notEmptyDateTime('started');
 
         $validator
-            ->notEmptyString('descript');
+            ->allowEmptyString('descript');
 
         $validator
-            ->integer('duration');
+            ->integer('duration')
+            ->greaterThanOrEqual('duration', 0);
 
         return $validator;
     }
@@ -89,8 +93,57 @@ class ProjectsWorkhoursTable extends Table
     {
         $rules->add($rules->existsIn(['project_id'], 'Projects'));
         $rules->add($rules->existsIn(['user_id'], 'Users'));
+        $rules->add(function ($hour): bool {
+            return $hour->project_id && $hour->user_id && $this->Users->exists([
+                'id' => $hour->user_id,
+                'company_id IN' => $this->Projects->find()->select(['owner_id'])->where(['id' => $hour->project_id]),
+            ]);
+        }, 'sameCompany', ['errorField' => 'user_id']);
 
         return $rules;
+    }
+
+    /**
+     * Process one timer event. Serialize changes for this user, including the first start.
+     */
+    public function recordTimer(string $userId, string $projectId, string $mode, DateTime $time): string
+    {
+        return $this->getConnection()->transactional(function () use ($userId, $projectId, $mode, $time): string {
+            $user = $this->Users->find()->select(['id'])->where(['id' => $userId]);
+            if (!$this->getConnection()->getDriver() instanceof Sqlite) {
+                $user->epilog('FOR UPDATE');
+            }
+            $user->firstOrFail();
+            $pair = ['user_id' => $userId, 'project_id' => $projectId];
+            /** @var \Projects\Model\Entity\ProjectsWorkhour|null $open */
+            $open = $this->find()->where($pair + ['is_running' => true])->first();
+
+            if ($mode === 'start') {
+                if ($open || $this->exists($pair + ['started' => $time, 'is_running IS NOT' => null])) {
+                    return 'duplicate_start';
+                }
+                $hour = $this->newEmptyEntity();
+                $hour->user_id = $userId;
+                $hour->project_id = $projectId;
+                $hour->started = $time;
+                $hour->duration = 0;
+                $hour->is_running = true;
+            } elseif ($mode === 'stop') {
+                if (!$open || $open->dat_confirmed) {
+                    return 'no_open_interval';
+                }
+                if ($time <= $open->started) {
+                    return 'invalid_order';
+                }
+                $hour = $open;
+                $hour->duration = $time->getTimestamp() - $hour->started->getTimestamp();
+                $hour->is_running = false;
+            } else {
+                return 'invalid_mode';
+            }
+
+            return $this->save($hour) ? 'saved' : 'save_failed';
+        });
     }
 
     /**
@@ -153,10 +206,10 @@ class ProjectsWorkhoursTable extends Table
     /**
      * Find workhours count
      *
-     * @param \Cake\Database\Query\SelectQuery<mixed> $query Query object.
+     * @param \Cake\ORM\Query\SelectQuery $query Query object.
      * @param \App\Model\Entity\User $currentUser Current user.
      * @param \Projects\Filter\ProjectsWorkhoursFilter $filter Filter object.
-     * @return \Cake\Database\Query\SelectQuery<mixed>
+     * @return \Cake\ORM\Query\SelectQuery
      */
     public function findWorkhoursCount(
         SelectQuery $query,
@@ -164,6 +217,7 @@ class ProjectsWorkhoursTable extends Table
         ProjectsWorkhoursFilter $filter,
     ): SelectQuery {
         $filter->delete('status');
+        $query = (new ProjectsWorkhoursTablePolicy())->scopeIndex($currentUser, $query);
 
         return $query
             ->select([

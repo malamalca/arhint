@@ -234,6 +234,8 @@ class ContactsMerge
 
             // removed contact is deleted first so unique rules (tax_no) pass when its values are taken over
             $kept = $this->Contacts->get($keep->id);
+            // Moved details also change the vCard when all scalar fields stay unchanged.
+            $kept->setDirty('title', true);
             $this->Contacts->patchEntity($kept, $values, ['fields' => array_keys($values), 'validate' => false]);
             if (!$this->Contacts->save($kept)) {
                 throw new RuntimeException(__d('crm', 'Merged contact could not be saved.'));
@@ -288,6 +290,10 @@ class ContactsMerge
     protected function mergeSubitems(string $table, string $keepId, string $removeId): void
     {
         $fields = self::SUBITEMS[$table];
+        $accountKinds = [];
+        if ($table === 'contacts_accounts') {
+            $fields[] = 'kind';
+        }
 
         $existing = [];
         $hasPrimary = false;
@@ -297,6 +303,9 @@ class ContactsMerge
             ->fetchAll('assoc');
         foreach ($kept as $row) {
             $existing[$this->subitemKey($table, $row)] = $row['id'];
+            if ($table === 'contacts_accounts') {
+                $accountKinds[(string)$row['kind']] = true;
+            }
             $hasPrimary = $hasPrimary || (bool)$row['primary'];
         }
 
@@ -313,6 +322,14 @@ class ContactsMerge
                 }
                 $this->connection->deleteQuery($table)->where(['id' => $row['id']])->execute();
                 continue;
+            }
+
+            if ($table === 'contacts_accounts') {
+                $kind = (string)$row['kind'];
+                if (isset($accountKinds[$kind])) {
+                    throw new RuntimeException(__d('crm', 'Resolve different accounts of the same kind before merging.'));
+                }
+                $accountKinds[$kind] = true;
             }
 
             $primary = (bool)$row['primary'] && !$hasPrimary;
@@ -396,6 +413,32 @@ class ContactsMerge
             ->set([$column => $to])
             ->where([$column => $from])
             ->execute();
+    }
+
+    /** @return list<string> Tables with records that would lose their contact. */
+    public function dependencies(string $id): array
+    {
+        $dependencies = [];
+        foreach ([...$this->references(), ['users', 'company_id']] as [$table, $column]) {
+            if ($this->tableExists($table) && $this->connection->selectQuery([$column], $table)
+                ->where([$column => $id])->limit(1)->execute()->fetch()) {
+                $dependencies[$table] = $table;
+            }
+        }
+
+        // Older mailing rows can reference a detail without a matching contact_id.
+        foreach (self::SUBITEM_REFERENCES as $detail => $references) {
+            $ids = $this->connection->selectQuery(['id'], $detail)->where(['contact_id' => $id]);
+            foreach ($references as [$table, $column]) {
+                if (!isset($dependencies[$table]) && $this->tableExists($table)
+                    && $this->connection->selectQuery([$column], $table)
+                        ->where([$column . ' IN' => $ids])->limit(1)->execute()->fetch()) {
+                    $dependencies[$table] = $table;
+                }
+            }
+        }
+
+        return array_values($dependencies);
     }
 
     /**

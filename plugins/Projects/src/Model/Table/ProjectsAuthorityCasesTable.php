@@ -7,6 +7,7 @@ use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use Projects\Lib\AuthorityType;
 
 class ProjectsAuthorityCasesTable extends Table
 {
@@ -38,7 +39,8 @@ class ProjectsAuthorityCasesTable extends Table
      */
     public function validationDefault(Validator $validator): Validator
     {
-        $validator->uuid('project_id')->notEmptyString('project_id')
+        $validator->inList('type', array_keys(AuthorityType::labels()))->notEmptyString('type')
+            ->uuid('project_id')->notEmptyString('project_id')
             ->uuid('contact_id')->requirePresence('contact_id', 'create')->notEmptyString('contact_id')
             ->scalar('title')->maxLength('title', 250)->requirePresence('title', 'create')->notEmptyString('title')
             ->uuid('user_id')->allowEmptyString('user_id')
@@ -75,6 +77,16 @@ class ProjectsAuthorityCasesTable extends Table
             return $user->hasRole('admin') || TableRegistry::getTableLocator()->get('Projects.ProjectsUsers')
                 ->exists(['project_id' => $entity->project_id, 'user_id' => $entity->user_id]);
         }, 'projectMember', ['errorField' => 'user_id']);
+
+        // The recorded history must stay valid in the procedure the case is moved to.
+        $rules->addUpdate(function ($entity) {
+            return !$entity->isDirty('type') || !$this->Events->exists([
+                'case_id' => $entity->id, 'kind NOT IN' => AuthorityType::kinds(AuthorityType::of($entity)),
+            ]);
+        }, 'compatibleHistory', ['errorField' => 'type', 'message' => __d(
+            'projects',
+            'The recorded events do not belong to this type of procedure.',
+        )]);
 
         return $rules;
     }

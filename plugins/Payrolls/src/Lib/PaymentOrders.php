@@ -20,7 +20,7 @@ class PaymentOrders
      * Payment of each payslip with a positive payout.
      *
      * @param \Payrolls\Model\Entity\PayrollRun $run Run with slips.
-     * @param string|null $reference Creditor reference (e.g. "SI00 2510"); default Payroll.paymentReference
+     * @param string|null $reference Creditor reference (e.g. "SI00 2510"); default Payrolls.paymentReference
      *   or "SI99".
      * @return array<array{name: string, street: string, city: string, iban: string, bic: string,
      *   purpose: string, purpose_code: string, reference: string, amount: float}>
@@ -32,7 +32,10 @@ class PaymentOrders
         foreach ($run->payroll_slips as $slip) {
             $result = $slip->resultData();
             $amount = round((float)($result['payout'] ?? $slip->payout), 2);
-            if ($amount <= 0) {
+            if ($amount < 0) {
+                throw new RuntimeException(__d('payrolls', 'The deductions exceed the pay.'));
+            }
+            if ($amount === 0.0) {
                 continue;
             }
             $employee = $result['employee'] ?? [];
@@ -47,6 +50,10 @@ class PaymentOrders
                 'reference' => $reference,
                 'amount' => $amount,
             ];
+        }
+        $payout = array_sum(array_map(static fn($slip) => (float)$slip->payout, $run->payroll_slips));
+        if (round($payout, 2) !== round(array_sum(array_column($payments, 'amount')), 2)) {
+            throw new RuntimeException(__d('payrolls', 'Inconsistent payroll totals. Recalculate the payroll.'));
         }
 
         return $payments;
@@ -65,6 +72,9 @@ class PaymentOrders
      */
     public static function sepaXml(PayrollRun $run, array $debtor, array $payments, ?DateTime $created = null): string
     {
+        if (!$payments) {
+            throw new RuntimeException(__d('payrolls', 'There are no positive payments.'));
+        }
         if (empty($debtor['iban'])) {
             throw new RuntimeException(__d('payrolls', 'The company has no bank account (IBAN) in its contact.'));
         }

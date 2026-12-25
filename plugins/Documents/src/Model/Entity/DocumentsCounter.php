@@ -56,6 +56,23 @@ class DocumentsCounter extends Entity implements AISerializableInterface
         return (string)$this->title;
     }
 
+    /** Legacy counters can use lowercase controller names. */
+    protected function _getKind(?string $value): ?string
+    {
+        return match (strtolower((string)$value)) {
+            'documents' => 'Documents',
+            'invoices' => 'Invoices',
+            'travelorders' => 'TravelOrders',
+            default => $value,
+        };
+    }
+
+    /** Keep explicit zero-day terms and default only missing terms. */
+    public function paymentDays(): int
+    {
+        return $this->pmt_days ?? 8;
+    }
+
     /**
      * Checks if current document is Document
      *

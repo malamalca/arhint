@@ -44,11 +44,13 @@ class ProjectsLogsController extends AppController
 
         if ($id) {
             /** @var \App\Model\Entity\Log $log */
-            $log = $logsTable->get($id);
+            $log = $logsTable->find()->where(['id' => $id, 'model' => 'Project', 'action' => 'Comment'])->firstOrFail();
         } else {
             $projectId = (string)$this->getRequest()->getQuery('project');
             /** @var \App\Model\Entity\Log $log */
             $log = $logsTable->newEmptyEntity();
+            $project = $this->fetchTable('Projects.Projects')->get($projectId);
+            $this->Authorization->authorize($project, 'view');
             $log->model = 'Project';
             $log->action = 'Comment';
             $log->foreign_id = $projectId;
@@ -71,7 +73,7 @@ class ProjectsLogsController extends AppController
                 $requestData['descript'] = HtmlSanitizer::clean($requestData['descript']);
             }
             /** @var \App\Model\Entity\Log $log */
-            $log = $logsTable->patchEntity($log, $requestData);
+            $log = $logsTable->patchEntity($log, $requestData, ['fields' => ['descript']]);
             $isJson = str_contains($this->getRequest()->getHeaderLine('Content-Type'), 'application/json')
                 || str_contains($this->getRequest()->getHeaderLine('Accept'), 'application/json')
                 || $this->getRequest()->is('json');
@@ -137,11 +139,11 @@ class ProjectsLogsController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
 
         $logsTable = TableRegistry::getTableLocator()->get('App.Logs');
         /** @var \App\Model\Entity\Log $log */
-        $log = $logsTable->get($id);
+        $log = $logsTable->find()->where(['id' => $id, 'model' => 'Project', 'action' => 'Comment'])->firstOrFail();
         $this->Authorization->Authorize($log);
 
         $projectId = $log->foreign_id;

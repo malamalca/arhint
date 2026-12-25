@@ -813,6 +813,36 @@ class ProjectsAIToolsEventsTest extends TestCase
         $this->assertSame(0, $events->find()->count(), 'Nothing was stored.');
     }
 
+    public function testAuthorityToolsRecordAPermit(): void
+    {
+        TableRegistry::getTableLocator()->get('Documents.Documents')
+            ->updateAll(['project_id' => self::PROJECT_1], ['id' => self::DOCUMENT]);
+        $case = $this->runTool('Projects.add_authority_case', [
+            'project_id' => self::PROJECT_1, 'contact_id' => COMPANY_FIRST, 'title' => 'UE', 'type' => 'use_permit',
+        ]);
+        $this->assertArrayNotHasKey('error', $case, json_encode($case));
+        $this->assertArrayHasKey('error', $this->runTool('Projects.add_authority_case', [
+            'project_id' => self::PROJECT_1, 'contact_id' => COMPANY_FIRST, 'title' => 'UE', 'type' => 'unknown',
+        ]));
+        $add = fn(array $args): array => $this->runTool(
+            'Projects.add_authority_event',
+            $args + ['case_id' => $case['id'], 'event_date' => '2026-11-02'],
+        );
+        $error = $add(['kind' => 'opinion', 'document_ids' => [self::DOCUMENT]]);
+        $this->assertStringContainsString('use_permit', $error['error']);
+        $this->assertArrayHasKey('error', $add(['kind' => 'final']), 'There is no permit yet.');
+        $this->assertSame('waiting', $add(['kind' => 'submission'])['case_state']['status']);
+        $permit = $add(['kind' => 'permit', 'document_ids' => [self::DOCUMENT]]);
+        $this->assertSame('issued', $permit['case_state']['status']);
+        $final = $add(['kind' => 'final']);
+        $this->assertSame($permit['id'], $final['parent_id']);
+        $this->assertSame('final', $final['case_state']['status']);
+        // The permit events do not exist for opinions.
+        $this->assertArrayHasKey('error', $this->runTool('Projects.add_authority_event', [
+            'case_id' => $this->addCase(), 'kind' => 'permit', 'document_ids' => [self::DOCUMENT],
+        ]));
+    }
+
     public function testProjectDescriptionIsPassedToTheModel(): void
     {
         $table = TableRegistry::getTableLocator()->get('Projects.Projects');

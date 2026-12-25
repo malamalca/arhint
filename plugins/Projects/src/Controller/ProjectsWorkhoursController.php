@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Projects\Controller;
 
-use App\Controller\AppController;
 use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use Cake\Http\ServerRequest;
@@ -34,8 +33,6 @@ class ProjectsWorkhoursController extends AppController
         if ($this->getRequest()->getParam('action') == 'import') {
             $this->FormProtection->setConfig('validate', false);
         }
-
-        $this->FormProtection->setConfig('unlockedActions', ['bulk']);
     }
 
     /**
@@ -56,7 +53,7 @@ class ProjectsWorkhoursController extends AppController
             ->where($params['conditions']);
 
         $projectsWorkhours = $this->paginate($query, [
-            'order' => $params['order'] ?? ['ProjectsWorkhours.created DESC'],
+            'order' => [...($params['order'] ?? ['ProjectsWorkhours.created DESC']), 'ProjectsWorkhours.id DESC'],
             'limit' => 20,
         ]);
 
@@ -132,13 +129,28 @@ class ProjectsWorkhoursController extends AppController
             $projectsWorkhour->user_id = $this->getCurrentUser()->get('id');
             $projectsWorkhour->project_id = $this->getRequest()->getQuery('project');
         }
-        $this->Authorization->authorize($projectsWorkhour);
+        if ($id || $projectsWorkhour->project_id) {
+            $this->Authorization->authorize($projectsWorkhour, 'edit');
+        } else {
+            $this->Authorization->authorize($this->ProjectsWorkhours, 'add');
+        }
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $projectsWorkhour = $this->ProjectsWorkhours->patchEntity(
-                $projectsWorkhour,
-                $this->getRequest()->getData(),
-            );
+            $fields = ['project_id', 'started', 'duration', 'descript'];
+            if ($this->getCurrentUser()->hasRole('admin')) {
+                $fields[] = 'user_id';
+                $fields[] = 'dat_confirmed';
+            }
+            $this->ProjectsWorkhours->patchEntity($projectsWorkhour, $this->getRequest()->getData(), [
+                'fields' => $fields, 'associated' => [],
+            ]);
+            $this->Authorization->authorize($projectsWorkhour, 'edit');
+            if ($projectsWorkhour->isDirty('dat_confirmed')) {
+                $this->Authorization->authorize($projectsWorkhour, 'approve');
+            }
+            if ($projectsWorkhour->is_running) {
+                $projectsWorkhour->setError('duration', __d('projects', 'Stop the timer before editing.'));
+            }
             if ($this->ProjectsWorkhours->save($projectsWorkhour)) {
                 $this->Flash->success(__d('projects', 'The projects workhour has been saved.'));
 
@@ -186,7 +198,7 @@ class ProjectsWorkhoursController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $projectsWorkhour = $this->ProjectsWorkhours->get($id);
         $this->Authorization->authorize($projectsWorkhour);
 
@@ -203,6 +215,35 @@ class ProjectsWorkhoursController extends AppController
     }
 
     /**
+     * Start or stop the timer of the current user on a project. POST only.
+     *
+     * @param string $projectId Project id.
+     * @return \Cake\Http\Response|null
+     */
+    public function timer(string $projectId): ?Response
+    {
+        $this->getRequest()->allowMethod(['post']);
+        $project = $this->fetchTable('Projects.Projects')->get($projectId);
+        $this->Authorization->authorize($project, 'authorities');
+
+        $result = $this->ProjectsWorkhours->recordTimer(
+            (string)$this->getCurrentUser()->id,
+            $projectId,
+            (string)$this->getRequest()->getData('mode'),
+            DateTime::now(),
+        );
+        if ($result === 'saved') {
+            $this->Flash->success(__d('projects', 'The projects workhour has been saved.'));
+        } else {
+            $this->Flash->error(__d('projects', 'The projects workhour could not be saved. Please, try again.'));
+        }
+
+        return $this->redirect([
+            'controller' => 'Projects', 'action' => 'view', $projectId, '?' => ['tab' => 'workhours'],
+        ]);
+    }
+
+    /**
      * Import from timetracking software
      *
      * @return \Cake\Http\Response
@@ -211,63 +252,33 @@ class ProjectsWorkhoursController extends AppController
     {
         $this->getRequest()->allowMethod(['post']);
 
-        $data = $this->getRequest()->getData('data');
-        if (!empty($data)) {
-            $projects = $this->Authorization->applyScope($this->ProjectsWorkhours->Projects->find('list'), 'index')
-                ->select()
-                ->where(['active' => true])
-                ->orderBy('title')
-                ->toArray();
-
-            foreach ((array)$data as $registration) {
-                if (
-                    !empty($registration['project_id']) &&
-                    isset($projects[$registration['project_id']]) &&
-                    !empty($registration['datetime']) &&
-                    DateTime::parseDateTime($registration['datetime'], 'yyyy-MM-dd HH:mm:ss')
-                ) {
-                    $registrationTime = DateTime::parseDateTime($registration['datetime'], 'yyyy-MM-dd HH:mm:ss');
-
-                    switch ($registration['mode']) {
-                        case 'start':
-                            $workhour = $this->ProjectsWorkhours->newEmptyEntity();
-                            $workhour->user_id = $this->getCurrentUser()->get('id');
-                            $workhour->project_id = $registration['project_id'];
-                            $workhour->started = $registrationTime;
-                            $this->ProjectsWorkhours->save($workhour);
-                            break;
-                        case 'stop':
-                            if (!empty($workhour)) {
-                                // previously saved workhour in the same loop exists
-                                if ($workhour->project_id != $registration['project_id']) {
-                                    unset($workhour);
-                                }
-                            } else {
-                                // select last workhour
-                                /** @var \Projects\Model\Entity\ProjectsWorkhour $workhour */
-                                $workhour = $this->ProjectsWorkhours->find()
-                                    ->select()
-                                    ->where(['user_id' => $this->getCurrentUser()->get('id')])
-                                    ->orderBy('started DESC')
-                                    ->limit(1)
-                                    ->first();
-                                if ($workhour->project_id != $registration['project_id']) {
-                                    unset($workhour);
-                                }
-                            }
-                            // calculate work duration
-                            if (!empty($workhour)) {
-                                $workhour->duration = $registrationTime->diffInSeconds($workhour->started);
-                                $this->ProjectsWorkhours->save($workhour);
-                                unset($workhour);
-                            }
-                            break;
-                    }
-                }
+        $projects = $this->Authorization->applyScope($this->ProjectsWorkhours->Projects->find(), 'index')
+            ->select(['id'])->where(['active' => true])->all()->extract('id')->toArray();
+        $results = [];
+        foreach ((array)$this->getRequest()->getData('data') as $key => $registration) {
+            $projectId = $registration['project_id'] ?? null;
+            $value = $registration['datetime'] ?? null;
+            $mode = $registration['mode'] ?? null;
+            if (!in_array($projectId, $projects, true) || !is_string($value) || !is_string($mode)) {
+                $results[$key] = 'invalid_registration';
+                continue;
             }
+
+            $time = DateTime::parseDateTime($value, 'yyyy-MM-dd HH:mm:ss');
+            if (!$time || $time->format('Y-m-d H:i:s') !== $value) {
+                $results[$key] = 'invalid_datetime';
+                continue;
+            }
+            $results[$key] = $this->ProjectsWorkhours->recordTimer(
+                $this->getCurrentUser()->id,
+                $projectId,
+                $mode,
+                $time,
+            );
         }
 
-        return $this->getResponse();
+        return $this->getResponse()->withType('application/json')
+            ->withStringBody(json_encode(['results' => $results], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -282,41 +293,29 @@ class ProjectsWorkhoursController extends AppController
         $action = $this->getRequest()->getData('action');
         $ids = (array)$this->getRequest()->getData('ids');
 
-        if (!in_array($action, ['delete', 'approve']) || empty($ids)) {
+        if (!in_array($action, ['delete', 'approve'], true) || empty($ids)) {
             $this->Authorization->skipAuthorization();
             $this->Flash->error(__d('projects', 'Invalid bulk action or no ids selected.'));
 
             return $this->redirect($this->getRequest()->getData('redirect') ?? ['action' => 'index']);
         }
 
-        $bulkCount = 0;
-        switch ($action) {
-            case 'delete':
-                $workhours = $this->ProjectsWorkhours->find()
-                    ->where(['id IN' => $ids])
-                    ->all();
-
-                foreach ($workhours as $workhour) {
-                    $this->Authorization->authorize($workhour, 'delete');
-                    if ($this->ProjectsWorkhours->delete($workhour)) {
-                        $bulkCount++;
-                    }
+        $bulkCount = $this->applyBulk(
+            $this->ProjectsWorkhours,
+            $ids,
+            $action,
+            function ($workhour) use ($action): ?bool {
+                if ($action === 'delete') {
+                    return $this->ProjectsWorkhours->delete($workhour);
                 }
-                break;
-            case 'approve':
-                $workhours = $this->ProjectsWorkhours->find()
-                    ->where(['id IN' => $ids, 'dat_confirmed IS' => null])
-                    ->all();
-
-                foreach ($workhours as $workhour) {
-                    $this->Authorization->authorize($workhour, 'edit');
-                    $workhour->dat_confirmed = Date::now();
-                    if ($this->ProjectsWorkhours->save($workhour)) {
-                        $bulkCount++;
-                    }
+                if ($workhour->dat_confirmed) {
+                    return null;
                 }
-                break;
-        }
+                $workhour->dat_confirmed = Date::today();
+
+                return (bool)$this->ProjectsWorkhours->save($workhour);
+            },
+        );
 
         if ($bulkCount > 0) {
             $this->Flash->success(__d('projects', '{0} workhours have been modified or deleted.', $bulkCount));

@@ -59,60 +59,16 @@ foreach ($milestones as $milestone) {
 }
 $popupMilestones = $this->Lil->popup('milestones', $popupMilestones, true);
 
-// SORTING
-$popupSort = ['items' => [
-    [
-        'title' => __d('projects', 'Created on'),
-        'active' => $filter->checkLeft('sort', 'created') || !$filter->get('sort'),
-        'url' => [$project->id, '?' => ['q' => $filter->buildQuery(
-            'sort',
-            !$filter->checkRight('sort', '-desc') ? null :
-                'created' . ($filter->checkRight('sort', '-desc') ? '-desc' : ''),
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-    [
-        'title' => __d('projects', 'Last Updated'),
-        'active' => $filter->checkLeft('sort', 'updated'),
-        'url' => [$project->id, '?' => ['q' => $filter->buildQuery(
-            'sort',
-            'updated' . ($filter->checkRight('sort', '-desc') ? '-desc' : ''),
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-    [
-        'title' => __d('projects', 'Total Comments'),
-        'active' => $filter->checkLeft('sort', 'comments'),
-        'url' => [$project->id, '?' => ['q' => $filter->buildQuery(
-            'sort',
-            'comments' . ($filter->checkRight('sort', '-desc') ? '-desc' : ''),
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-    '-',
-    [
-        'title' => '<i class="material-icons">arrow_upward</i>' .
-            (substr((string)$filter->get('sort'), 0, 8) == 'comments' ? __d('projects', 'Ascending') : __d('projects', 'Oldest')),
-        'active' => !$filter->checkRight('sort', '-desc'),
-        'url' => [$project->id, '?' => ['q' => $filter->buildQuery(
-            'sort',
-            $filter->checkLeft('sort', 'created') ? null :
-                (strstr((string)$filter->get('sort'), '-', true) ?: $filter->get('sort')),
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-    [
-        'title' => '<i class="material-icons">arrow_downward</i>' .
-            (substr((string)$filter->get('sort'), 0, 8) == 'comments' ? __d('projects', 'Descending') : __d('projects', 'Newest')),
-        'active' => $filter->checkRight('sort', '-desc'),
-        'url' => [$project->id, '?' => ['q' => $filter->buildQuery(
-            'sort',
-            (explode('-', (string)$filter->get('sort'))[0] ?: 'created') . '-desc',
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-]];
-$popupSort = $this->Lil->popup('sort', $popupSort, true);
+$popupSort = $this->element('Projects.sort_options', [
+    'filter' => $filter, 'route' => [$project->id], 'withComments' => true,
+]);
+$sort = strtolower((string)($filter->get('sort') ?: 'created-desc'));
+$sortLabel = str_starts_with($sort, 'comments')
+    ? (str_ends_with($sort, '-desc') ? __d('projects', 'Descending') : __d('projects', 'Ascending'))
+    : (str_ends_with($sort, '-desc') ? __d('projects', 'Newest') : __d('projects', 'Oldest'));
+
+$bulkForm = $this->Form->create(null, ['type' => 'post', 'url' => ['action' => 'bulk']]);
+$this->Form->unlockField('ids')->unlockField('action');
 
 $tableIndex = [
     'title_for_layout' => $pageTitle,
@@ -138,7 +94,7 @@ $tableIndex = [
     'panels' => [
         'search' => '<div id="panel-search">' .
             sprintf('<form method="get" action="%s">', Router::url()) .
-            sprintf('<input name="q" id="query" value="%s" />', htmlspecialchars($this->request->getQuery('q'))) .
+            sprintf('<input name="q" id="query" value="%s" />', h($this->getRequest()->getQuery('q', ''))) .
             '<button type="submit" class="btn-small tonal" id="btn-search"><i class="material-icons">search</i></button>' .
             '</form>' .
             sprintf(
@@ -155,13 +111,13 @@ $tableIndex = [
                 ]),
             ) .
             '</div>',
-        'form_start' => $this->Form->create(null, ['type' => 'post', 'url' => ['action' => 'bulk']]),
+        'form_start' => $bulkForm,
         'from_redirect' => $this->Form->hidden('redirect', ['value' => Router::url(null, true)]),
         'filter' => '<div id="panel-filter">' .
             '<div class="checkbox"><input type="checkbox" id="select-all-tasks" /></div>' .
             '<div id="panel-counters">' .
                 $this->Html->link(
-                    h(__d('projects', 'Open')) . sprintf('<span class="badge">%d</span></a>', $tasksCount['open']),
+                    h(__d('projects', 'Open')) . sprintf('<span class="badge">%d</span>', $tasksCount['open']),
                     [
                         $project->id,
                         '?' => ['q' => $filter->buildQuery('status', $filter->check('status', 'open') ? null : 'open')],
@@ -172,7 +128,7 @@ $tableIndex = [
                     ],
                 ) .
                 $this->Html->link(
-                    h(__d('projects', 'Closed')) . sprintf('<span class="badge">%d</span></a>', $tasksCount['closed']),
+                    h(__d('projects', 'Closed')) . sprintf('<span class="badge">%d</span>', $tasksCount['closed']),
                     [
                         $project->id,
                         '?' => ['q' => $filter->buildQuery('status', $filter->check('status', 'closed') ? null : 'closed')],
@@ -186,7 +142,7 @@ $tableIndex = [
             '<ul id="panel-filters">' .
             sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-users">%s &#128899;</a></li>', __d('projects', 'Author')) .
             sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-milestones">%s &#128899;</a></li>', __d('projects', 'Milestone')) .
-            sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-sort"><i class="material-icons">sort</i>%s &#128899;</a></li>', h(__d('projects', 'Newest'))) .
+            sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-sort"><i class="material-icons">sort</i>%s &#128899;</a></li>', h($sortLabel)) .
             '</ul>' .
             '<div id="panel-actions" style="display:none;">' .
                 $this->Form->button(__d('projects', 'Close'), [
@@ -245,7 +201,7 @@ if ($projectsTasks->items()->isEmpty()) {
         '</div>';
 } else {
     foreach ($projectsTasks as $task) {
-        $canEdit = $this->getCurrentUser()->hasRole('admin');
+        $canEdit = $this->getCurrentUser()->can('edit', $task);
 
         $tableIndex['panels']['tasks']['lines'][] = $this->element('Projects.task_row', [
             'task' => $task,

@@ -14,19 +14,47 @@ use Cake\ORM\TableRegistry;
 class AuthorityWorkflow
 {
     /**
+     * Events that are proved by a document of the project.
+     */
+    public const DOCUMENT_KINDS = ['conditions', 'opinion', 'request', 'permit', 'rejection'];
+
+    /**
+     * Events that make no sense without the event they refer to.
+     */
+    public const PARENT_REQUIRED_KINDS = ['supplement', 'fulfilment', 'final', 'void'];
+
+    /**
+     * Responses that are linked to the event they answer when no related event is chosen.
+     */
+    private const LINKED_KINDS = [
+        'conditions', 'opinion', 'request', 'demand', 'permit', 'rejection', 'other', 'final',
+    ];
+
+    /**
+     * @param string|null $type Only the kinds of this procedure type, in the order they are offered.
      * @return array<string, string>
      */
-    public static function kinds(): array
+    public static function kinds(?string $type = null): array
     {
-        return [
+        $kinds = [
             'submission' => __d('projects', 'Application submitted'),
             'conditions' => __d('projects', 'Conditions received'),
             'opinion' => __d('projects', 'Opinion received'),
             'request' => __d('projects', 'Supplement requested'),
             'supplement' => __d('projects', 'Supplement submitted'),
+            'demand' => __d('projects', 'Other demand'),
+            'fulfilment' => __d('projects', 'Demand fulfilled'),
+            'permit' => __d('projects', 'Permit issued'),
+            'final' => __d('projects', 'Permit became final'),
+            'rejection' => __d('projects', 'Application rejected or dismissed'),
             'other' => __d('projects', 'Other response'),
             'void' => __d('projects', 'Event invalidated'),
         ];
+
+        return $type === null ? $kinds : array_replace(array_flip(AuthorityType::kinds($type)), array_intersect_key(
+            $kinds,
+            array_flip(AuthorityType::kinds($type)),
+        ));
     }
 
     /**
@@ -40,6 +68,10 @@ class AuthorityWorkflow
             'supplement' => __d('projects', 'Supplement required'),
             'complete' => __d('projects', 'Opinion received'),
             'followup' => __d('projects', 'Conditions received'),
+            'demand' => __d('projects', 'Open demand'),
+            'issued' => __d('projects', 'Issued, not yet final'),
+            'final' => __d('projects', 'Permit final'),
+            'rejected' => __d('projects', 'Application rejected'),
             'expired' => __d('projects', 'Validity expired'),
             'exempt' => __d('projects', 'Not required'),
         ];
@@ -55,11 +87,23 @@ class AuthorityWorkflow
      */
     public static function canFollow(string $kind, string $parentKind): bool
     {
+        return in_array($parentKind, self::parentKinds($kind), true);
+    }
+
+    /**
+     * @param string $kind Event kind.
+     * @return array<string> Kinds of events it can refer to.
+     */
+    public static function parentKinds(string $kind): array
+    {
         return match ($kind) {
-            'supplement' => $parentKind === 'request',
-            'void' => true,
-            'conditions', 'opinion', 'request', 'other' => in_array($parentKind, ['submission', 'supplement'], true),
-            default => false,
+            'supplement' => ['request'],
+            'fulfilment' => ['demand'],
+            'final' => ['permit'],
+            'void' => array_keys(self::kinds()),
+            'conditions', 'opinion', 'request', 'demand', 'permit', 'rejection', 'other' =>
+                ['submission', 'supplement', 'fulfilment'],
+            default => [],
         };
     }
 
@@ -300,17 +344,233 @@ class AuthorityWorkflow
     }
 
     /**
-     * The open application a new response without an explicit related event refers to.
+     * State of an application for a permit: supplements and other demands can repeat and overlap, a decision
+     * closes everything recorded or dated before it, and only the finality of the permit completes the procedure.
+     *
+     * @param \Cake\Datasource\EntityInterface $case Case with events.
+     * @return array<string, mixed>
+     */
+    public function permit(EntityInterface $case): array
+    {
+        $effective = $this->effectiveEvents($case->events ?? []);
+        $last = $effective ? $effective[array_key_last($effective)] : null;
+        $pending = [];
+        $requests = [];
+        $demands = [];
+        $submitted = null;
+        $received = null;
+        $rejected = null;
+        $final = null;
+        foreach ($this->chronological($effective) as $event) {
+            switch ($event->kind) {
+                case 'submission':
+                case 'supplement':
+                    unset($requests[(string)$event->parent_id]);
+                    // One application is decided once, so only the latest thing sent waits for an answer.
+                    $pending = [$event->id => $event];
+                    if ($event->kind === 'submission') {
+                        $submitted = $event;
+                    }
+                    break;
+                case 'request':
+                    $pending = [];
+                    $requests[$event->id] = $event;
+                    break;
+                case 'demand':
+                    // E.g. a payment: the application itself is still being decided.
+                    $demands[$event->id] = $event;
+                    break;
+                case 'fulfilment':
+                    unset($demands[(string)$event->parent_id]);
+                    if (!$pending && !$received && !$rejected) {
+                        $pending = [$event->id => $event];
+                    }
+                    break;
+                case 'permit':
+                case 'rejection':
+                    $pending = $requests = $demands = [];
+                    $received = $event->kind === 'permit' ? $event : null;
+                    $rejected = $event->kind === 'rejection' ? $event : null;
+                    $final = null;
+                    break;
+                case 'final':
+                    if ($received && $event->parent_id === $received->id) {
+                        $final = $event;
+                    }
+                    break;
+            }
+        }
+        // As with opinions, a decision also answers what was recorded before it with a later date.
+        $decision = $received ?? $rejected;
+        if ($decision) {
+            $later = fn($event) => (int)$event->sequence > (int)$decision->sequence;
+            $pending = array_filter($pending, $later);
+            $requests = array_filter($requests, $later);
+            $demands = array_filter($demands, $later);
+        }
+        $state = match (true) {
+            $requests !== [] => 'supplement',
+            $demands !== [] => 'demand',
+            $pending !== [] => 'waiting',
+            $final !== null => 'final',
+            $received !== null => 'issued',
+            $rejected !== null => 'rejected',
+            default => 'unsubmitted',
+        };
+
+        return compact(
+            'state',
+            'last',
+            'pending',
+            'requests',
+            'demands',
+            'submitted',
+            'received',
+            'rejected',
+            'final',
+        );
+    }
+
+    /**
+     * State of a case as shown to the user, for every type of procedure.
+     *
+     * @param \Cake\Datasource\EntityInterface $case Case with events.
+     * @return array<string, mixed> Status, the last event, open requests and demands, the nearest open deadline and
+     *   the state of the procedure: DPP and DGD for opinions, permit for permits.
+     */
+    public function row(EntityInterface $case): array
+    {
+        if (AuthorityType::isPermit(AuthorityType::of($case))) {
+            $permit = $this->permit($case);
+            $status = $permit['state'];
+            if (in_array($status, ['issued', 'final'], true) && self::isExpired($permit['received'])) {
+                $status = 'expired';
+            }
+            $row = ['permit' => $permit];
+            $state = $permit;
+        } else {
+            $dpp = $this->phase($case, 'DPP');
+            $dgd = $this->phase($case, 'DGD');
+            $status = $dgd['state'];
+            // Conditions answer the applications recorded before them; if nothing newer is open, they are in.
+            if (
+                !$dgd['received'] && $dpp['received'] && $status !== 'supplement' && !array_filter(
+                    $dgd['pending'],
+                    fn($event) => (int)$event->sequence > (int)$dpp['received']->sequence,
+                )
+            ) {
+                $status = 'followup';
+            }
+            if ($status === 'complete' && self::isExpired($dgd['received'])) {
+                $status = 'expired';
+            } elseif ($status === 'followup' && self::isExpired($dpp['received'])) {
+                $status = 'expired';
+            }
+            $row = ['DPP' => $dpp, 'DGD' => $dgd];
+            $state = $dgd + ['demands' => []];
+        }
+
+        return $row + [
+            'status' => self::isExempt($case) ? 'exempt' : $status,
+            'last' => $state['last'],
+            'pending' => $state['pending'],
+            'requests' => $state['requests'],
+            'demands' => $state['demands'],
+            'deadline' => $this->nearestDeadline($state),
+        ];
+    }
+
+    /**
+     * The earliest deadline that still matters: of an open request or demand, or of the last event.
+     *
+     * @param array<string, mixed> $state State with last, requests and demands.
+     * @return \Cake\Datasource\EntityInterface|null Event with the deadline.
+     */
+    private function nearestDeadline(array $state): ?EntityInterface
+    {
+        $candidates = array_values($state['requests'] + $state['demands']);
+        // A request or a demand counts only while it is open.
+        if ($state['last'] && !in_array($state['last']->kind, ['request', 'demand'], true)) {
+            $candidates[] = $state['last'];
+        }
+
+        return $this->earliestDue(array_filter($candidates, fn($event) => (bool)$event->date_due));
+    }
+
+    /**
+     * @param array<\Cake\Datasource\EntityInterface> $events Events.
+     * @return \Cake\Datasource\EntityInterface|null The one due first; events without a deadline come last.
+     */
+    private function earliestDue(array $events): ?EntityInterface
+    {
+        $first = null;
+        $firstDay = '';
+        foreach ($events as $event) {
+            $day = $event->date_due ? self::day($event->date_due) : '9999-12-31';
+            if (!$first || $day < $firstDay) {
+                [$first, $firstDay] = [$event, $day];
+            }
+        }
+
+        return $first;
+    }
+
+    /**
+     * The event that usually comes next, offered as the default of the event form.
+     *
+     * @param \Cake\Datasource\EntityInterface $case Case with events.
+     * @return array{kind: string, parent_id: string|null}
+     */
+    public function nextStep(EntityInterface $case): array
+    {
+        $row = $this->row($case);
+        $open = $this->earliestDue(array_values($row['requests'] + $row['demands']));
+        if ($open) {
+            return ['kind' => $open->kind === 'request' ? 'supplement' : 'fulfilment', 'parent_id' => $open->id];
+        }
+        $kind = 'submission';
+        if (isset($row['permit'])) {
+            $permit = $row['permit'];
+            if ($permit['state'] === 'issued') {
+                return ['kind' => 'final', 'parent_id' => $permit['received']->id];
+            }
+            if ($permit['state'] === 'waiting') {
+                // The first answer is usually a request to supplement the application.
+                $kind = array_filter(
+                    $this->effectiveEvents($case->events ?? []),
+                    fn($event) => $event->kind === 'request',
+                ) ? 'permit' : 'request';
+            }
+        } elseif ($row['DGD']['state'] === 'waiting' && $row['status'] !== 'followup') {
+            $kind = $row['DPP']['received'] ? 'opinion' : 'conditions';
+        }
+
+        // The answered application is found when the event is saved (defaultParent).
+        return ['kind' => $kind, 'parent_id' => null];
+    }
+
+    /**
+     * The event a new response without an explicit related event refers to: the open application, or the
+     * permit that has become final.
      *
      * Conditions arrive before opinions, so they answer the oldest open application and
      * every other response answers the latest one.
      *
      * @param array<\Cake\Datasource\EntityInterface> $events Events of the case in sequence order.
      * @param string $kind Kind of the new response.
+     * @param string $type Type of the procedure.
      * @return string|null Event ID, or null if nothing is open.
      */
-    public function defaultParent(array $events, string $kind): ?string
+    public function defaultParent(array $events, string $kind, string $type = AuthorityType::OPINION): ?string
     {
+        if (!in_array($kind, self::LINKED_KINDS, true)) {
+            return null;
+        }
+        if (AuthorityType::isPermit($type)) {
+            $permit = $this->permit(new Entity(['events' => $events]));
+
+            return $kind === 'final' ? $permit['received']?->id : $this->pendingKey($permit['pending'], $kind);
+        }
         $pending = $this->phase(new Entity(['events' => $events]), 'DGD')['pending'];
 
         return $this->pendingKey($pending, $kind);
@@ -384,6 +644,8 @@ class AuthorityWorkflow
     {
         $list = [];
         $history = [];
+        $opinionList = [];
+        $opinionHistory = [];
         $rows = [];
         $missing = [];
         $required = 0;
@@ -395,36 +657,31 @@ class AuthorityWorkflow
             $data = $case->toArray();
             // The display order is not part of the procedure: reordering must not withdraw a confirmation.
             unset($data['events'], $data['authority'], $data['user'], $data['created'], $data['modified']);
-            unset($data['sort_order']);
+            // The type decides below whether the case counts; confirmations older than it stay valid.
+            unset($data['sort_order'], $data['type']);
             $data['contact_available'] = $case->authority !== null;
+            $isOpinion = AuthorityType::of($case) === AuthorityType::OPINION;
             $list[$case->id] = $data;
+            if ($isOpinion) {
+                $opinionList[$case->id] = $data;
+            }
             foreach ($case->events ?? [] as $event) {
                 $eventData = $event->toArray();
                 unset($eventData['user'], $eventData['event_documents']);
                 $history[$event->id] = [
                     $eventData, $this->documentsHash($event, $project->id, $project->owner_id),
                 ];
+                if ($isOpinion) {
+                    $opinionHistory[$event->id] = $history[$event->id];
+                }
             }
-            $dpp = $this->phase($case, 'DPP');
-            $dgd = $this->phase($case, 'DGD');
-            $isExempt = self::isExempt($case);
-            $status = $isExempt ? 'exempt' : $dgd['state'];
-            // Conditions answer the applications recorded before them; if nothing newer is open, they are in.
-            if (
-                !$isExempt && !$dgd['received'] && $dpp['received'] && $status !== 'supplement' && !array_filter(
-                    $dgd['pending'],
-                    fn($event) => (int)$event->sequence > (int)$dpp['received']->sequence,
-                )
-            ) {
-                $status = 'followup';
+            $row = $this->row($case);
+            $rows[$case->id] = $row;
+            // Only opinions are collected before the application for a permit.
+            if (!$isOpinion) {
+                continue;
             }
-            if ($status === 'complete' && self::isExpired($dgd['received'])) {
-                $status = 'expired';
-            } elseif ($status === 'followup' && self::isExpired($dpp['received'])) {
-                $status = 'expired';
-            }
-            $rows[$case->id] = ['DPP' => $dpp, 'DGD' => $dgd, 'status' => $status];
-            if ($isExempt) {
+            if (self::isExempt($case)) {
                 $exempt++;
                 continue;
             }
@@ -432,30 +689,27 @@ class AuthorityWorkflow
                 $determined = false;
             }
             $required++;
-            if ($dgd['state'] === 'complete' && !self::isExpired($dgd['received'])) {
+            if ($row['DGD']['state'] === 'complete' && !self::isExpired($row['DGD']['received'])) {
                 $complete++;
             } else {
                 $missing[] = $case->title;
             }
-            foreach ([$dpp, $dgd] as $phaseState) {
+            foreach ([$row['DPP'], $row['DGD']] as $phaseState) {
                 $blocked = $blocked || (bool)$phaseState['pending'] || (bool)$phaseState['requests'];
             }
         }
-        ksort($list);
-        ksort($history);
-        $listHash = $this->hash($list);
-        $snapshotHash = $this->hash([
-            $listHash, $history,
-        ]);
+        // Forms are checked against all procedures, the readiness only against the opinions it confirms.
+        $snapshotHash = $this->snapshot($list, $history);
+        $readyHash = $this->snapshot($opinionList, $opinionHistory);
         $readyReview = null;
         foreach ($reviews as $review) {
             if ($review->kind === 'ready' || $review->kind === 'revoke') {
                 $readyReview = $review;
             }
         }
-        $collected = $determined && $cases !== [] && !$blocked && $required === $complete;
+        $collected = $determined && $opinionList !== [] && !$blocked && $required === $complete;
         $ready = $collected && $readyReview && $readyReview->kind === 'ready' &&
-            $readyReview->snapshot_hash === $snapshotHash;
+            $readyReview->snapshot_hash === $readyHash;
 
         return compact(
             'rows',
@@ -465,8 +719,8 @@ class AuthorityWorkflow
             'exempt',
             'determined',
             'blocked',
-            'listHash',
             'snapshotHash',
+            'readyHash',
             'collected',
             'ready',
             'readyReview',
@@ -474,7 +728,20 @@ class AuthorityWorkflow
     }
 
     /**
-     * Describe the authority cases of a project (conditions, opinions, deadlines) in plain scalars.
+     * @param array<string, mixed> $list Cases by ID.
+     * @param array<string, mixed> $history Events by ID.
+     * @return string
+     */
+    private function snapshot(array $list, array $history): string
+    {
+        ksort($list);
+        ksort($history);
+
+        return $this->hash([$this->hash($list), $history]);
+    }
+
+    /**
+     * Describe the authority cases of a project (conditions, opinions, permits, deadlines) in plain scalars.
      *
      * The state is derived exactly as in the project view, so the AI assistant reports what users see.
      *
@@ -488,6 +755,7 @@ class AuthorityWorkflow
         $summary = $this->summary($project, $cases, $reviews);
         $states = self::states();
         $kinds = self::kinds();
+        $types = AuthorityType::labels();
         $today = Date::today()->format('Y-m-d');
         $date = fn(mixed $value): ?string => $value ? self::day($value) : null;
         $response = function (?EntityInterface $event, string $kind) use ($date): ?array {
@@ -509,7 +777,8 @@ class AuthorityWorkflow
             $row = $summary['rows'][$case->id];
             $effective = $this->effectiveEvents($case->events ?? []);
             $effectiveIds = array_flip(array_map(fn($event) => (string)$event->id, $effective));
-            $last = $row['DGD']['last'];
+            $type = AuthorityType::of($case);
+            $permit = $row['permit'] ?? null;
 
             $events = [];
             foreach ($case->events ?? [] as $event) {
@@ -528,24 +797,25 @@ class AuthorityWorkflow
                 ];
             }
 
-            $requests = [];
-            foreach ($row['DGD']['requests'] as $request) {
-                $due = $date($request->date_due);
-                $requests[] = [
-                    'event_id' => $request->id,
-                    'event_date' => $date($request->event_date),
+            $openItems = fn(array $items): array => array_values(array_map(function ($item) use ($date, $today) {
+                $due = $date($item->date_due);
+
+                return [
+                    'event_id' => $item->id,
+                    'event_date' => $date($item->event_date),
                     'date_due' => $due,
                     'overdue' => $due !== null && $due < $today,
-                    'descript' => $request->descript,
+                    'descript' => $item->descript,
                 ];
-            }
+            }, $items));
 
             $nextDue = null;
-            if ($last && $last->date_due && $last->kind !== 'request') {
-                $due = $date($last->date_due);
+            if ($row['deadline']) {
+                $due = $date($row['deadline']->date_due);
                 $nextDue = [
-                    'kind' => $last->kind,
-                    'kind_label' => $kinds[$last->kind] ?? $last->kind,
+                    'event_id' => $row['deadline']->id,
+                    'kind' => $row['deadline']->kind,
+                    'kind_label' => $kinds[$row['deadline']->kind] ?? $row['deadline']->kind,
                     'date_due' => $due,
                     'overdue' => $due < $today,
                 ];
@@ -553,6 +823,8 @@ class AuthorityWorkflow
 
             $caseList[] = [
                 'id' => $case->id,
+                'type' => $type,
+                'type_label' => $types[$type] ?? $type,
                 'title' => $case->title,
                 'reference' => $case->reference,
                 'descript' => $case->descript,
@@ -562,12 +834,20 @@ class AuthorityWorkflow
                 'exempt_reason' => self::isExempt($case) ? $case->exempt_reason : null,
                 'status' => $row['status'],
                 'status_label' => $states[$row['status']] ?? $row['status'],
+            ] + ($permit ? [
+                'submitted' => $date($permit['submitted']?->event_date),
+                'permit' => $response($permit['received'], 'permit'),
+                'permit_final_since' => $date($permit['final']?->event_date),
+                'rejection' => $response($permit['rejected'], 'rejection'),
+                'open_demands' => $openItems($row['demands']),
+            ] : [
                 'conditions' => $response($row['DPP']['received'], 'conditions'),
                 'opinion' => $response($row['DGD']['received'], 'opinion'),
-                'open_supplement_requests' => $requests,
+            ]) + [
+                'open_supplement_requests' => $openItems($row['requests']),
                 'awaiting_response_since' => array_values(array_map(
                     fn($event) => $date($event->event_date),
-                    $row['DGD']['pending'],
+                    $row['pending'],
                 )),
                 'next_due' => $nextDue,
                 'events' => $events,

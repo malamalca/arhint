@@ -13,7 +13,7 @@ namespace Payrolls\Lib;
  *  2. Employee contributions on the gross pay, each rounded to cents, plus the flat compulsory
  *     health contribution (OZP).
  *  3. Employer contributions on the gross pay, but at least on the lowest contribution base
- *     (ZPIZ-2 art. 145, proportional to working time and paid hours). On the difference between
+ *     (ZPIZ-2 art. 144, proportional to working time and paid hours). On the difference between
  *     that base and the gross pay the employer also pays the employee contributions.
  *  4. Income tax withheld (akontacija dohodnine, ZDoh-2 art. 127): gross pay minus employee
  *     contributions (OZP included) minus the general allowance (increased for low pay unless the
@@ -155,12 +155,13 @@ class SalaryCalculator
         foreach ($rates['employer'] as $key => $rate) {
             $employerContributions[$key] = round($contributionBase * (float)$rate / 100, 2);
         }
+        $topUpByType = [];
         $topUp = 0.0;
         if ($contributionBase > $gross) {
-            foreach ($rates['employee'] as $rate) {
-                $topUp += round(($contributionBase - $gross) * (float)$rate / 100, 2);
+            foreach ($rates['employee'] as $key => $rate) {
+                $topUpByType[$key] = round(($contributionBase - $gross) * (float)$rate / 100, 2);
             }
-            $topUp = round($topUp, 2);
+            $topUp = round(array_sum($topUpByType), 2);
         }
         $employerTotal = round(array_sum($employerContributions) + $topUp, 2);
 
@@ -207,6 +208,7 @@ class SalaryCalculator
             'contribution_base' => $contributionBase,
             'employer_contributions' => $employerContributions,
             'employer_top_up' => $topUp,
+            'top_up_by_type' => $topUpByType,
             'employer_total' => $employerTotal,
             'taxable_income' => $taxableIncome,
             'allowances' => $allowances,
@@ -226,7 +228,8 @@ class SalaryCalculator
      * Other employment income paid separately (REK-O 1151): winter allowance and performance bonus.
      *
      *  - Winter allowance up to the statutory amount (half of the minimum wage, proportional to working
-     *    time and months of employment) is exempt from contributions and tax.
+     *    time and duration of employment) is exempt from contributions. The income tax exemption
+     *    is subject to the joint annual limit.
      *  - The rest of the winter allowance counts as performance bonus. Performance bonus bears all
      *    contributions (no OZP, no lowest base) and is exempt from tax up to the joint yearly limit
      *    (bonus_tax_free_cap) less the winter allowance and bonuses already paid in the year.
@@ -235,7 +238,8 @@ class SalaryCalculator
      *
      * @param array<string, mixed> $employee As in calculate().
      * @param array<string, mixed> $input winter_allowance, performance_bonus, tax_rate, deductions,
-     *   winter_statutory (statutory amount for this employee), used_tax_free (exempt amount already
+     *   winter_statutory (annual entitlement), used_winter (previously exempt from contributions
+     *   for that entitlement year), used_tax_free (amount exempt from income tax already
      *   paid in the year, winter allowance included), fund_hours.
      * @param array<string, mixed> $rates Rates valid on the payment date.
      * @return array<string, mixed>
@@ -248,7 +252,8 @@ class SalaryCalculator
 
         $winter = round($num($input, 'winter_allowance'), 2);
         $statutory = round($num($input, 'winter_statutory', (float)$rates['winter_allowance']), 2);
-        $winterExempt = min($winter, $statutory);
+        $remaining = max(0.0, round($statutory - $num($input, 'used_winter'), 2));
+        $winterExempt = min($winter, $remaining);
         $performance = round($num($input, 'performance_bonus') + $winter - $winterExempt, 2);
         $gross = round($winter + $num($input, 'performance_bonus'), 2);
 
@@ -256,13 +261,18 @@ class SalaryCalculator
         if ($cap === null && $performance > 0) {
             $warnings[] = __d(
                 'payrolls',
-                'The tax-free limit of performance bonuses is not set (Payroll.rates.bonus_tax_free_cap); '
+                'The tax-free limit of performance bonuses is not set (Payrolls.rates.YYYY-MM-DD.bonus_tax_free_cap); '
                 . 'the whole bonus is taxed.',
             );
         }
-        $capLeft = max(0.0, (float)$cap - $num($input, 'used_tax_free') - $winterExempt);
-        $taxFree = round(min($performance, $capLeft), 2);
-        $taxable = round($performance - $taxFree, 2);
+        // A prior performance bonus can exhaust the income tax cap without using the
+        // contribution exemption for winter allowance. Never charge contributions twice.
+        $capLeft = $cap === null ? $winterExempt : max(0.0, (float)$cap - $num($input, 'used_tax_free'));
+        $winterTaxFree = round(min($winterExempt, $capLeft), 2);
+        $winterTaxable = round($winterExempt - $winterTaxFree, 2);
+        $taxFree = round(min($performance, max(0.0, $capLeft - $winterTaxFree)), 2);
+        $performanceTaxable = round($performance - $taxFree, 2);
+        $taxable = round($winterTaxable + $performanceTaxable, 2);
 
         $employeeContributions = [];
         $employerContributions = [];
@@ -281,7 +291,7 @@ class SalaryCalculator
         if ($taxRate === null || $taxRate === '') {
             $taxRate = self::marginalRate($employee, $input, $rates);
         }
-        $taxBase = round(max(0.0, $taxable - $taxable * $employeeRate / 100), 2);
+        $taxBase = round(max(0.0, $taxable - $performanceTaxable * $employeeRate / 100), 2);
         $tax = round($taxBase * (float)$taxRate / 100, 2);
 
         $net = round($gross - $employeeTotal - $tax, 2);
@@ -293,11 +303,13 @@ class SalaryCalculator
 
         return [
             'kind' => 'other',
-            'pay' => ['winter' => $winter, 'performance' => round($num($input, 'performance_bonus'), 2)],
+            'pay' => ['winter' => $winterExempt, 'performance' => $performance],
             'winter_exempt' => $winterExempt,
-            'winter_statutory' => $statutory,
+            'winter_statutory' => $remaining,
             'performance_total' => $performance,
-            'tax_free' => round($winterExempt + $taxFree, 2),
+            'winter_taxable' => $winterTaxable,
+            'performance_taxable' => $performanceTaxable,
+            'tax_free' => round($winterTaxFree + $taxFree, 2),
             'gross' => $gross,
             'employee_contributions' => $employeeContributions,
             'ozp' => 0.0,
@@ -346,7 +358,7 @@ class SalaryCalculator
      * Income tax withheld for the monthly tax base.
      *
      * @param float $base Tax base.
-     * @param array<array{0: float, 1: float}> $brackets [lower bound, rate %], ascending.
+     * @param array<array{0: float, 1: float, 2?: float}> $brackets [lower bound, rate %, fixed amount], ascending.
      * @return float
      */
     public static function tax(float $base, array $brackets): float
@@ -354,7 +366,9 @@ class SalaryCalculator
         $fixed = 0.0;
         $tax = 0.0;
         foreach ($brackets as $i => [$lower, $rate]) {
-            if ($i > 0) {
+            if (isset($brackets[$i][2])) {
+                $fixed = (float)$brackets[$i][2];
+            } elseif ($i > 0) {
                 [$prevLower, $prevRate] = $brackets[$i - 1];
                 $fixed = round($fixed + ((float)$lower - (float)$prevLower) * (float)$prevRate / 100, 2);
             }

@@ -72,7 +72,7 @@ class ProjectsStatusesController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $projectsStatus = $this->ProjectsStatuses->get($id);
         $this->Authorization->authorize($projectsStatus);
         if ($this->ProjectsStatuses->delete($projectsStatus)) {

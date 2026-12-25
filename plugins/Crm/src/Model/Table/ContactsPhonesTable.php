@@ -21,6 +21,8 @@ use Cake\Validation\Validator;
  */
 class ContactsPhonesTable extends Table
 {
+    use TouchContactTrait;
+
     /**
      * Initialize method
      *
@@ -33,6 +35,7 @@ class ContactsPhonesTable extends Table
         $this->setDisplayField('no');
         $this->setPrimaryKey('id');
         $this->addBehavior('Timestamp');
+        $this->addBehavior('Crm.PrimaryDetail', ['priority' => 5]);
         $this->belongsTo('Crm.Contacts', [
             'foreignKey' => 'contact_id',
             'joinType' => 'INNER',
@@ -116,6 +119,7 @@ class ContactsPhonesTable extends Table
                 'NOT' => ['id' => $entity->id],
             ]);
         }
+        $this->touchContact($entity, $options);
     }
 
     /**

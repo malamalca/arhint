@@ -139,6 +139,14 @@ class InvoicesTaxConfirmationsTableTest extends TestCase
 
         $retried = $this->Confirmations->signAndSend(self::INVOICE_ISSUED, self::USER);
         $this->assertSame('eor-retry', $retried->eor);
+        $history = $this->Confirmations->getConnection()->execute(
+            "SELECT snapshot FROM invoice_history WHERE invoice_id = ? AND event = 'confirmation-retry' ORDER BY id DESC",
+            [self::INVOICE_ISSUED],
+        )->fetch('assoc');
+        $previous = json_decode($history['snapshot'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($failed->last_request, $previous['last_request']);
+        $this->assertSame($failed->last_response, $previous['last_response']);
+        $this->assertSame($failed->error_code, $previous['error_code']);
         $this->assertNull($retried->error_code);
         $this->assertSame($zoi, $retried->zoi);
         $this->assertSame($issuedAt, $retried->issued_at->toIso8601String());

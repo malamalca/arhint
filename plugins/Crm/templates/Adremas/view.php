@@ -6,12 +6,13 @@ use Cake\Routing\Router;
 
 $this->set('title', h($adrema->title));
 
+$canEdit = $this->getCurrentUser()->can('edit', $adrema);
 $viewAdremaPanels = [
     'title_for_layout' => h($adrema->title) . ' :: ' . __d('crm', 'Adrema'),
     'menu' => [
         'edit' => [
             'title' => __d('crm', 'Edit'),
-            'visible' => true,
+            'visible' => $canEdit,
             'url' => [
                 'action' => 'edit',
                 $adrema->id,
@@ -19,15 +20,16 @@ $viewAdremaPanels = [
         ],
         'values' => [
             'title' => __d('crm', 'Additional'),
-            'visible' => true,
+            'visible' => $canEdit,
             'url' => [
                 'action' => 'adremaFields',
                 $adrema->id,
             ],
         ],
         'delete' => [
+            'method' => 'post',
             'title' => __d('crm', 'Delete'),
-            'visible' => true,
+            'visible' => $canEdit,
             'url' => [
                 'action' => 'delete',
                 $adrema->id,
@@ -38,14 +40,11 @@ $viewAdremaPanels = [
         ],
         'email' => $adrema->kind != 'email' ? null : [
             'title' => __d('crm', 'Email'),
-            'visible' => true,
+            'visible' => $this->getCurrentUser()->can('send', $adrema),
             'url' => [
                 'controller' => 'Adremas',
                 'action' => 'email',
                 $adrema->id,
-            ],
-            'params' => [
-                'confirm' => __d('crm', 'Are you sure you want to send this adrema via email?'),
             ],
         ],
         'labels' => $adrema->kind != 'labels' ? null : [
@@ -137,7 +136,7 @@ switch ($activeTab) {
     case 'addresses':
         $addressesTable = [
             'parameters' => ['id' => 'AddressesList'],
-            'post' => '<p>' . $this->Html->link(
+            'post' => !$canEdit ? '' : '<p>' . $this->Html->link(
                 __d('crm', 'Add new address'),
                 ['controller' => 'AdremasContacts', 'action' => 'edit', '?' => ['adrema' => $adrema->id]],
                 ['class' => 'btn-small filled'],
@@ -152,14 +151,26 @@ switch ($activeTab) {
         ];
 
         foreach ($addresses as $address) {
+            if (!$address->belongsToMailing($adrema)) {
+                $addressesTable['body']['rows'][] = ['columns' => [
+                    'checked' => '',
+                    'title' => h(__d('crm', 'Invalid mailing address.')),
+                    'address' => '',
+                    'email' => '',
+                    'actions' => !$canEdit ? '' : ['html' => $this->Form->postLink(__d('crm', 'Delete'), [
+                        'controller' => 'AdremasContacts', 'action' => 'delete', $address->id,
+                    ], ['confirm' => __('Are you sure you want to delete this item?')])],
+                ]];
+                continue;
+            }
             $addressesTable['body']['rows'][] = ['columns' => [
                 'checked' => '&nbsp;',
                 'title' => h($address->contact->title ?? 'N/A'),
                 'address' => h($address->contacts_address ?? ''),
                 'email' => h($address->contacts_email->email ?? ''),
-                'actions' => ['params' => ['class' => 'nowrap'], 'html' =>
+                'actions' => !$canEdit ? '' : ['params' => ['class' => 'nowrap'], 'html' =>
                     $this->Lil->editLink(['controller' => 'AdremasContacts', 'action' => 'edit', $address->id]) . ' ' .
-                    $this->Lil->deleteLink(['controller' => 'AdremasContacts', 'action' => 'delete', $address->id]),
+                    $this->Form->postLink(__d('crm', 'Delete'), ['controller' => 'AdremasContacts', 'action' => 'delete', $address->id], ['confirm' => __('Are you sure you want to delete this item?')]),
                 ],
             ]];
         }

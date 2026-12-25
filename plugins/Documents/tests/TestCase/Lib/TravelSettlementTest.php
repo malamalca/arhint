@@ -84,5 +84,9 @@ class TravelSettlementTest extends TestCase
         $this->assertSame([], TravelSettlement::review($order)['errors']);
         $this->assertNull(TravelSettlement::nextAllowance($order));
         $this->assertSame(22.5, TravelSettlement::review($order)['taxable']);
+        $next->end_time = $next->start_time->subHours(1);
+        $this->assertNotEmpty(TravelSettlement::review($order)['errors']);
+        $next->end_time = $order->arrival;
+        $this->assertSame([], TravelSettlement::review($order)['errors']);
     }
 }

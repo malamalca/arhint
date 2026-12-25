@@ -122,15 +122,20 @@ class ProjectsTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->addDelete(function ($entity, $options) {
-            /** @var \Projects\Model\Table\ProjectsWorkhoursTable $ProjectsWorkhours */
-            $ProjectsWorkhours = TableRegistry::getTableLocator()->get('Projects.ProjectsWorkhours');
-            $projectsCount = $ProjectsWorkhours->find()
-                ->where(['ProjectsWorkhours.project_id' => $entity->id])
-                ->count();
+        $rules->addDelete(function (Project $project): bool {
+            $locator = TableRegistry::getTableLocator();
+            $related = [
+                'ProjectsWorkhours', 'ProjectsMilestones', 'ProjectsTasks', 'ProjectsUsers',
+                'ProjectsAuthorityCases', 'ProjectsAuthorityReviews', 'ProjectsKbRevisions', 'ProjectsKbSources',
+            ];
+            foreach ($related as $table) {
+                if ($locator->get('Projects.' . $table)->exists(['project_id' => $project->id])) {
+                    return false;
+                }
+            }
 
-            return $projectsCount == 0;
-        }, 'usedInProjectsWorkhours');
+            return !$locator->get('App.Logs')->exists(['model' => 'Project', 'foreign_id' => $project->id]);
+        }, 'hasNoHistory');
 
         $rules->add($rules->isUnique(['owner_id', 'no']), 'uniqueNumber', ['errorField' => 'no']);
 
@@ -219,27 +224,20 @@ class ProjectsTable extends Table
      */
     public function findForOwner(?string $ownerId, ?SelectQuery $query = null): array
     {
-        if (empty($query)) {
-            $query = $this->find()
-                ->where(['owner_id' => $ownerId]);
-        }
-
         if (empty($ownerId)) {
             return [];
         }
 
-        $data = Cache::remember(
-            'Projects.projectsList.' . $ownerId,
-            function () use ($query) {
-                return $query
-                    ->where(['active' => true])
-                    ->orderBy(['no DESC', 'title'])
-                    ->all()
-                    ->combine('id', fn($entity) => $entity)
-                    ->toArray();
-            },
-        );
+        $load = function () use ($query, $ownerId): array {
+            return ($query ?? $this->find())
+                ->where(['Projects.owner_id' => $ownerId, 'Projects.active' => true])
+                ->orderBy(['Projects.no DESC', 'Projects.title'])
+                ->all()
+                ->combine('id', fn($entity) => $entity)
+                ->toArray();
+        };
 
-        return $data;
+        // A supplied query may be scoped to a particular member or contain extra filters.
+        return $query ? $load() : Cache::remember('Projects.projectsList.' . $ownerId, $load);
     }
 }

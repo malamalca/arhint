@@ -3,13 +3,9 @@ declare(strict_types=1);
 
 namespace Crm\Model\Table;
 
-use ArrayObject;
-use Cake\Datasource\EntityInterface;
-use Cake\Event\EventInterface;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * Adremas Model
@@ -21,6 +17,11 @@ use Laminas\Diactoros\UploadedFile;
  */
 class AdremasTable extends Table
 {
+    use AdremaFilesTrait;
+
+    private const DATA_COLUMN = 'user_values';
+    private const FILE_MODELS = ['atch' => 'Adrema.atch', 'xls' => 'Adrema.xls'];
+
     /**
      * Initialize method
      *
@@ -36,20 +37,28 @@ class AdremasTable extends Table
         $this->hasMany('FormAttachments', [
             'foreignKey' => 'foreign_id',
             'conditions' => ['model LIKE' => 'Adrema.%'],
-            'dependant' => true,
+            'dependent' => true,
+            'cascadeCallbacks' => true,
             'className' => 'App\Model\Table\AttachmentsTable',
         ]);
         $this->hasMany('Attachments', [
             'foreignKey' => 'foreign_id',
             'conditions' => ['model' => 'Adrema'],
-            'dependant' => true,
+            'dependent' => true,
+            'cascadeCallbacks' => true,
+        ]);
+        $this->hasMany('Crm.AdremaDeliveries', ['foreignKey' => 'adrema_id', 'dependent' => true]);
+        $this->hasMany('Crm.AdremasContacts', [
+            'foreignKey' => 'adrema_id',
+            'dependent' => true,
+            'cascadeCallbacks' => true,
         ]);
         $this->belongsToMany('Contacts', [
             'foreignKey' => 'adrema_id',
             'targetForeignKey' => 'contact_id',
-            'joinTable' => 'adremas_contacts',
+            'through' => 'Crm.AdremasContacts',
             'className' => 'Crm\Model\Table\ContactsTable',
-            'dependant' => true,
+            'dependent' => false,
         ]);
         $this->belongsTo('Projects', [
             'foreignKey' => 'project_id',
@@ -74,22 +83,6 @@ class AdremasTable extends Table
     }
 
     /**
-     * Before email validation rules.
-     *
-     * @param \Cake\Validation\Validator $validator Validator instance.
-     * @return \Cake\Validation\Validator
-     */
-    public function validationEmail(Validator $validator): Validator
-    {
-        $validator
-            ->add('id', 'valid', ['rule' => 'uuid'])
-            ->allowEmptyString('id', 'create')
-            ->allowEmptyString('title');
-
-        return $validator;
-    }
-
-    /**
      * Checks if entity belongs to user.
      *
      * @param string|null $entityId Entity Id.
@@ -101,92 +94,29 @@ class AdremasTable extends Table
         return !empty($entityId) && !empty($ownerId) && $this->exists(['id' => $entityId, 'owner_id' => $ownerId]);
     }
 
-    /**
-     * copyAddresses method
-     *
-     * @param string $sourceId Source's adrema id.
-     * @param string $destId Destination's adrema id.
-     * @return void
-     */
-    public function copyAddresses(string $sourceId, string $destId): void
+    /** Called within the transaction that creates the destination. */
+    public function copyAddresses(string $sourceId, string $destId): bool
     {
-        $AdremasContacts = TableRegistry::getTableLocator()->get('Crm.AdremasContacts');
-
-        $addresses = $AdremasContacts
-            ->find()
-            ->where(['adrema_id' => $sourceId])
-            ->all();
-
-        foreach ($addresses as $address) {
-            /** @var \Crm\Model\Entity\AdremasContact $new */
-            $new = $AdremasContacts->newEmptyEntity();
-            $AdremasContacts->patchEntity($new, $address->toArray());
-
-            $new->adrema_id = $destId;
-
-            $AdremasContacts->save($new);
+        $dest = $this->get($destId);
+        if ($sourceId === $destId || !$this->isOwnedBy($sourceId, $dest->owner_id)) {
+            return false;
         }
-    }
-
-    /**
-     * beforeSave method
-     *
-     * @param \Cake\Event\EventInterface $event The beforeSave event.
-     * @param \Cake\Datasource\EntityInterface $entity The entity being saved.
-     * @param \ArrayObject<string, mixed> $options The options passed to the save method.
-     * @return void
-     */
-    public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
-    {
-        /** @var \Crm\Model\Entity\Adrema $entity */
-        if (isset($entity->data) && is_array($entity->data)) {
-            $entity->user_values = json_encode($entity->data, JSON_THROW_ON_ERROR);
-        }
-    }
-
-    /**
-     * afterSave method
-     *
-     * @param \Cake\Event\EventInterface $event The afterSave event.
-     * @param \Cake\Datasource\EntityInterface $entity The entity being saved.
-     * @param \ArrayObject<string, mixed> $options The options passed to the save method.
-     * @return void
-     */
-    public function afterSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
-    {
-        /** @var \Crm\Model\Entity\Adrema $entity */
-        if (isset($entity->data) && is_array($entity->data)) {
-            /** @var \App\Model\Table\AttachmentsTable $AttachmentsTable */
-            $AttachmentsTable = TableRegistry::getTableLocator()->get('App.Attachments');
-
-            foreach ($entity->data as $fieldName => $fileData) {
-                if ($fileData instanceof UploadedFile && $fileData->getError() === UPLOAD_ERR_OK) {
-                    $AttachmentsTable->deleteAll([
-                        'model' => 'Adrema.' . $fieldName,
-                        'foreign_id' => $entity->get('id'),
-                    ]);
-
-                    $attachment = $AttachmentsTable->newEmptyEntity();
-                    $attachment->model = 'Adrema.' . $fieldName;
-                    $attachment->foreign_id = $entity->get('id');
-                    $attachment->filename = $fileData->getClientFilename();
-                    $attachment->mimetype = $fileData->getClientMediaType();
-                    $attachment->filesize = $fileData->getSize();
-
-                    $result = $AttachmentsTable->save(
-                        $attachment,
-                        ['uploadedFilename' => [(string)$fileData->getClientFilename() => $fileData]],
-                    );
-                    if ($result) {
-                        $data = $entity->data;
-                        $data[$fieldName] = $attachment->id;
-                        $this->updateAll(
-                            ['user_values' => json_encode($data, JSON_THROW_ON_ERROR)],
-                            ['id' => $entity->id],
-                        );
-                    }
-                }
+        $rows = TableRegistry::getTableLocator()->get('Crm.AdremasContacts');
+        foreach ($rows->find()->where(['adrema_id' => $sourceId]) as $address) {
+            $values = $address->user_data ?? [];
+            unset($values['atch']);
+            $copy = $rows->newEntity([
+                'adrema_id' => $destId,
+                'contact_id' => $address->contact_id,
+                'contacts_email_id' => $address->contacts_email_id,
+                'contacts_address_id' => $address->contacts_address_id,
+                'data' => $values,
+            ]);
+            if (!$rows->save($copy)) {
+                return false;
             }
         }
+
+        return true;
     }
 }

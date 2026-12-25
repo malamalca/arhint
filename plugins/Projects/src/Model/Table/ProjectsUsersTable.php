@@ -77,6 +77,8 @@ class ProjectsUsersTable extends Table
         $rules->add($rules->existsIn(['project_id'], 'Projects'), ['errorField' => 'project_id']);
         $rules->add($rules->existsIn(['user_id'], 'Users'), ['errorField' => 'user_id']);
 
+        $rules->add($rules->isUnique(['project_id', 'user_id']), 'uniqueMember', ['errorField' => 'user_id']);
+
         return $rules;
     }
 

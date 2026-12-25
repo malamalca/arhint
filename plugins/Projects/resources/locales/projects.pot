@@ -1241,3 +1241,309 @@ msgstr ""
 
 msgid "The AI conversation is not on for your company."
 msgstr ""
+
+msgid "This project has related records. Archive it instead of deleting it."
+msgstr ""
+
+msgid "Move the tasks to another milestone before deleting this milestone."
+msgstr ""
+
+msgid "Stop the timer before editing."
+msgstr ""
+
+msgid "Reopened"
+msgstr ""
+
+msgid "Invalid"
+msgstr ""
+
+msgid "Approve Selected"
+msgstr ""
+
+msgid "Delete Selected"
+msgstr ""
+
+msgid "Are you sure you want to approve all selected workhours?"
+msgstr ""
+
+msgid "Are you sure you want to delete the selected workhours? This action cannot be undone."
+msgstr ""
+
+msgid "Are you sure you want to delete the selected milestones? This action cannot be undone."
+msgstr ""
+
+msgid "Invalid bulk action or no milestones selected."
+msgstr ""
+
+msgid "Invalid bulk action or no tasks selected."
+msgstr ""
+
+msgid "Invalid bulk action or no ids selected."
+msgstr ""
+
+msgid "No tasks have been updated. Please, try again."
+msgstr ""
+
+msgid "No milestones have been updated. Please, try again."
+msgstr ""
+
+msgid "No workhours have been updated. Please, try again."
+msgstr ""
+
+msgid "{0} tasks have been modified or deleted."
+msgstr ""
+
+msgid "{0} milestones have been modified or deleted."
+msgstr ""
+
+msgid "{0} workhours have been modified or deleted."
+msgstr ""
+
+msgid "Timer running"
+msgstr ""
+
+msgid "Building permit"
+msgstr ""
+
+msgid "Use permit"
+msgstr ""
+
+msgid "Add building permit"
+msgstr ""
+
+msgid "Add use permit"
+msgstr ""
+
+msgid "Other demand"
+msgstr ""
+
+msgid "Demand fulfilled"
+msgstr ""
+
+msgid "Permit issued"
+msgstr ""
+
+msgid "Permit became final"
+msgstr ""
+
+msgid "Permit final"
+msgstr ""
+
+msgid "Application rejected or dismissed"
+msgstr ""
+
+msgid "Application rejected"
+msgstr ""
+
+msgid "Open demand"
+msgstr ""
+
+msgid "Issued, not yet final"
+msgstr ""
+
+msgid "Final since"
+msgstr ""
+
+msgid "Procedure"
+msgstr ""
+
+msgid "Application"
+msgstr ""
+
+msgid "Open requests"
+msgstr ""
+
+msgid "Decision"
+msgstr ""
+
+msgid "Valid until (permit)"
+msgstr ""
+
+msgid "Type of procedure"
+msgstr ""
+
+msgid "Invalid type of procedure."
+msgstr ""
+
+msgid "The recorded events do not belong to this type of procedure."
+msgstr ""
+
+msgid "This event does not belong to this type of procedure."
+msgstr ""
+
+msgid "{0} overdue"
+msgstr ""
+
+msgid "{0} of {1}"
+msgstr ""
+
+msgid "Opinions received"
+msgstr ""
+
+msgid "waiting {0}"
+msgstr ""
+
+msgid "to submit {0}"
+msgstr ""
+
+msgid "Open tasks"
+msgstr ""
+
+msgid "unassigned {0}"
+msgstr ""
+
+msgid "Working hours"
+msgstr ""
+
+msgid "My working hours"
+msgstr ""
+
+msgid "Open warnings"
+msgstr ""
+
+msgid "questions {0}"
+msgstr ""
+
+msgid "Stop (since {0})"
+msgstr ""
+
+msgid "Timer"
+msgstr ""
+
+msgid "Log"
+msgstr ""
+
+msgid "Task"
+msgstr ""
+
+msgid "Hours"
+msgstr ""
+
+msgid "Permit"
+msgstr ""
+
+msgid "Project description"
+msgstr ""
+
+msgid "Milestones and tasks"
+msgstr ""
+
+msgid "Deadlines"
+msgstr ""
+
+msgid "Start of the project"
+msgstr ""
+
+msgid "The project has no data yet. Start with any of these:"
+msgstr ""
+
+msgid "The project has no data yet."
+msgstr ""
+
+msgid "No data yet"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "No date"
+msgstr ""
+
+msgid "All deadlines ({0})"
+msgstr ""
+
+msgid "Not set"
+msgstr ""
+
+msgid "On the map"
+msgstr ""
+
+msgid "Automatic"
+msgstr ""
+
+msgid "and {0} more"
+msgstr ""
+
+msgid "Are you sure you want to delete this log?"
+msgstr ""
+
+msgid "Older logs"
+msgstr ""
+
+msgid "Showing the last {0} of {1} logs."
+msgstr ""
+
+msgid "Close the task"
+msgstr ""
+
+msgid "Not assigned"
+msgstr ""
+
+msgid "Reopen"
+msgstr ""
+
+msgid "No deadline"
+msgstr ""
+
+msgid "No tasks"
+msgstr ""
+
+msgid "All tasks ({0})"
+msgstr ""
+
+msgid "No closed milestones."
+msgstr ""
+
+msgid "No open milestones."
+msgstr ""
+
+msgid "Open in closed milestones"
+msgstr ""
+
+msgid "High"
+msgstr ""
+
+msgid "Medium"
+msgstr ""
+
+msgid "Low"
+msgstr ""
+
+msgid "Resolved"
+msgstr ""
+
+msgid "All users ({0})"
+msgstr ""
+
+msgid "By user"
+msgstr ""
+
+msgid "Total"
+msgstr ""
+
+msgid "Last entries"
+msgstr ""
+
+msgid "Approved"
+msgstr ""
+
+msgid "Approve"
+msgstr ""
+
+msgid "No description"
+msgstr ""
+
+msgid "All workhours"
+msgstr ""
+
+msgid "The item has been closed."
+msgstr ""
+
+msgid "The item could not be closed. It may have been changed meanwhile."
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Milestone (the project has none yet)"
+msgstr ""

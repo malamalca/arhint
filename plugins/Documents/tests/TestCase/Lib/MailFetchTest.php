@@ -6,9 +6,13 @@ namespace Documents\Test\TestCase\Lib;
 use App\Event\AppEvents;
 use Cake\Core\Configure;
 use Cake\Event\EventManager;
+use Cake\ORM\Exception\PersistenceFailedException;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
+use Cake\Utility\Text;
+use Documents\Lib\DocumentAttachments;
 use Documents\Lib\MailFetch;
+use Documents\Lib\MailImportJournal;
 use RuntimeException;
 
 class MailFetchTest extends TestCase
@@ -205,5 +209,70 @@ class MailFetchTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
         (new MailFetch(['host' => 'x']))->run(true);
+    }
+
+    public function testAcknowledgementRetryReusesSavedIdAndDoesNotBlockNewMail(): void
+    {
+        $db = TableRegistry::getTableLocator()->get('Documents.Documents')->getConnection();
+        $journal = new MailImportJournal($db);
+        $mailbox = Text::uuid();
+        $key = array_key_first($journal->pending([1, 2], $mailbox, 1));
+        $id = Text::uuid();
+        try {
+            $this->assertSame($id, $journal->import($key, fn() => $id));
+            $journal->failed($key);
+            $this->assertSame([2], array_values($journal->pending([1, 2], $mailbox, 1)));
+            $this->assertSame($id, $journal->import($key, fn() => $this->fail('Created a duplicate document')));
+            $this->assertNotSame($key, array_key_first($journal->pending([1], $mailbox . '-reset', 1)));
+        } finally {
+            $db->delete('documents_mail_imports', ['message_key' => $key]);
+        }
+    }
+
+    public function testAttachmentNamesDoNotOverwriteOneAnother(): void
+    {
+        $existing = ['bill.pdf' => [], 'Bill (2).PDF' => []];
+        $this->assertSame('bill (3).pdf', DocumentAttachments::uniqueName($existing, 'bill.pdf'));
+    }
+
+    public function testFailedAttachmentRollsBackFilesAndCanRetry(): void
+    {
+        $fetch = new class ([
+            'counterId' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc90',
+            'userId' => USER_ADMIN,
+        ]) extends MailFetch {
+            public function save(array $mail): string
+            {
+                return $this->saveDocument($mail)->id;
+            }
+        };
+        $attachments = TableRegistry::getTableLocator()->get('Attachments');
+        $db = $attachments->getConnection();
+        $journal = new MailImportJournal($db);
+        $key = hash('sha256', Text::uuid());
+        $create = fn() => $fetch->save($fetch->parse($this->rawMessage()));
+        $failure = static function ($event): void {
+            static $index = 0;
+            if (++$index === 2) {
+                $event->stopPropagation();
+                $event->setResult(false);
+            }
+        };
+        $attachments->getEventManager()->on('Model.beforeSave', $failure);
+        try {
+            $journal->import($key, $create);
+            $this->fail('The second upload should fail.');
+        } catch (PersistenceFailedException $e) {
+            $this->assertSame([], glob($this->uploadFolder . 'Document' . DS . '*'));
+        } finally {
+            $attachments->getEventManager()->off('Model.beforeSave', $failure);
+        }
+        try {
+            $id = $journal->import($key, $create);
+            $this->assertSame(4, $attachments->find()->where(['foreign_id' => $id])->count());
+            $this->assertCount(4, glob($this->uploadFolder . 'Document' . DS . '*'));
+        } finally {
+            $db->delete('documents_mail_imports', ['message_key' => $key]);
+        }
     }
 }

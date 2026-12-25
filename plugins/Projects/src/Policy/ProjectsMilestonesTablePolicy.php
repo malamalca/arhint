@@ -8,7 +8,7 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 
 /**
- * ProjectsTable Policy Resolver
+ * ProjectsMilestonesTable Policy Resolver
  */
 class ProjectsMilestonesTablePolicy
 {
@@ -32,9 +32,9 @@ class ProjectsMilestonesTablePolicy
                 ->toArray();
 
             if (empty($projectsList)) {
-                $conditions['ProjectsTasks.id IS'] = null;
+                $conditions['ProjectsMilestones.id IS'] = null;
             } else {
-                $conditions['ProjectsTasks.project_id IN'] = array_keys($projectsList);
+                $conditions['ProjectsMilestones.project_id IN'] = array_keys($projectsList);
             }
 
             return $query->where($conditions);

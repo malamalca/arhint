@@ -9,6 +9,7 @@ use Cake\Http\Response;
 use Cake\Log\Log;
 use Cake\ORM\TableRegistry;
 use Crm\Lib\ContactsMerge;
+use Crm\Model\Entity\Contact;
 use RuntimeException;
 use SoapClient;
 use SoapFault;
@@ -34,36 +35,23 @@ class ContactsController extends AppController
             $filter['kind'] = 'T';
         }
 
-        $searchStr = $this->getRequest()->getData('search', $this->getRequest()->getQuery('term', ''));
-        if (!empty($searchStr)) {
-            /** @var \Crm\Model\Table\ContactsSearchIndexTable $ContactsSearchIndexTable */
-            $ContactsSearchIndexTable = TableRegistry::getTableLocator()->get('Crm.ContactsSearchIndex');
-            $ft = $ContactsSearchIndexTable->search($searchStr, $this->getCurrentUser()->get('company_id'));
-            $filter['id'] = array_keys($ft);
+        $request = $this->getRequest();
+        $term = $request->getQuery('term', $request->getQuery('search', ''));
+        $filter['search'] = trim((string)$request->getData('search', $term));
+        if (mb_strlen($filter['search']) < 2) {
+            $filter['search'] = '';
         }
-        $filter = array_merge((array)$this->getRequest()->getQuery(), $filter);
-
-        $params = array_merge_recursive(
-            [
-                'contain' => ['ContactsEmails', 'ContactsPhones', 'PrimaryAddresses', 'Companies'],
-                'conditions' => [],
-                'order' => 'Contacts.title',
-            ],
-            $this->Contacts->filter($filter),
-        );
+        $filter['id'] = $request->getQuery('id');
+        $params = $this->Contacts->filter($filter, $this->getCurrentUser()->company_id);
 
         $query = $this->Authorization->applyScope($this->Contacts->find())
-            ->select(['id', 'kind', 'title', 'job', 'descript', 'syncable'])
+            ->select(['id', 'kind', 'title', 'job', 'descript', 'syncable', 'Companies.id', 'Companies.title'])
+            ->select($this->Contacts->getAssociation('PrimaryAddresses'))
             ->where($params['conditions'])
-            ->contain($params['contain'])
+            ->contain(['ContactsEmails', 'ContactsPhones', 'PrimaryAddresses', 'Companies'])
             ->orderBy($params['order']);
 
         $contacts = $this->paginate($query, ['limit' => 20]);
-
-        // redirect when only single contact found
-        if (count($contacts) == 1 && !empty($filter['search'])) {
-            //$this->redirect(['action' => 'view', $contacts->first()->id]);
-        }
 
         $this->set(compact('contacts', 'filter'));
 
@@ -85,7 +73,7 @@ class ContactsController extends AppController
         $this->Authorization->authorize($contact, 'view');
 
         $employees = $this->Contacts->find()
-            ->where(['Contacts.company_id' => $id])
+            ->where(['Contacts.company_id' => $id, 'Contacts.owner_id' => $contact->owner_id])
             ->contain(['PrimaryEmails', 'PrimaryPhones'])
             ->all();
 
@@ -123,41 +111,7 @@ class ContactsController extends AppController
         $this->Authorization->authorize($contact);
 
         if ($this->getRequest()->is(['post', 'put'])) {
-            $this->Contacts->patchEntity($contact, $this->getRequest()->getData(), [
-                'associated' => [
-                    'PrimaryAddresses' => ['validate' => 'contact'],
-                    'PrimaryAccounts' => ['validate' => 'contact'],
-                    'PrimaryEmails' => ['validate' => 'contact'],
-                    'PrimaryPhones' => ['validate' => 'contact'],
-                ],
-            ]);
-
-            $contact->owner_id = $this->getCurrentUser()->get('company_id');
-
-            // do not update company data, only company_id
-            unset($contact->company);
-            if (empty($contact->primary_address->street)) {
-                unset($contact->primary_address);
-            } else {
-                $contact->setDirty('primary_address', true);
-            }
-            if (empty($contact->primary_account->iban)) {
-                unset($contact->primary_account);
-            } else {
-                $contact->setDirty('primary_account', true);
-            }
-            if (empty($contact->primary_email->email)) {
-                unset($contact->primary_email);
-            } else {
-                $contact->setDirty('primary_email', true);
-            }
-            if (empty($contact->primary_phone->no)) {
-                unset($contact->primary_phone);
-            } else {
-                $contact->setDirty('primary_phone', true);
-            }
-
-            if (!$contact->getErrors() && $this->Contacts->save($contact)) {
+            if ($this->saveContact($contact, $this->getRequest()->getData())) {
                 if ($this->getRequest()->is('ajax')) {
                     return $this->getResponse()
                         ->withType('application/json')
@@ -177,6 +131,90 @@ class ContactsController extends AppController
         return null;
     }
 
+    /** @param array<string, mixed> $data */
+    private function saveContact(Contact $contact, array $data): bool
+    {
+        $details = [
+            'primary_email' => ['PrimaryEmails', 'email'],
+            'primary_phone' => ['PrimaryPhones', 'no'],
+            'primary_address' => ['PrimaryAddresses', 'street'],
+            'primary_account' => ['PrimaryAccounts', 'iban'],
+        ];
+        $associated = [];
+        $remove = [];
+        foreach ($details as $property => [$alias, $field]) {
+            $current = $contact->get($property);
+            $id = (string)($current->id ?? '');
+            $removeId = $data['remove_' . $property] ?? null;
+            if ($removeId) {
+                if ($id === '' || (string)$removeId !== $id) {
+                    return false;
+                }
+                $remove[$alias] = $current;
+                unset($data[$property]);
+                continue;
+            }
+            if (!isset($data[$property])) {
+                continue;
+            }
+            if (!is_array($data[$property]) || (string)($data[$property]['id'] ?? $id) !== $id) {
+                return false;
+            }
+            if (trim((string)($data[$property][$field] ?? '')) === '') {
+                if ($id !== '') {
+                    $this->Flash->error(__d('crm', 'Select Remove this entry to delete a saved value.'));
+                    return false;
+                }
+                unset($data[$property]);
+                continue;
+            }
+            unset($data[$property]['contact_id']);
+            $data[$property]['primary'] = true;
+            $associated[$alias] = ['validate' => 'contact', 'associated' => []];
+        }
+
+        $this->Contacts->patchEntity($contact, $data, [
+            'fields' => [
+                'kind', 'name', 'surname', 'title', 'tax_no', 'mat_no', 'tax_status',
+                'descript', 'company_id', 'job', 'syncable', ...array_keys($details),
+            ],
+            'associated' => $associated,
+        ]);
+        if ($contact->hasErrors()) {
+            return false;
+        }
+
+        if ($remove) {
+            $contact->setDirty('title', true);
+        }
+        $saved = $this->Contacts->getConnection()->transactional(function () use ($contact, $remove, $associated) {
+            foreach ($remove as $alias => $entry) {
+                $relation = $this->Contacts->getAssociation($alias);
+                if (!$relation->getTarget()->delete($entry, ['_primary' => false])) {
+                    $this->Flash->error(__d('crm', 'This entry is used in a mailing list.'));
+                    return false;
+                }
+            }
+
+            return (bool)$this->Contacts->save($contact, ['associated' => array_keys($associated)]);
+        });
+        if ($saved) {
+            foreach (array_keys($remove) as $alias) {
+                unset($contact->{$this->Contacts->getAssociation($alias)->getProperty()});
+            }
+        }
+
+        return $saved;
+    }
+
+    public function confirmDelete(string $id): void
+    {
+        $contact = $this->Contacts->get($id);
+        $this->Authorization->authorize($contact, 'delete');
+        $dependencies = (new ContactsMerge($this->Contacts))->dependencies($id);
+        $this->set(compact('contact', 'dependencies'));
+    }
+
     /**
      * Delete method
      *
@@ -190,6 +228,10 @@ class ContactsController extends AppController
         $contact = $this->Contacts->get($id);
 
         $this->Authorization->authorize($contact);
+
+        if ((new ContactsMerge($this->Contacts))->dependencies($contact->id)) {
+            return $this->redirect(['action' => 'confirmDelete', $contact->id]);
+        }
 
         if ($this->Contacts->delete($contact)) {
             $this->Flash->success(__d('crm', 'The contact been deleted.'));
@@ -323,7 +365,10 @@ class ContactsController extends AppController
 
             if (strlen($searchTerm) > 0) {
                 $conditions = [
-                    'Contacts.title LIKE' => '%' . $searchTerm . '%',
+                    'OR' => [
+                        'Contacts.title LIKE' => '%' . $searchTerm . '%',
+                        'c.email LIKE' => '%' . $searchTerm . '%',
+                    ],
                 ];
 
                 $kind = $this->getRequest()->getQuery('kind');
@@ -342,7 +387,6 @@ class ContactsController extends AppController
                         'type' => 'INNER',
                         'conditions' => [
                             'c.contact_id = Contacts.id',
-                            'c.email LIKE' => '%' . $searchTerm . '%',
                         ],
                     ])
                     ->limit(50);

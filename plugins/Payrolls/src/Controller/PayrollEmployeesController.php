@@ -65,7 +65,7 @@ class PayrollEmployeesController extends AppController
      */
     public function delete(string $id): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $employee = $this->PayrollEmployees->find()
             ->where(['id' => $id, 'owner_id' => $this->ownerId()])
             ->firstOrFail();

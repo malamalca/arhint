@@ -75,5 +75,25 @@ class DocumentsClientsFixture extends TestFixture
             'created' => '2015-07-12 15:39:03',
             'modified' => '2015-07-12 15:39:03',
         ],
+        [
+            'id' => 'd628ae1b-f846-4818-a043-fb945ebbfdc0',
+            'document_id' => 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6',
+            'contact_id' => null,
+            'model' => 'Document',
+            'kind' => 'II',
+            'title' => 'ARHIM Is Issuer ltd',
+            'created' => '2015-07-12 15:39:03',
+            'modified' => '2015-07-12 15:39:03',
+        ],
+        [
+            'id' => 'd628ae1b-f846-4818-a043-fb945ebbfdc1',
+            'document_id' => 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6',
+            'contact_id' => null,
+            'model' => 'Document',
+            'kind' => 'IV',
+            'title' => 'SomeCompany Is Receiver ltd',
+            'created' => '2015-07-12 15:39:03',
+            'modified' => '2015-07-12 15:39:03',
+        ],
     ];
 }

@@ -1,13 +1,21 @@
 <?php
+use Projects\Lib\AuthorityType;
 
+$isPermit = AuthorityType::isPermit(AuthorityType::of($case));
 echo $this->element('Projects.authority_form', [
     'entity' => $case,
     'summary' => $summary,
-    'title' => $case->isNew() ? __d('projects', 'Add authority case') : __d('projects', 'Edit authority case'),
+    'title' => $case->isNew() ? (
+        $isPermit ? AuthorityType::addLabels()[$case->type] : __d('projects', 'Add authority case')
+    ) : __d('projects', 'Edit authority case'),
     'formEvent' => 'Projects.ProjectsAuthorities.editCase',
     // The form can open in a popup above a page that already has fields with the same names.
     'formOptions' => ['idPrefix' => 'authority-case'],
     'fields' => [
+        // A new case takes the type from the address; it can be corrected later.
+        'type' => $case->isNew() ? ['type' => 'hidden'] : [
+            'label' => __d('projects', 'Type of procedure'), 'options' => AuthorityType::labels(),
+        ],
         'contact_id' => ['type' => 'hidden', 'id' => 'authority-contact-id'],
         'contact_title' => [
             'label' => __d('projects', 'Authority'), 'type' => 'text', 'id' => 'authority-contact-title',

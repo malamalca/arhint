@@ -12,6 +12,7 @@ use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\ServerRequest;
 use Cake\I18n\Date;
 use Cake\I18n\DateTime;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -43,6 +44,8 @@ use Documents\Model\Entity\TravelOrder;
  */
 class TravelOrdersTable extends Table
 {
+    use NumberedSaveTrait;
+
     /**
      * Initialize method
      *
@@ -93,6 +96,12 @@ class TravelOrdersTable extends Table
             'className' => 'Documents\Model\Table\TravelOrdersExpensesTable',
         ]);
 
+        $this->hasMany('Documents.DocumentsLinks', [
+            'foreignKey' => 'document_id',
+            'conditions' => ['DocumentsLinks.model' => 'TravelOrder'],
+            'dependent' => true,
+            'cascadeCallbacks' => true,
+        ]);
         $this->hasMany('App.Attachments', [
             'foreignKey' => 'foreign_id',
             'conditions' => ['Attachments.model' => 'TravelOrder'],
@@ -233,14 +242,7 @@ class TravelOrdersTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        /*$rules->add($rules->existsIn('owner_id', 'Owners'), ['errorField' => 'owner_id']);
-        $rules->add($rules->existsIn('payer_id', 'Payers'), ['errorField' => 'payer_id']);
-        $rules->add($rules->existsIn('employee_id', 'Employees'), ['errorField' => 'employee_id']);
-        $rules->add($rules->existsIn('vehicle_id', 'Vehicles'), ['errorField' => 'vehicle_id']);
-        $rules->add($rules->existsIn('counter_id', 'Counters'), ['errorField' => 'counter_id']);
-        $rules->add($rules->existsIn('tpl_header_id', 'TplHeaders'), ['errorField' => 'tpl_header_id']);
-        $rules->add($rules->existsIn('tpl_body_id', 'TplBodies'), ['errorField' => 'tpl_body_id']);
-        $rules->add($rules->existsIn('tpl_footer_id', 'TplFooters'), ['errorField' => 'tpl_footer_id']);*/
+        $rules->add($rules->existsIn(['counter_id'], 'DocumentsCounters'), ['errorField' => 'counter_id']);
 
         return $rules;
     }
@@ -533,9 +535,9 @@ class TravelOrdersTable extends Table
      * @param array<string, mixed> $baseConditions ORM where conditions (counter + date range).
      * @return array<string, int>
      */
-    public function statusCounts(array $baseConditions): array
+    public function statusCounts(array $baseConditions, ?SelectQuery $visible = null): array
     {
-        $rows = $this->find()
+        $rows = ($visible ?? $this->find())
             ->select(['status', 'cnt' => $this->find()->func()->count('*')])
             ->where($baseConditions)
             ->groupBy('status')
@@ -559,18 +561,16 @@ class TravelOrdersTable extends Table
      * @param string $counterId Counter id
      * @return array<string, \Cake\I18n\Date>
      */
-    public function maxSpan(string $counterId): array
+    public function maxSpan(string $counterId, ?SelectQuery $query = null): array
     {
-        $ret = [];
-
-        $query = $this->find();
+        $query ??= $this->find();
         $query
             ->select([
                 'start' => $query->func()->min('TravelOrders.dat_task', ['string']),
                 'end' => $query->func()->max('TravelOrders.dat_task', ['string']),
             ])
             ->where(['TravelOrders.counter_id' => $counterId]);
-        $ret = $query->firstOrFail()->toArray();
+        $ret = $query->disableHydration()->firstOrFail();
 
         if (empty($ret['start'])) {
             $ret['start'] = new Date();
@@ -628,6 +628,7 @@ class TravelOrdersTable extends Table
             $document->documents_counter = $DocumentsCounters->get($counterId);
             if (
                 $document->documents_counter->owner_id !== $document->owner_id
+                || strcasecmp((string)$document->documents_counter->kind, 'TravelOrders') !== 0
                 || !$document->documents_counter->active
             ) {
                 throw new ForbiddenException();

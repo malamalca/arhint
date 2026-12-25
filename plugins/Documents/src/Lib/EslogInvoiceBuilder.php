@@ -62,7 +62,7 @@ class EslogInvoiceBuilder
         if (!empty($invoiceData['pmt_module'])) {
             $document->pmt_module = $invoiceData['pmt_module'];
         }
-        if (!empty($invoiceData['pmt_ref'])) {
+        if (isset($invoiceData['pmt_ref'])) {
             $document->pmt_ref = $invoiceData['pmt_ref'];
         }
 
@@ -118,9 +118,10 @@ class EslogInvoiceBuilder
                 $vatPercent = (float)($itemData['vat_percent'] ?? 0);
                 $matchedVat = $this->_findVatByPercent($vatLevels, $vatPercent);
 
-                $qty = (float)($itemData['qty'] ?? 1);
-                $price = (float)($itemData['price'] ?? 0);
-                $discount = (float)($itemData['discount'] ?? 0);
+                // Match the persisted DECIMAL scales before deciding whether the invoice was paid.
+                $qty = round((float)($itemData['qty'] ?? 1), 4);
+                $price = round((float)($itemData['price'] ?? 0), 4);
+                $discount = round((float)($itemData['discount'] ?? 0), 2);
                 $vatId = $matchedVat?->id;
                 $vatTitle = $matchedVat ? $matchedVat->descript : '';
 
@@ -136,12 +137,10 @@ class EslogInvoiceBuilder
                     'vat_percent' => $vatPercent,
                 ]);
 
-                $itemNet = round($qty * $price, 2);
-                if ($discount > 0) {
-                    $itemNet = round($itemNet * (1 - $discount / 100), 2);
-                }
+                $line = $invoiceItems[array_key_last($invoiceItems)];
+                $itemNet = $line->net_total;
                 $netTotal += $itemNet;
-                $totalWithVat += round($itemNet * (1 + $vatPercent / 100), 2);
+                $totalWithVat += $line->total;
 
                 // Group net amounts by VAT rate for the tax breakdown
                 if (!isset($taxGroups[(string)$vatPercent])) {
@@ -198,7 +197,13 @@ class EslogInvoiceBuilder
 
         // A prepaid amount (MOA 113) that covers the whole total means the invoice is already paid
         $paidAmount = (float)($invoiceData['paid_amount'] ?? 0);
-        if ($paidAmount > 0 && $paidAmount >= round((float)$document->total, 2) - 0.005) {
+        $document->prepaid = max(0, round($paidAmount, 2));
+        if (
+            $document->prepaid == 0 && ($invoiceData['amount_due'] ?? null) === 0.0
+            && ($invoiceData['total'] ?? 0) > 0 && abs($invoiceData['total'] - (float)$document->total) < 0.005
+        ) {
+            $document->pmt_kind = Invoice::PMT_KIND_WAIVED;
+        } elseif ($document->prepaid > 0 && $document->prepaid >= round((float)$document->total, 2)) {
             $document->pmt_kind = Invoice::PMT_KIND_PAID;
         }
 

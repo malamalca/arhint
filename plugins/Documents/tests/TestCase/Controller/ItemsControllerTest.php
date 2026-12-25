@@ -112,7 +112,9 @@ class ItemsControllerTest extends TestCase
         // Set session data
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/items/delete/1');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/items/delete/1');
         $this->assertRedirect();
     }
 

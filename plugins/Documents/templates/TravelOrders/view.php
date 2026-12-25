@@ -78,6 +78,7 @@ $invoiceView = [
             ],
         ],
         'delete' => [
+            'method' => 'post',
             'title' => __d('documents', 'Delete'),
             'visible' => $document->documents_counter->active
                 && $this->getCurrentUser()->can('delete', $document),
@@ -393,7 +394,7 @@ if (!empty($document->travel_orders_mileages) || $canEditRows) {
                     ['class' => 'EditMileageRow'],
                 )
                     . ' '
-                    . $this->Lil->deleteLink(
+                    . $this->Form->postLink(__('Delete'),
                         ['plugin' => 'Documents', 'controller' => 'TravelOrdersMileages', 'action' => 'delete', $m->id, '?' => ['redirect' => Router::url(null, true)]],
                         ['confirm' => __d('documents', 'Delete this mileage entry?')],
                     ),
@@ -473,7 +474,7 @@ if (!empty($document->travel_orders_expenses) || $canEditRows) {
                     ['class' => 'EditExpenseRow'],
                 )
                     . ' '
-                    . $this->Lil->deleteLink(
+                    . $this->Form->postLink(__('Delete'),
                         ['plugin' => 'Documents', 'controller' => 'TravelOrdersExpenses', 'action' => 'delete', $e->id, '?' => ['redirect' => Router::url(null, true)]],
                         ['confirm' => __d('documents', 'Delete this expense entry?')],
                     ),
@@ -536,16 +537,22 @@ if (!empty($document->logs)) {
 if (!empty($links)) {
     $invoiceView['panels']['links_title'] = sprintf('<h3>%s</h3>', __d('documents', 'Linked Documents'));
     foreach ($links as $link) {
+        $linked = $link->linkedDocument();
+        if ($linked === null) {
+            continue;
+        }
+        $linkedDocument = $linked['document'];
         $invoiceView['panels']['links_' . $link->id] = sprintf(
             '<div>%1$s %2$s</div>',
-            '#' . $link->invoice->no . ' :: ' . $this->Html->link(
-                $link->invoice->title,
+            '#' . $linkedDocument->no . ' :: ' . $this->Html->link(
+                (string)($linkedDocument->title ?: $linkedDocument->no ?: $linkedDocument->id),
                 [
+                    'controller' => $linked['controller'],
                     'action' => 'view',
-                    $link->invoice->id,
+                    $linkedDocument->id,
                 ],
             ),
-            $this->Html->link(
+            $this->Form->postLink(
                 $this->Html->image('/documents/img/remove.gif'),
                 [
                     'controller' => 'DocumentsLinks',

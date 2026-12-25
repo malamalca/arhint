@@ -37,7 +37,7 @@ foreach ($vehicles as $vehicle) {
 
         'actions' => !$this->getCurrentUser()->hasRole('editor') ? '' : [
             'parameters' => ['class' => 'right-align'],
-            'html' => $this->Lil->editLink($vehicle->id) . ' ' . $this->Lil->deleteLink($vehicle->id),
+            'html' => $this->Lil->editLink($vehicle->id) . ' ' . $this->Form->postLink(__('Delete'), ['action' => 'delete', $vehicle->id], ['confirm' => __('Are you sure you want to delete this item?')]),
         ],
     ];
 }

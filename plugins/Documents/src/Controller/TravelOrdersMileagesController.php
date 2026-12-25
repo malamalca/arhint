@@ -122,6 +122,7 @@ class TravelOrdersMileagesController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $mileage = $this->TravelOrdersMileages->get($id);
         $this->Authorization->authorize($mileage);
 

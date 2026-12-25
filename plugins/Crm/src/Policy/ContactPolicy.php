@@ -32,7 +32,7 @@ class ContactPolicy
      */
     public function canEdit(User $user, Contact $contact): bool
     {
-        return $user->company_id == $contact->owner_id;
+        return $user->hasRole('editor') && $this->canView($user, $contact);
     }
 
     /**
@@ -56,6 +56,6 @@ class ContactPolicy
      */
     public function canDelete(User $user, Contact $contact): bool
     {
-        return $user->company_id == $contact->owner_id;
+        return $contact->id !== $user->company_id && $this->canEdit($user, $contact);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Documents\Controller;
 
 use Cake\Event\EventInterface;
+use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 
 /**
@@ -28,18 +29,26 @@ class DocumentsLinksController extends AppController
         }
     }
 
-    /**
-     * Link method
-     *
-     * @param string $model Document model
-     * @param string $documentId Document id.
-     * @return \Cake\Http\Response|null
-     */
+    /** Require edit access to each document participating in a link. */
+    private function authorizeTarget(string $model, string $id): void
+    {
+        $target = $this->DocumentsLinks->target($model, $id);
+        if (!$target) {
+            throw new NotFoundException();
+        }
+        $this->Authorization->authorize($target, 'edit');
+    }
+
+    /** Create both memberships as a pair. */
     public function link(string $model, string $documentId): ?Response
     {
-        $this->Authorization->skipAuthorization();
+        $this->authorizeTarget($model, $documentId);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
+            $this->authorizeTarget(
+                (string)$this->getRequest()->getData('model'),
+                (string)$this->getRequest()->getData('document_id'),
+            );
             if (
                 (bool)$this->DocumentsLinks->two(
                     $model,
@@ -71,8 +80,17 @@ class DocumentsLinksController extends AppController
      */
     public function delete(string $documentId, string $id): ?Response
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $documentsLink = $this->DocumentsLinks->get($id);
-        $this->Authorization->skipAuthorization();
+        $members = $this->DocumentsLinks->find()->where(['link_id' => $documentsLink->link_id])->all();
+        $bound = false;
+        foreach ($members as $member) {
+            $this->authorizeTarget($member->model, $member->document_id);
+            $bound = $bound || $member->document_id === $documentId;
+        }
+        if (!$bound) {
+            throw new NotFoundException();
+        }
 
         if ($this->DocumentsLinks->delete($documentsLink)) {
             $this->Flash->success(__d('documents', 'The documents link has been deleted.'));

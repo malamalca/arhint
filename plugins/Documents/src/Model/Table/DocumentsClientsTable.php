@@ -21,6 +21,8 @@ use Documents\Model\Entity\DocumentsClient;
  */
 class DocumentsClientsTable extends Table
 {
+    use InvoiceChildTrait;
+
     /**
      * Initialize method
      *

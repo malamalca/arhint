@@ -91,6 +91,10 @@ class DocumentsExport
     {
         $result = null;
 
+        if (count($data) > 1 && in_array($ext, ['xml', 'html'], true)) {
+            return BatchExport::render($ext, $data, fn($document) => $this->export($ext, [$document]));
+        }
+
         if ($ext == 'pdf') {
             $pdfEngine = Configure::read('Pdf.pdfEngine');
             $pdfOptions = Configure::read('Pdf.' . $pdfEngine);
@@ -183,6 +187,9 @@ class DocumentsExport
 
         $result = new Response();
         $result = $result->withStringBody($data);
+        if (str_starts_with($data, "PK\x03\x04")) {
+            return $result->withType('application/zip')->withDownload($options['filename'] . '.zip');
+        }
 
         switch ($ext) {
             case 'html':

@@ -411,6 +411,25 @@ $editForm['form']['lines'] += [
     'fs_phone_end' => '</fieldset>',
 ];
 
+foreach (['address', 'account', 'email', 'phone'] as $type) {
+    $detail = $contact->get('primary_' . $type);
+    if ($detail && !$detail->isNew()) {
+        $this->Lil->insertIntoArray($editForm['form']['lines'], [
+            'remove_' . $type => [
+                'method' => 'control',
+                'parameters' => [
+                    'field' => 'remove_primary_' . $type,
+                    'options' => [
+                        'type' => 'checkbox',
+                        'value' => $detail->id,
+                        'label' => __d('crm', 'Remove this entry'),
+                    ],
+                ],
+            ],
+        ], ['before' => 'fs_' . $type . '_end']);
+    }
+}
+
 // finish class="row"
 $editForm['form']['lines'] += ['row_end' => '</div>'];
 
@@ -449,7 +468,6 @@ echo $this->Lil->form($editForm, 'Crm.Contacts.edit');
         'plugin' => 'Crm',
         'controller' => 'Contacts',
         'action' => 'autocomplete',
-        'kind' => 'C',
     ], true); ?>";
 
     $(document).ready(function() {
@@ -470,16 +488,17 @@ echo $this->Lil->form($editForm, 'Crm.Contacts.edit');
         //    }
         //});
 
-        // autocomplete for selecting company
+        $("#contact-company-title").on("input", function() {
+            $("#contact-company-id").val("");
+            $(this).parent("div").children("div.suffix").remove();
+        });
         M.Autocomplete.init(
             $("#contact-company-title").get(0),
             {
                 onSearch: (text, autocomplete) => {
-                    $.get(AutocompleteClientUrl + "?term=" + text).done(function(data) {
-                        if (data.length > 1 || (data.length == 1 && text != data[0].value)) {
+                    $.get(AutocompleteClientUrl, {kind: 'C', term: text}).done(function(data) {
+                        if ($("#contact-company-title").val() === text) {
                             autocomplete.setMenuItems(data.map((item) => ({id: item.id, text: item.value})));
-                            $("#contact-company-id").val("");
-                            $("#contact-company-title").parent("div").children("div.suffix").remove();
                         }
                     });
                 },

@@ -16,6 +16,7 @@ use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
 use Cake\Validation\Validator;
+use Documents\Lib\InvoiceHistory;
 use Documents\Lib\RfReference;
 use Documents\Lib\SiReference;
 use Documents\Model\Entity\Invoice;
@@ -34,6 +35,8 @@ use Throwable;
  */
 class InvoicesTable extends Table
 {
+    use NumberedSaveTrait;
+
     /**
      * Initialize method
      *
@@ -50,19 +53,19 @@ class InvoicesTable extends Table
         $this->hasOne('Buyers', [
             'className' => 'Documents\Model\Table\DocumentsClientsTable',
             'foreignKey' => 'document_id',
-            'conditions' => ['Buyers.kind' => 'BY'],
+            'conditions' => ['Buyers.kind' => 'BY', 'Buyers.model' => 'Invoice'],
             'dependent' => true,
         ]);
         $this->hasOne('Issuers', [
             'className' => 'Documents\Model\Table\DocumentsClientsTable',
             'foreignKey' => 'document_id',
-            'conditions' => ['Issuers.kind' => 'II'],
+            'conditions' => ['Issuers.kind' => 'II', 'Issuers.model' => 'Invoice'],
             'dependent' => true,
         ]);
         $this->hasOne('Receivers', [
             'className' => 'Documents\Model\Table\DocumentsClientsTable',
             'foreignKey' => 'document_id',
-            'conditions' => ['Receivers.kind' => 'IV'],
+            'conditions' => ['Receivers.kind' => 'IV', 'Receivers.model' => 'Invoice'],
             'dependent' => true,
         ]);
 
@@ -71,28 +74,32 @@ class InvoicesTable extends Table
         ]);
         $this->hasMany('Documents.InvoicesItems', [
             'foreignKey' => 'invoice_id',
-            'dependant' => true,
+            'dependent' => true,
             'saveStrategy' => 'replace',
         ]);
         $this->hasMany('Documents.InvoicesTaxes', [
             'foreignKey' => 'invoice_id',
-            'dependant' => true,
+            'dependent' => true,
             'saveStrategy' => 'replace',
         ]);
         $this->hasMany('Documents.DocumentsLinks', [
+            'cascadeCallbacks' => true,
+            'conditions' => ['DocumentsLinks.model' => 'Invoice'],
             'foreignKey' => 'document_id',
-            'dependant' => true,
+            'dependent' => true,
         ]);
         $this->hasMany('App.Attachments', [
+            'cascadeCallbacks' => true,
             'foreignKey' => 'foreign_id',
             'conditions' => ['Attachments.model' => 'Invoice'],
-            'dependant' => true,
+            'dependent' => true,
         ]);
         $this->hasMany('App.Logs', [
             'foreignKey' => 'foreign_id',
             'conditions' => ['Logs.model' => 'Invoice'],
-            'dependant' => true,
+            'dependent' => true,
         ]);
+        $this->hasOne('Documents.InvoicesTaxConfirmations', ['foreignKey' => 'invoice_id', 'dependent' => true]);
         $this->belongsTo('TplHeaders', [
             'foreignKey' => 'tpl_header_id',
             'className' => 'Documents\Model\Table\DocumentsTemplatesTable',
@@ -357,6 +364,36 @@ class InvoicesTable extends Table
      */
     public function beforeSave(Event $event, Entity $invoice, ArrayObject $options): void
     {
+        if (!$invoice->isNew() && $this->locked((string)$invoice->id)) {
+            $changes = array_diff($invoice->getDirty(), ['modified', 'attachments_count']);
+            if (
+                !empty($options['signDocument']) && !array_diff($changes, ['dat_sign', 'signed', 'signed_eslog20'])
+                && $invoice->signed && $invoice->signed_eslog20
+                && !$this->find()->select(['id'])->where([
+                    'id' => $invoice->id,
+                    'OR' => ['signed IS NOT' => null, 'signed_eslog20 IS NOT' => null],
+                ])->epilog('FOR UPDATE')->first()
+            ) {
+                // A tax submission freezes the invoice content. The dedicated signing
+                // action may append both document signatures once, under the same row lock.
+                return;
+            }
+            if (array_diff($changes, ['internal_note', 'project_id'])) {
+                $invoice->setError('id', __d('documents', 'Issued invoice data is locked.'));
+                $event->stopPropagation();
+                $event->setResult(false);
+            } elseif ($changes) {
+                InvoiceHistory::record(
+                    $this->getConnection(),
+                    $invoice->id,
+                    'metadata',
+                    $invoice->extract($changes),
+                    $options['actor'] ?? null,
+                );
+            }
+
+            return;
+        }
         $toggle = $invoice->isDirty('inversed_tax') && !$invoice->isNew();
         $received = ($invoice->documents_counter->direction ?? null) === 'received';
         if ($invoice->isDirty('invoices_taxes') || ($toggle && $received)) {
@@ -366,11 +403,14 @@ class InvoicesTable extends Table
                 $invoice->net_total += $tax->base;
                 $vat += round($tax->base * $tax->vat_percent / 100, 2);
             }
-            if ($toggle && !$invoice->inversed_tax && !$invoice->isDirty('total')) {
+            if (!$invoice->inversed_tax && ($invoice->total === null || !$invoice->isDirty('total'))) {
                 $invoice->total = round($invoice->net_total + $vat, 2);
             }
         }
-        if (!$received && ($invoice->isDirty('invoices_items') || ($toggle && !empty($invoice->invoices_items)))) {
+        if (
+            (!$received || empty($invoice->invoices_taxes))
+            && ($invoice->isDirty('invoices_items') || ($toggle && !empty($invoice->invoices_items)))
+        ) {
             $invoice->net_total = 0;
             $invoice->total = 0;
             foreach ($invoice->invoices_items as $item) {
@@ -380,6 +420,11 @@ class InvoicesTable extends Table
         }
         if ($invoice->inversed_tax && $invoice->net_total !== null) {
             $invoice->total = round((float)$invoice->net_total, 2);
+        }
+        foreach (['issuer', 'buyer', 'receiver'] as $field) {
+            if ($invoice->$field && $invoice->isDirty($field)) {
+                $invoice->$field->model = 'Invoice';
+            }
         }
         $this->linkIssuerContact($invoice);
     }
@@ -417,13 +462,74 @@ class InvoicesTable extends Table
         }
     }
 
+    /** Always inspect persisted state under the same lock as the mutation. */
+    public function locked(string $id): bool
+    {
+        $invoice = $this->find()->select(['id', 'signed', 'signed_eslog20'])->where(['id' => $id])
+            ->epilog('FOR UPDATE')->first();
+        if (!$invoice) {
+            return false;
+        }
+
+        return !empty($invoice->signed) || !empty($invoice->signed_eslog20)
+            || $this->InvoicesTaxConfirmations->find()->where([
+                'invoice_id' => $id,
+                'OR' => ['eor IS NOT' => null, 'zoi IS NOT' => null, 'last_request IS NOT' => null],
+            ])->epilog('FOR UPDATE')->first() !== null;
+    }
+
+    /** Keep signed invoices and records of pending or confirmed submissions. */
+    public function beforeDelete(Event $event, Entity $invoice, ArrayObject $options): void
+    {
+        if ($this->locked((string)$invoice->id)) {
+            $event->stopPropagation();
+            $event->setResult(false);
+        }
+    }
+
+    /** Rebuild derived data inside the line mutation transaction. */
+    public function refreshLines(string $id): void
+    {
+        $invoice = $this->get($id, contain: ['DocumentsCounters', 'InvoicesTaxes', 'InvoicesItems']);
+        if ($invoice->documents_counter->direction === 'received' && $invoice->invoices_taxes) {
+            return;
+        }
+
+        $net = $gross = 0;
+        $groups = [];
+        foreach ($invoice->invoices_items as $item) {
+            $net += (int)round($item->net_total * 100);
+            $gross += (int)round($item->total * 100);
+            $key = (string)$item->vat_id . '/' . $item->vat_percent;
+            $groups[$key] ??= $item->extract(['vat_id', 'vat_percent', 'vat_title']) + ['base' => 0];
+            $groups[$key]['base'] = round($groups[$key]['base'] + $item->net_total, 2);
+        }
+        $payable = $invoice->inversed_tax ? $net : $gross;
+        $totals = ['net_total' => $net / 100, 'total' => $payable / 100];
+        // An imported prepayment can cease to cover the balance after a line edit.
+        // Leave manual paid flags (no recorded prepayment) and waivers untouched.
+        if (
+            (int)$invoice->pmt_kind === Invoice::PMT_KIND_PAID && $invoice->prepaid > 0
+            && (int)round($invoice->prepaid * 100) < $payable
+        ) {
+            $totals['pmt_kind'] = 0;
+        }
+        $this->updateAll($totals, ['id' => $id]);
+        if ($invoice->documents_counter->direction === 'issued') {
+            $this->InvoicesTaxes->deleteAll(['invoice_id' => $id]);
+            foreach ($groups as $group) {
+                $tax = $this->InvoicesTaxes->newEmptyEntity();
+                $tax->patch($group + ['invoice_id' => $id]);
+                $this->InvoicesTaxes->saveOrFail($tax);
+            }
+        }
+    }
+
     /**
      * FURS tax confirmation of newly issued invoices.
      *
-     * Runs inside the controller's save transaction; a failed confirmation never fails the save,
-     * it is stored on the confirmation record and can be retried from the invoice view. Skipped in a dry run
-     * (MCP `dry_run`): the invoice is rolled back, so FURS must not receive its number.
-     *
+     * Stage the request in the same commit, then allow external delivery.
+
      * @param \Cake\Event\Event $event Event object.
      * @param \Cake\ORM\Entity $invoice Saved invoice.
      * @param \ArrayObject $options Save options.
@@ -431,25 +537,32 @@ class InvoicesTable extends Table
      */
     public function afterSave(Event $event, Entity $invoice, ArrayObject $options): void
     {
+        if ($invoice->isDirty('invoices_items') && !empty($invoice->id)) {
+            $this->refreshLines((string)$invoice->id);
+        }
         if (!$invoice->isNew() || empty($invoice->counter_id) || DryRun::active()) {
             return;
         }
 
-        try {
-            /** @var \Documents\Model\Entity\DocumentsCounter $counter */
-            $counter = $this->DocumentsCounters->get($invoice->counter_id);
-            if (!$counter->tax_confirmation || $counter->direction !== 'issued') {
-                return;
-            }
+        $counter = $invoice->documents_counter ?? $this->DocumentsCounters->get($invoice->counter_id);
+        if (!$counter->tax_confirmation || $counter->direction !== 'issued') {
+            return;
+        }
 
-            $identity = Router::getRequest()?->getAttribute('identity');
-            $userId = $identity ? (string)$identity->getIdentifier() : ($invoice->user_id ?: null);
-
-            /** @var \Documents\Model\Table\InvoicesTaxConfirmationsTable $Confirmations */
-            $Confirmations = TableRegistry::getTableLocator()->get('Documents.InvoicesTaxConfirmations');
-            $Confirmations->signAndSend($invoice->id, $userId);
-        } catch (Throwable $e) {
-            Log::error('Tax confirmation failed: ' . $e->getMessage(), 'furs');
+        $identity = Router::getRequest()?->getAttribute('identity');
+        $userId = $identity ? (string)$identity->getIdentifier() : ($invoice->user_id ?: null);
+        /** @var \Documents\Model\Table\InvoicesTaxConfirmationsTable $confirmations */
+        $confirmations = TableRegistry::getTableLocator()->get('Documents.InvoicesTaxConfirmations');
+        $id = (string)$invoice->id;
+        $prepared = $confirmations->prepare($id, $userId);
+        if ($prepared->last_request && !$prepared->error_code) {
+            $this->getConnection()->afterCommit(static function () use ($confirmations, $id): void {
+                try {
+                    $confirmations->dispatchPrepared($id);
+                } catch (Throwable $e) {
+                    Log::error('Tax confirmation pending for ' . $id . ': ' . $e->getMessage(), 'furs');
+                }
+            });
         }
     }
 
@@ -505,7 +618,8 @@ class InvoicesTable extends Table
         }
 
         if (!empty($filter['expired'])) {
-            $expired = Date::parseDate($filter['expired'] . '-01', 'yyyy-MM-dd');
+            $date = (string)$filter['expired'];
+            $expired = Date::parseDate(strlen($date) === 7 ? $date . '-01' : $date, 'yyyy-MM-dd');
             if (!empty($expired)) {
                 $ret['conditions']['Invoices.dat_expire <='] = $expired;
             }
@@ -527,7 +641,9 @@ class InvoicesTable extends Table
                 $ret['conditions'][] = ['OR' => [
                     'Invoices.no LIKE' => '%' . $filter['search'] . '%',
                     'Invoices.title LIKE' => '%' . $filter['search'] . '%',
-                    'Client.title LIKE' => '%' . $filter['search'] . '%',
+                    'Invoices.id IN' => TableRegistry::getTableLocator()->get('Documents.DocumentsClients')->find()
+                        ->select(['document_id'])
+                        ->where(['model' => 'Invoice', 'title LIKE' => '%' . $filter['search'] . '%']),
                 ]];
             }
         }
@@ -536,7 +652,7 @@ class InvoicesTable extends Table
             $matchingDocuments = TableRegistry::getTableLocator()->get('Documents.DocumentsClients')->query()
                 ->select(['document_id'])
                 ->distinct()
-                ->where(['contact_id' => $filter['contact_id']]);
+                ->where(['model' => 'Invoice', 'contact_id' => $filter['contact_id']]);
                 $ret['conditions'][]['Invoices.id IN'] = $matchingDocuments;
         }
 
@@ -621,31 +737,28 @@ class InvoicesTable extends Table
                     'InvoicesTaxes', 'InvoicesItems', 'DocumentsCounters']);
 
                 $invoice->setNew(true);
-                unset($invoice->id);
+                unset($invoice->id, $invoice->signed, $invoice->signed_eslog20, $invoice->dat_sign);
+                unset($invoice->prepaid, $invoice->pmt_kind, $invoice->internal_note);
+                unset($invoice->pmt_ref, $invoice->pmt_type, $invoice->pmt_module);
 
                 foreach ($invoice->invoices_items as &$item) {
                     $item->setNew(true);
                     unset($item->id);
-                    unset($item->document_id);
+                    unset($item->invoice_id);
                 }
 
                 foreach ($invoice->invoices_taxes as &$tax) {
                     $tax->setNew(true);
                     unset($tax->id);
-                    unset($tax->document_id);
+                    unset($tax->invoice_id);
                 }
 
-                $invoice->issuer->setNew(true);
-                unset($invoice->issuer->id);
-                unset($invoice->issuer->document_id);
-
-                $invoice->buyer->setNew(true);
-                unset($invoice->buyer->id);
-                unset($invoice->buyer->document_id);
-
-                $invoice->receiver->setNew(true);
-                unset($invoice->receiver->id);
-                unset($invoice->receiver->document_id);
+                foreach (['issuer', 'buyer', 'receiver'] as $field) {
+                    if ($invoice->{$field}) {
+                        $invoice->{$field}->setNew(true);
+                        unset($invoice->{$field}->id, $invoice->{$field}->document_id);
+                    }
+                }
 
                 $counterId = $request->getQuery('counter', $invoice->counter_id);
 

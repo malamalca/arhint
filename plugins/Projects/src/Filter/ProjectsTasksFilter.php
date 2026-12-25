@@ -48,6 +48,13 @@ class ProjectsTasksFilter extends Filter
         $ret = ['conditions' => []];
 
         $fields = $this->getFields();
+        foreach ($fields['terms'] as $term) {
+            $pattern = '%' . $term . '%';
+            $ret['conditions'][] = ['OR' => [
+                'ProjectsTasks.title LIKE' => $pattern,
+                'ProjectsTasks.descript LIKE' => $pattern,
+            ]];
+        }
 
         if (!empty($fields['fields']['milestone'])) {
             $MilestonesTable = TableRegistry::getTableLocator()->get('Projects.ProjectsMilestones');
@@ -84,6 +91,10 @@ class ProjectsTasksFilter extends Filter
 
         if (!empty($fields['fields']['sort'])) {
             switch (strtolower($fields['fields']['sort'])) {
+                case 'comments':
+                case 'comments-desc':
+                    $ret['commentOrder'] = strtolower($fields['fields']['sort']) === 'comments' ? 'ASC' : 'DESC';
+                    break;
                 case 'created':
                     $ret['order'] = ['ProjectsTasks.created'];
                     break;

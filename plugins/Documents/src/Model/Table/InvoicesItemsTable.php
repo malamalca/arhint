@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Documents\Model\Table;
 
 use ArrayObject;
+use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -20,6 +21,23 @@ use Cake\Validation\Validator;
  */
 class InvoicesItemsTable extends Table
 {
+    use InvoiceChildTrait;
+
+    /** Refresh the invoice after a standalone item save. */
+    public function afterSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        // Parent saves refresh once after all associated rows have been written.
+        if ($options['_primary'] ?? true) {
+            $this->Invoices->refreshLines((string)$entity->invoice_id);
+        }
+    }
+
+    /** Recalculate the balance even after removing the last line. */
+    public function afterDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        $this->Invoices->refreshLines((string)$entity->invoice_id);
+    }
+
     /**
      * Initialize method
      *

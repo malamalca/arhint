@@ -27,6 +27,7 @@ use Documents\Lib\SiReference;
  * @property int|null $counter
  * @property string|null $no
  * @property string|null $title
+ * @property string|null $internal_note
  * @property string|null $descript
  * @property string|null $signed
  * @property string|null $signed_eslog20
@@ -64,9 +65,28 @@ class Invoice extends Entity implements AISerializableInterface
     use RichTextDescriptionTrait;
 
     /**
+     * Keep private notes out of general entity serialization.
+     *
+     * @var list<string>
+     */
+    protected array $_hidden = ['internal_note'];
+
+    /**
      * `pmt_kind` of an invoice that was paid in full before it was issued ("Račun je bil že plačan").
      */
     public const PMT_KIND_PAID = 2;
+    public const PMT_KIND_WAIVED = 3;
+
+    /** Calculate the payable balance, preserving the sign of credit notes. */
+    public function outstanding(?float $gross = null): float
+    {
+        if (in_array((int)$this->pmt_kind, [self::PMT_KIND_PAID, self::PMT_KIND_WAIVED], true)) {
+            return 0.0;
+        }
+        $gross ??= (float)($this->inversed_tax ? $this->net_total : $this->total);
+
+        return $gross > 0 ? max(0.0, round($gross - (float)$this->prepaid, 2)) : round($gross, 2);
+    }
 
     public const REVERSE_CHARGE_NOTICE = 'Obrnjena davčna obveznost po 76.a členu ZDDV-1. ' .
         'DDV obračuna in plača prejemnik. DDV ni vključen v znesek za plačilo.';
@@ -122,19 +142,7 @@ class Invoice extends Entity implements AISerializableInterface
         /** @var \Documents\Model\Table\DocumentsCountersTable $DocumentsCounters */
         $DocumentsCounters = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters');
 
-        // update documents counter
-        $counter = $DocumentsCounters->get($this->counter_id);
-        $this->counter = $counter->counter + 1;
-
-        // generate documents' `no` according to counter's `mask`
-        if (!empty($counter->mask)) {
-            $this->no = (string)$DocumentsCounters->generateNo($counter->toArray());
-        }
-
-        $this->generatePaymentReference($counter);
-
-        // update counter
-        $DocumentsCounters->updateAll(['counter' => $counter->counter + 1], ['id' => $counter->id]);
+        $DocumentsCounters->allocate($this);
     }
 
     /**
@@ -178,7 +186,10 @@ class Invoice extends Entity implements AISerializableInterface
      */
     public function generatePaymentReference(DocumentsCounter $counter): void
     {
-        if ($counter->direction !== 'issued' || !empty($this->pmt_ref)) {
+        if (
+            $counter->direction !== 'issued' || (string)$this->pmt_ref !== ''
+            || ($this->pmt_type === 'SI' && $this->pmt_module === SiReference::MODEL_NONE)
+        ) {
             return;
         }
 

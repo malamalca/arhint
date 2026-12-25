@@ -10,6 +10,7 @@ use JsonException;
  * AdremasContact Entity.
  *
  * @property string $id
+ * @property array $attachments
  * @property string|null $owner_id
  * @property string|null $adrema_id
  * @property string|null $contact_id
@@ -26,6 +27,23 @@ use JsonException;
  */
 class AdremasContact extends Entity
 {
+    public function deliveryAddress(): string
+    {
+        return strtolower(trim((string)($this->contacts_email->email ?? '')));
+    }
+
+    /** Older mailing lists may have independent, mismatched foreign keys. */
+    public function belongsToMailing(Adrema $adrema): bool
+    {
+        return $this->adrema_id === $adrema->id
+            && $adrema->owner_id
+            && $this->contact
+            && $this->contact->owner_id === $adrema->owner_id
+            && $this->contact->id === $this->contact_id
+            && (!$this->contacts_email || $this->contacts_email->contact_id === $this->contact_id)
+            && (!$this->contacts_address || $this->contacts_address->contact_id === $this->contact_id);
+    }
+
     /**
      * Fields that can be mass assigned using newEntity() or patchEntity().
      *

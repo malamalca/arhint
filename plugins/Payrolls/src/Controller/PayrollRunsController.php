@@ -29,12 +29,15 @@ class PayrollRunsController extends AppController
      */
     public function index(): void
     {
-        $runs = $this->PayrollRuns->find()
-            ->where(['owner_id' => $this->ownerId()])
-            ->orderBy(['period' => 'DESC'])
-            ->limit(36)
-            ->all();
-
+        $query = $this->PayrollRuns->find()->where(['owner_id' => $this->ownerId()]);
+        $year = (string)$this->getRequest()->getQuery('year', '');
+        if (preg_match('/^[1-9]\d{3}$/D', $year)) {
+            $query->where(['period >=' => new Date($year . '-01-01'), 'period <=' => new Date($year . '-12-31')]);
+        }
+        $runs = $this->paginate($query, [
+            'limit' => 36,
+            'order' => ['period' => 'DESC', 'kind' => 'ASC'],
+        ]);
         $this->set(compact('runs'));
     }
 
@@ -66,7 +69,11 @@ class PayrollRunsController extends AppController
         $this->getRequest()->allowMethod(['post', 'put']);
         $period = Date::parseDate((string)$this->getRequest()->getData('period') . '-01', 'yyyy-MM-dd');
         $paymentDate = Date::parseDate((string)$this->getRequest()->getData('payment_date'), 'yyyy-MM-dd');
-        if ($period === null || $paymentDate === null) {
+        if (
+            $period === null || $paymentDate === null
+            || $period->format('Y-m') !== $this->getRequest()->getData('period')
+            || $paymentDate->format('Y-m-d') !== $this->getRequest()->getData('payment_date')
+        ) {
             $this->Flash->error(__d('payrolls', 'Enter the month and the payment date.'));
 
             return $this->redirect(['action' => 'index']);
@@ -90,7 +97,7 @@ class PayrollRunsController extends AppController
     }
 
     /**
-     * Properties of a payroll run (title, kind, payment date and reference, hours), edited in
+     * Properties of a payroll run (title, payment date and reference, hours), edited in
      * a popup; only while the run is a draft.
      *
      * @param string $id Run id.
@@ -111,36 +118,39 @@ class PayrollRunsController extends AppController
         $request->allowMethod(['post', 'put']);
         $paymentDate = Date::parseDate((string)$request->getData('payment_date'), 'yyyy-MM-dd');
         $kind = (string)$request->getData('kind', $run->kind);
-        if ($paymentDate === null || !array_key_exists($kind, PayrollRun::kindLabels())) {
+        if (
+            $paymentDate === null || $paymentDate->format('Y-m-d') !== $request->getData('payment_date')
+            || !array_key_exists($kind, PayrollRun::kindLabels())
+        ) {
             $this->Flash->error(__d('payrolls', 'Enter the payment date.'));
 
             return $this->redirect(['action' => 'view', $run->id]);
         }
         // like create(): an empty title falls back to the default of the kind
-        $title = trim((string)$request->getData('title'));
+        $title = trim((string)$request->getData('title', $run->title));
         if ($title === '') {
             $title = $kind === PayrollRun::KIND_OTHER
                 ? __d('payrolls', 'Winter allowance {0}', PayrollService::monthName($run->period))
                 : __d('payrolls', 'Payroll {0}', $run->period->format('m/Y'));
         }
-        $this->PayrollRuns->patchEntity($run, [
-            'payment_reference' => trim((string)$request->getData('payment_reference')) ?: null,
-        ], ['fields' => ['payment_reference']]);
-        if ($run->getErrors()) {
-            $this->Flash->error(__d('payrolls', 'The payment reference is too long.'));
+        try {
+            $data = (array)$request->getData();
+            $data['title'] = $title;
+            $data['payment_date'] = $paymentDate;
+            if (array_key_exists('payment_reference', $data)) {
+                $data['payment_reference'] = trim((string)$data['payment_reference']) ?: null;
+            }
+            $run = $this->service()->updateRun($run, $data);
+            if ($run->hasErrors()) {
+                throw new RuntimeException($run->getError('payment_reference')
+                    ? __d('payrolls', 'The payment reference is too long.')
+                    : __d('payrolls', 'Check the title, monthly fund and holiday hours.'));
+            }
+        } catch (RuntimeException $e) {
+            $this->Flash->error($e->getMessage());
 
             return $this->redirect(['action' => 'view', $run->id]);
         }
-        $run->title = $title;
-        $run->payment_date = $paymentDate;
-        $run->kind = $kind;
-        foreach (['fund_hours', 'holiday_hours'] as $field) {
-            $value = $request->getData($field);
-            if ($value !== null && $value !== '') {
-                $run->{$field} = (float)$value;
-            }
-        }
-        $this->PayrollRuns->saveOrFail($run);
         $this->Flash->success(__d('payrolls', 'The payroll has been saved.'));
 
         if ($request->is('ajax')) {
@@ -162,7 +172,8 @@ class PayrollRunsController extends AppController
     {
         $run = $this->service()->get($id);
         $bookingOrder = $run->booking_order_id
-            ? $this->fetchTable('Expenses.BookingOrders')->find()->where(['id' => $run->booking_order_id])->first()
+            ? $this->fetchTable('Expenses.BookingOrders')->find()
+                ->where(['id' => $run->booking_order_id, 'owner_id' => $this->ownerId()])->first()
             : null;
 
         $this->set(compact('run', 'bookingOrder'));
@@ -206,8 +217,8 @@ class PayrollRunsController extends AppController
     }
 
     /**
-     * Payslip (plačilna lista) as PDF, displayed by the global report preview
-     * (Pages::report / Pages::pdf), like the other reports.
+     * Payslip (plačilna lista) as PDF, displayed by the payroll preview
+     * with a separate download link.
      *
      * @param string $id Run id.
      * @param string $slipId Slip id.
@@ -221,7 +232,7 @@ class PayrollRunsController extends AppController
             throw new NotFoundException();
         }
 
-        return $this->reportRedirect('payslip', [
+        return $this->report('payslip', [
             'run' => $run,
             'slip' => $slip,
             'company' => $this->company(),
@@ -229,8 +240,7 @@ class PayrollRunsController extends AppController
     }
 
     /**
-     * All payslips of the run (one per page) as PDF, displayed by the global
-     * report preview.
+     * All payslips of the run (one per page) as PDF, displayed by the payroll preview.
      *
      * @param string $id Run id.
      * @return \Cake\Http\Response|null
@@ -239,7 +249,7 @@ class PayrollRunsController extends AppController
     {
         $run = $this->service()->get($id);
 
-        return $this->reportRedirect('payslips', [
+        return $this->report('payslips', [
             'run' => $run,
             'company' => $this->company(),
         ]);
@@ -247,7 +257,7 @@ class PayrollRunsController extends AppController
 
     /**
      * List of payment orders (seznam plačilnih nalogov) as PDF with the SEPA file
-     * download, displayed by the global report preview.
+     * download, displayed by the payroll preview.
      *
      * @param string $id Run id.
      * @return \Cake\Http\Response|null
@@ -255,7 +265,14 @@ class PayrollRunsController extends AppController
     public function payments(string $id): ?Response
     {
         $run = $this->service()->get($id);
-        $payments = PaymentOrders::payments($run, $run->payment_reference ?: null);
+        try {
+            $this->service()->assertReady($run);
+            $payments = PaymentOrders::payments($run, $run->payment_reference ?: null);
+        } catch (RuntimeException $e) {
+            $this->Flash->error($e->getMessage());
+
+            return $this->redirect(['action' => 'view', $id]);
+        }
         $company = $this->company();
 
         if ($this->getRequest()->getQuery('sepa')) {
@@ -263,7 +280,7 @@ class PayrollRunsController extends AppController
                 $xml = PaymentOrders::sepaXml($run, $company, $payments);
 
                 return $this->getResponse()
-                    ->withType('xml')
+                    ->withType('xml')->withHeader('Cache-Control', 'private, no-store')
                     ->withStringBody($xml)
                     ->withDownload(sprintf('ISOSepa_%s.xml', $run->payment_date->format('Ymd')));
             } catch (RuntimeException $e) {
@@ -273,7 +290,7 @@ class PayrollRunsController extends AppController
             }
         }
 
-        return $this->reportRedirect('payments', [
+        return $this->report('payments', [
             'run' => $run,
             'payments' => $payments,
             'company' => $company,
@@ -281,7 +298,7 @@ class PayrollRunsController extends AppController
     }
 
     /**
-     * Signature list (podpisna lista) as PDF, displayed by the global report preview.
+     * Signature list (podpisna lista) as PDF, displayed by the payroll preview.
      *
      * @param string $id Run id.
      * @return \Cake\Http\Response|null
@@ -290,35 +307,47 @@ class PayrollRunsController extends AppController
     {
         $run = $this->service()->get($id);
 
-        return $this->reportRedirect('signatures', [
+        return $this->report('signatures', [
             'run' => $run,
             'company' => $this->company(),
         ]);
     }
 
     /**
-     * Exports a PayrollRuns template to PDF and redirects to the global report
-     * preview (Pages::report), like the documents and expenses reports.
+     * Preview and downloads re-enter the same authorized, company-scoped action.
      *
-     * @param string $template Template name within the PayrollRuns templates.
-     * @param array<string, mixed> $vars View variables for the template.
-     * @return \Cake\Http\Response|null
+     * @param array<string, mixed> $vars Report data.
      */
-    private function reportRedirect(string $template, array $vars): ?Response
+    private function report(string $template, array $vars): ?Response
     {
+        $run = $vars['run'];
+        if ($template !== 'payments') {
+            try {
+                $this->service()->assertReady($run);
+            } catch (RuntimeException $e) {
+                $this->Flash->error($e->getMessage());
+
+                return $this->redirect(['action' => 'view', $run->id]);
+            }
+        }
+        $response = $this->getResponse()->withHeader('Cache-Control', 'private, no-store');
+        $mode = $this->getRequest()->getQuery('pdf');
+        if (!$mode) {
+            $this->setResponse($response);
+            $this->set('run', $run);
+
+            return $this->render('preview');
+        }
         $exporter = new PayrollExport();
-        $tmpName = $exporter->export($template, $vars, $this->ownerId());
-        if ($tmpName === null) {
+        $content = $exporter->export($template, $vars, $this->ownerId());
+        if ($content === null) {
             throw new InternalErrorException($exporter->lastError ?? __d('payrolls', 'Error exporting to PDF.'));
         }
+        $response = $response->withType('pdf')->withStringBody($content);
 
-        return $this->redirect([
-            'plugin' => false,
-            'controller' => 'Pages',
-            'action' => 'report',
-            'PayrollRuns.' . $template,
-            $tmpName,
-        ]);
+        return $mode === 'download'
+            ? $response->withDownload($template . '_' . $run->period->format('Y-m') . '.pdf')
+            : $response;
     }
 
     /**
@@ -337,6 +366,7 @@ class PayrollRunsController extends AppController
             'phone' => (string)Configure::read('Payrolls.rek.phone', ''),
         ];
         try {
+            $this->service()->assertReady($run);
             $warnings = [];
             $xml = RekExport::xml($run, $company, $contact, $warnings);
             foreach ($warnings as $warning) {
@@ -344,7 +374,7 @@ class PayrollRunsController extends AppController
             }
 
             return $this->getResponse()
-                ->withType('xml')
+                ->withType('xml')->withHeader('Cache-Control', 'private, no-store')
                 ->withStringBody($xml)
                 ->withDownload(sprintf(
                     'REK-O_%s_%s.xml',
@@ -424,17 +454,27 @@ class PayrollRunsController extends AppController
      */
     public function delete(string $id): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
-        $run = $this->service()->get($id);
-        if ($this->PayrollRuns->delete($run)) {
+        $this->getRequest()->allowMethod(['post', 'delete']);
+
+        return $this->act($id, function (PayrollService $service, PayrollRun $run) {
+            $service->delete($run);
             $this->Flash->success(__d('payrolls', 'The payroll has been deleted.'));
 
             return $this->redirect(['action' => 'index']);
-        }
-        $errors = $run->getError('id');
-        $this->Flash->error((string)(reset($errors) ?: __d('payrolls', 'The payroll could not be deleted.')));
+        });
+    }
 
-        return $this->redirect(['action' => 'view', $id]);
+    /**
+     * Record actual payment of a booked winter allowance or bonus.
+     */
+    public function confirmPayment(string $id): ?Response
+    {
+        $this->getRequest()->allowMethod(['post']);
+
+        return $this->act($id, function (PayrollService $service, PayrollRun $run): void {
+            $service->confirmPayment($run);
+            $this->Flash->success(__d('payrolls', 'Payment confirmed.'));
+        });
     }
 
     /**

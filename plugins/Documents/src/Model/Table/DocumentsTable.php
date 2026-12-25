@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Documents\Model\Table;
 
 use Cake\Core\Plugin;
+use Cake\Event\EventInterface;
 use Cake\Http\ServerRequest;
 use Cake\I18n\Date;
 use Cake\ORM\RulesChecker;
@@ -31,6 +32,8 @@ use Documents\Model\Entity\Document;
  */
 class DocumentsTable extends Table
 {
+    use NumberedSaveTrait;
+
     /**
      * Initialize method
      *
@@ -55,25 +58,28 @@ class DocumentsTable extends Table
         $this->hasOne('Issuers', [
             'className' => 'Documents\Model\Table\DocumentsClientsTable',
             'foreignKey' => 'document_id',
-            'conditions' => ['Issuers.kind' => 'II'],
+            'conditions' => ['Issuers.kind' => 'II', 'Issuers.model' => 'Document'],
             'dependent' => true,
         ]);
 
         $this->hasOne('Receivers', [
             'className' => 'Documents\Model\Table\DocumentsClientsTable',
             'foreignKey' => 'document_id',
-            'conditions' => ['Receivers.kind' => 'IV'],
+            'conditions' => ['Receivers.kind' => 'IV', 'Receivers.model' => 'Document'],
             'dependent' => true,
         ]);
 
         $this->hasMany('Documents.DocumentsLinks', [
+            'cascadeCallbacks' => true,
+            'conditions' => ['DocumentsLinks.model' => 'Document'],
             'foreignKey' => 'document_id',
-            'dependant' => true,
+            'dependent' => true,
         ]);
         $this->hasMany('App.Attachments', [
+            'cascadeCallbacks' => true,
             'foreignKey' => 'foreign_id',
             'conditions' => ['Attachments.model' => 'Document'],
-            'dependant' => true,
+            'dependent' => true,
         ]);
         $this->hasMany('App.Logs', [
             'foreignKey' => 'foreign_id',
@@ -99,6 +105,16 @@ class DocumentsTable extends Table
                 'foreignKey' => 'project_id',
                 'className' => 'Projects\Model\Table\ProjectsTable',
             ]);
+        }
+    }
+
+    /** Persist the party discriminator even for new and duplicated documents. */
+    public function beforeSave(EventInterface $event, Document $document): void
+    {
+        foreach (['issuer', 'receiver'] as $field) {
+            if ($document->$field && $document->isDirty($field)) {
+                $document->$field->model = 'Document';
+            }
         }
     }
 
@@ -231,7 +247,7 @@ class DocumentsTable extends Table
             $matchingDocuments = TableRegistry::getTableLocator()->get('Documents.DocumentsClients')->query()
                 ->select(['document_id'])
                 ->distinct()
-                ->where(['contact_id' => $filter['contact_id']]);
+                ->where(['model' => 'Document', 'contact_id' => $filter['contact_id']]);
                 $ret['conditions'][]['Documents.id IN'] = $matchingDocuments;
         }
 
@@ -316,13 +332,13 @@ class DocumentsTable extends Table
                 $document->setNew(true);
                 unset($document->id);
 
-                $document->issuer->setNew(true);
-                unset($document->issuer->id);
-                unset($document->issuer->document_id);
-
-                $document->receiver->setNew(true);
-                unset($document->receiver->id);
-                unset($document->receiver->document_id);
+                foreach (['issuer', 'receiver'] as $field) {
+                    if ($document->$field) {
+                        $document->$field->setNew(true);
+                        unset($document->$field->id, $document->$field->document_id);
+                        $document->setDirty($field, true);
+                    }
+                }
 
                 $counterId = $request->getQuery('counter', $document->counter_id);
                 $document->documents_counter = $DocumentsCounters->get($counterId);

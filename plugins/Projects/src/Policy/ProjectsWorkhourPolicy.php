@@ -14,6 +14,14 @@ class ProjectsWorkhourPolicy
     use ProjectAccessTrait;
 
     /**
+     * Only administrators can approve a completed interval in their company.
+     */
+    public function canApprove(User $user, ProjectsWorkhour $entity): bool
+    {
+        return $user->hasRole('admin') && !$entity->is_running && $this->canAccess($entity->project_id, $user);
+    }
+
+    /**
      * Authorize edit action
      *
      * @param \App\Model\Entity\User $user User

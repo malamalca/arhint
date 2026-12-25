@@ -5,6 +5,7 @@ namespace Crm\Event;
 
 use App\Lib\LilForm;
 use App\Lib\UserImap;
+use App\Model\Entity\User;
 use ArrayObject;
 use Cake\Core\Configure;
 use Cake\Event\Event;
@@ -46,142 +47,127 @@ class CrmEvents implements EventListenerInterface
         $user = $event->getData('user');
 
         $imap = $user->getProperty('imap');
-        if (!$imap || empty($imap->url) || empty($imap->username) || empty($imap->password)) {
+        if (!$user->company_id || !$imap || empty($imap->url) || empty($imap->username) || empty($imap->password)) {
             return;
         }
 
-        // A mailbox that cannot be read must not stop the heartbeat for the other users and the hourly run.
         try {
-            $emails = $this->fetchLastHeaders((string)$imap->url, (string)$imap->username, (string)$imap->password);
+            UserImap::run($imap->url, $imap->username, $imap->password, function (
+                Zend_Mail_Protocol_Imap $protocol,
+                string $folder,
+            ) use ($user, $imap): void {
+                $this->importMailbox($user, $protocol, $folder, $imap->url, $imap->username);
+            });
         } catch (Throwable $e) {
             Log::error(sprintf('Crm hourly: mailbox of user %s not read: %s', $user->id, $e->getMessage()));
-
-            return;
-        }
-        if ($emails === []) {
-            return;
-        }
-
-        /** @var \Crm\Model\Table\ContactsLogsTable $ContactsLogsTable */
-        $ContactsLogsTable = TableRegistry::getTableLocator()->get('Crm.ContactsLogs');
-        $ContactsEmailsTable = TableRegistry::getTableLocator()->get('Crm.ContactsEmails');
-
-        // email_uid is unique: messages logged in an earlier run are skipped.
-        $logged = $ContactsLogsTable->find()
-            ->select(['email_uid'])
-            ->where(['email_uid IN' => array_map('strval', array_column($emails, 'uid'))])
-            ->all()
-            ->extract('email_uid')
-            ->toList();
-        $logged = array_flip(array_map('strval', $logged));
-
-        foreach ($emails as $overview) {
-            $uid = (string)$overview['uid'];
-            if (isset($logged[$uid])) {
-                continue;
-            }
-
-            preg_match_all(
-                '/(?|(?|"([^"]+)"|([^<@]+)) ?<(.+?)>|()(.+?))(?:$|, ?)/',
-                $overview['from'],
-                $emailsDecoded,
-                PREG_SET_ORDER,
-            );
-
-            $email = $emailsDecoded[0][2] ?? null;
-            if (empty($email)) {
-                continue;
-            }
-
-            $contactEmail = $ContactsEmailsTable->find()
-                ->select('contact_id')
-                ->where(['email' => $email])
-                ->first();
-            if (!$contactEmail) {
-                continue;
-            }
-
-            $fromEmail = empty($emailsDecoded[0][1]) ? $email : (h(trim($emailsDecoded[0][1])) . ' <' . $email . '>');
-
-            $contactsLog = $ContactsLogsTable->newEmptyEntity();
-            $contactsLog->contact_id = $contactEmail->contact_id;
-            $contactsLog->kind = 'E';
-            $contactsLog->email_uid = $uid;
-            $contactsLog->descript =
-                'From: ' . $fromEmail . '<br />' . PHP_EOL .
-                'Subject: ' . h($overview['subject']) . '<br />' . PHP_EOL .
-                '<br />' . PHP_EOL .
-                sprintf(
-                    '<a href="%1$s" target="_blank">%1$s</a>',
-                    sprintf(
-                        'https://webmail.arhim.si/?_task=mail&_uid=%1$s&_mbox=INBOX&_action=show',
-                        $uid,
-                    ),
-                ) . '<br />';
-
-            try {
-                $ContactsLogsTable->save($contactsLog);
-            } catch (Throwable $e) {
-                Log::error(sprintf('Crm hourly: e-mail %s not logged: %s', $uid, $e->getMessage()));
-            }
-            $logged[$uid] = true;
         }
     }
 
-    /**
-     * Uid, sender and subject of the last messages of a mailbox, without marking them as read.
-     *
-     * @param string $url Mailbox in the form of imap_open(), e.g. `{mail.example.com:993/imap/ssl/novalidate-cert}INBOX`.
-     * @param string $username Username.
-     * @param string $password Password.
-     * @param int $count Number of the last messages.
-     * @return list<array{uid: string, from: string, subject: string}>
-     * @throws \RuntimeException When the mailbox cannot be read.
-     */
-    protected function fetchLastHeaders(string $url, string $username, string $password, int $count = 100): array
-    {
-        $messages = UserImap::run($url, $username, $password, static function (
-            Zend_Mail_Protocol_Imap $protocol,
-            string $mailbox,
-        ) use ($count): array {
-            $folder = $protocol->select($mailbox);
-            if (!is_array($folder)) {
-                throw new RuntimeException('IMAP folder not found.');
-            }
+    /** UID numbers are local to the account, folder and UIDVALIDITY generation. */
+    public function importMailbox(
+        User $user,
+        Zend_Mail_Protocol_Imap $protocol,
+        string $folder,
+        string $url,
+        string $username,
+    ): void {
+        $info = $protocol->select($folder);
+        if (!$user->company_id || empty($info['uidvalidity'])) {
+            throw new RuntimeException('Missing company or IMAP UIDVALIDITY.');
+        }
 
-            $total = (int)($folder['exists'] ?? 0);
-            if ($total < 1) {
-                return [];
-            }
+        $mailbox = hash('sha256', json_encode([
+            $user->company_id, $url, $username, $folder, $info['uidvalidity'],
+        ], JSON_THROW_ON_ERROR));
+        $logs = TableRegistry::getTableLocator()->get('Crm.ContactsLogs');
+        $db = $logs->getConnection();
+        $row = $db->selectQuery(['last_uid'], 'crm_mailboxes')
+            ->where(['mailbox' => $mailbox])->execute()->fetch('assoc');
+        $last = (int)($row['last_uid'] ?? 0);
 
-            // RFC822.HEADER does not set the \Seen flag.
-            $messages = $protocol->fetch(['UID', 'RFC822.HEADER'], max(1, $total - $count + 1), $total);
+        // Start with the existing 100-message window. Subsequent runs catch up in bounded fetches.
+        if (!$row) {
+            $count = (int)$info['exists'];
+            $uids = $count ? $protocol->fetch('UID', max(1, $count - 99), $count) : [];
+            if ($count && !$uids) {
+                throw new RuntimeException('Empty IMAP UID response.');
+            }
+        } else {
+            // IMAP n:* can include the last message even when its UID is below n.
+            $uids = $protocol->search(['UID', ($last + 1) . ':*'], true);
+        }
+        if (!is_array($uids)) {
+            throw new RuntimeException('Invalid IMAP UID response.');
+        }
+        $uids = array_filter(array_map('intval', $uids), fn($uid) => $uid > $last);
+        sort($uids, SORT_NUMERIC);
+        if (!$row && !$uids && empty($info['exists'])) {
+            $db->insertQuery('crm_mailboxes', ['mailbox' => $mailbox, 'last_uid' => 0])->execute();
+        }
+        foreach (array_chunk($uids, 100) as $chunk) {
+            $messages = $protocol->fetch(['UID', 'RFC822.HEADER'], $chunk, null, true);
             if (!is_array($messages)) {
                 throw new RuntimeException('Invalid IMAP header response.');
             }
+            $headers = array_column($messages, 'RFC822.HEADER', 'UID');
+            $next = max($chunk);
+            $db->transactional(function () use ($db, $user, $mailbox, $chunk, $headers, $next, $row, $folder): void {
+                foreach ($chunk as $uid) {
+                    if (!isset($headers[$uid])) {
+                        throw new RuntimeException('Incomplete IMAP fetch. Will retry on next run.');
+                    }
+                    $this->logHeader($user, $mailbox, $folder, $uid, $headers[$uid]);
+                }
+                if ($row) {
+                    $db->updateQuery('crm_mailboxes')->set(['last_uid' => $next])
+                        ->where(['mailbox' => $mailbox, 'last_uid <' => $next])->execute();
+                } else {
+                    $db->insertQuery('crm_mailboxes', ['mailbox' => $mailbox, 'last_uid' => $next])->execute();
+                }
+            });
+        }
+    }
 
-            return $messages;
-        });
-
-        $result = [];
-        foreach ((array)$messages as $data) {
-            if (!is_array($data) || !isset($data['UID'])) {
-                continue;
-            }
-            $headers = iconv_mime_decode_headers(
-                (string)($data['RFC822.HEADER'] ?? ''),
-                ICONV_MIME_DECODE_CONTINUE_ON_ERROR,
-                'UTF-8',
-            ) ?: [];
-            $headers = array_change_key_case($headers, CASE_LOWER);
-            $result[] = [
-                'uid' => (string)$data['UID'],
-                'from' => $this->headerValue($headers['from'] ?? ''),
-                'subject' => $this->headerValue($headers['subject'] ?? ''),
-            ];
+    private function logHeader(User $user, string $mailbox, string $folder, int $uid, string $header): void
+    {
+        $headers = array_change_key_case(iconv_mime_decode_headers(
+            $header,
+            ICONV_MIME_DECODE_CONTINUE_ON_ERROR,
+            'UTF-8',
+        ) ?: []);
+        $from = $this->headerValue($headers['from'] ?? '');
+        $email = preg_match('/<([^<>]+)>/', $from, $match) ? trim($match[1]) : $from;
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
         }
 
-        return $result;
+        $matches = TableRegistry::getTableLocator()->get('Crm.ContactsEmails')->find()
+            ->select(['contact_id'])->innerJoinWith('Contacts')
+            ->where(['Contacts.owner_id' => $user->company_id, 'ContactsEmails.email' => $email])
+            ->distinct()->limit(2)->all();
+        $contact = $matches->first();
+        if (!$contact || $matches->count() !== 1) {
+            // Never guess which contact should receive a private message.
+            return;
+        }
+
+        $logs = TableRegistry::getTableLocator()->get('Crm.ContactsLogs');
+        $key = $mailbox . ':' . $uid;
+        if ($logs->exists(['email_uid' => $key])) {
+            return;
+        }
+        $log = $logs->newEmptyEntity();
+        $log->contact_id = $contact->contact_id;
+        $log->user_id = $user->id;
+        $log->kind = 'E';
+        $log->email_uid = $key;
+        $log->descript = 'From: ' . h($from) . '<br />' . PHP_EOL .
+            'Subject: ' . h($this->headerValue($headers['subject'] ?? '')) . '<br />' . PHP_EOL .
+            sprintf(
+                '<a href="%1$s" target="_blank">%1$s</a>',
+                'https://webmail.arhim.si/?_task=mail&_uid=' . $uid . '&_mbox=' . rawurlencode($folder) . '&_action=show',
+            ) . '<br />';
+        $logs->saveOrFail($log);
     }
 
     /**
@@ -218,8 +204,8 @@ class CrmEvents implements EventListenerInterface
         $form->form['post'] = $form->form['post'] ?? '';
         $form->form['post'] .= '<script type="text/javascript">' . PHP_EOL .
             sprintf('M.Autocomplete.init($("#to").get(0), {' .
-                'onSearch: (text, autocomplete) => {$.get("%s" + "?term=" + text)' .
-                '.done(function(data) {autocomplete.setMenuItems(data);})}});', $link) . PHP_EOL .
+                'onSearch: (text, autocomplete) => {$.get("%s", {term: text})' .
+                '.done(function(data) {if ($("#to").val() === text) { autocomplete.setMenuItems(data); }})}});', $link) . PHP_EOL .
             '</script>' . PHP_EOL;
     }
 

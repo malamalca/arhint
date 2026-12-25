@@ -27,10 +27,6 @@ $editForm = [
                 'method' => 'hidden',
                 'parameters' => ['project_id'],
             ],
-            'milestone_id' => [
-                'method' => 'hidden',
-                'parameters' => ['milestone_id'],
-            ],
             'referer' => [
                 'method' => 'hidden',
                 'parameters' => ['referer', [
@@ -75,7 +71,18 @@ $editForm = [
                     ],
                 ],
             ],
-            'milestone' => [
+            'milestone' => $projectsTask->isNew() && !$milestones ? [
+                'method' => 'control',
+                'parameters' => [
+                    'new_milestone',
+                    [
+                        'type' => 'text',
+                        'required' => true,
+                        'default' => __d('projects', 'General'),
+                        'label' => __d('projects', 'Milestone (the project has none yet)') . ':',
+                    ],
+                ],
+            ] : [
                 'method' => 'control',
                 'parameters' => [
                     'milestone_id',

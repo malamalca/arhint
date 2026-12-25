@@ -5,7 +5,6 @@ namespace Crm\Model\Table;
 
 use ArrayObject;
 use Cake\Database\Expression\FunctionExpression;
-use Cake\Database\Expression\QueryExpression;
 use Cake\Event\Event;
 use Cake\ORM\Entity;
 use Cake\ORM\Rule\IsUnique;
@@ -13,10 +12,13 @@ use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use Crm\Lib\CardDAVChanges;
+use Crm\Model\Entity\Contact;
 
 /**
  * Contacts Model
  *
+ * @extends \Cake\ORM\Table<array{}, \Crm\Model\Entity\Contact>
  * @method bool touch(\Crm\Model\Entity\Contact $entity)
  * @property \Crm\Model\Table\ContactsAccountsTable $ContactsAccounts
  * @property \Crm\Model\Table\ContactsAddressesTable $ContactsAddresses
@@ -34,7 +36,7 @@ class ContactsTable extends Table
     public function initialize(array $config): void
     {
         $this->setTable('contacts');
-        $this->setDisplayField('name');
+        $this->setDisplayField('title');
         $this->setPrimaryKey('id');
         $this->addBehavior('Timestamp');
 
@@ -106,22 +108,21 @@ class ContactsTable extends Table
             ->allowEmptyString('id', 'create')
             ->requirePresence('kind', 'create')
             ->notEmptyString('kind')
-            //->allowEmptyString('name')
-            //->allowEmptyString('surname')
-
-            ->add('surname', 'nameorsurname', ['rule' => function ($value, $context) {
-                return $context['data']['kind'] != 'T' ||
-                    !empty($value) ||
-                    !empty($context['data']['name']);
-            }])
-
-            //->requirePresence('title', 'create')
-            ->notEmptyString('title')
+            ->inList('kind', ['T', 'C'])
+            ->requirePresence('title', fn($context) => $context['newRecord'] && ($context['data']['kind'] ?? '') === 'C')
+            ->allowEmptyString('title', null, fn($context) => ($context['data']['kind'] ?? '') !== 'C')
+            ->requirePresence('surname', fn($context) => $context['newRecord']
+                && ($context['data']['kind'] ?? '') === 'T'
+                && trim((string)($context['data']['name'] ?? '')) === '')
+            ->allowEmptyString('name')
+            ->allowEmptyString('surname', null, fn($context) => !$context['newRecord']
+                || ($context['data']['kind'] ?? '') !== 'T'
+                || trim((string)($context['data']['name'] ?? '')) !== '')
 
             ->allowEmptyString('descript')
             ->allowEmptyString('mat_no')
 
-            ->notEmptyString('tax_no')
+            ->allowEmptyString('tax_no')
 
             ->add('tax_status', 'valid', ['rule' => 'boolean'])
 
@@ -129,9 +130,6 @@ class ContactsTable extends Table
             ->allowEmptyString('company_id')
             ->allowEmptyString('job')
             ->add('syncable', 'valid', ['rule' => 'boolean']);
-
-            //->requirePresence('syncable', 'create')
-            //->notEmptyString('syncable')
 
         return $validator;
     }
@@ -145,11 +143,32 @@ class ContactsTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
+        $rules->add(fn($contact) => match ($contact->kind) {
+            'T' => trim((string)$contact->name) !== '' || trim((string)$contact->surname) !== '',
+            'C' => trim((string)$contact->title) !== '',
+            default => false,
+        }, 'contactName', ['errorField' => 'title', 'message' => __d('crm', 'Enter a contact name.')]);
+        $rules->add(fn($contact) => !$contact->company_id || !$contact->isDirty('company_id') ||
+            ($contact->id !== $contact->company_id && $this->exists([
+                'id' => $contact->company_id, 'kind' => 'C', 'owner_id' => $contact->owner_id,
+            ])), 'employer', ['errorField' => 'company_id']);
         $rules->add(new IsUnique(['owner_id', 'tax_no'], ['allowMultipleNulls' => true]), 'uniqueTax', [
             'errorField' => 'tax_no',
         ]);
 
         return $rules;
+    }
+
+    public function beforeMarshal(Event $event, ArrayObject $data, ArrayObject $options): void
+    {
+        foreach (['name', 'surname', 'title'] as $field) {
+            if (isset($data[$field]) && is_string($data[$field])) {
+                $data[$field] = trim($data[$field]);
+            }
+        }
+        if (isset($data['tax_no']) && trim((string)$data['tax_no']) === '') {
+            $data['tax_no'] = null;
+        }
     }
 
     /**
@@ -180,6 +199,20 @@ class ContactsTable extends Table
         /** @var \Crm\Model\Table\ContactsSearchIndexTable $ContactsSearchIndexTable */
         $ContactsSearchIndexTable = TableRegistry::getTableLocator()->get('Crm.ContactsSearchIndex');
         $ContactsSearchIndexTable->updateContactIndex($entity->id);
+        if ($entity instanceof Contact) {
+            (new CardDAVChanges($this))->record($entity);
+        }
+    }
+
+    /**
+     * @param \Cake\Event\Event $event Delete event.
+     * @param \Crm\Model\Entity\Contact $entity Deleted contact.
+     * @return void
+     */
+    public function afterDelete(Event $event, Contact $entity): void
+    {
+        TableRegistry::getTableLocator()->get('Crm.ContactsSearchIndex')->deleteAll(['contact_id' => $entity->id]);
+        (new CardDAVChanges($this))->record($entity, true);
     }
 
     /**
@@ -194,53 +227,33 @@ class ContactsTable extends Table
         return !empty($entityId) && !empty($ownerId) && $this->exists(['id' => $entityId, 'owner_id' => $ownerId]);
     }
 
-    /**
-     * filter method
-     *
-     * @param array<string, mixed> $filter Filter data.
-     * @return array<string, mixed>
-     */
-    public function filter(array &$filter): array
+    /** Filter by kind before the full-text limit and preserve relevance in the final ORM query. */
+    public function filter(array $filter, ?string $ownerId = null): array
     {
-        $ret = ['conditions' => [], 'order' => []];
-
+        $conditions = [];
+        $order = ['Contacts.title' => 'ASC', 'Contacts.id' => 'ASC'];
+        $kind = $filter['kind'] ?? null;
+        if ($kind !== null) {
+            $conditions['Contacts.kind'] = $kind;
+        }
+        $term = trim((string)($filter['search'] ?? ''));
+        if ($term !== '') {
+            /** @var \Crm\Model\Table\ContactsSearchIndexTable $index */
+            $index = TableRegistry::getTableLocator()->get('Crm.ContactsSearchIndex');
+            $ids = array_keys($index->search($term, (string)$ownerId, $kind));
+            if ($ids) {
+                $order = [new FunctionExpression('FIELD', ['Contacts.id' => 'identifier', ...$ids])];
+            }
+            $filter['id'] = $ids;
+        }
         if (isset($filter['id'])) {
-            if (empty($filter['id'])) {
-                $ret['conditions']['Contacts.id IS'] = null;
+            if ($filter['id']) {
+                $conditions['Contacts.id IN'] = (array)$filter['id'];
             } else {
-                $ret['conditions']['Contacts.id IN'] = (array)$filter['id'];
+                $conditions['Contacts.id IS'] = null;
             }
-        } else {
-            if (empty($filter['kind'])) {
-                $filter['kind'] = 'C';
-            }
-            $ret['conditions']['Contacts.kind'] = $filter['kind'];
         }
 
-        if (!empty($filter['search'])) {
-            $subquery = $this->ContactsPhones->find()
-                ->select(['id', 'no'])
-                ->where([
-                    function (QueryExpression $exp) {
-                        return $exp->equalFields('Contacts.id', 'ContactsPhones.contact_id');
-                    },
-                    function (QueryExpression $exp) use ($filter) {
-                        return $exp->like(
-                            //$q->func()->replace(['ContactsPhones.no' => 'identifier', ' ', '']),
-                            new FunctionExpression('replace', ['ContactsPhones.no' => 'identifier', ' ', '']),
-                            '%' . preg_replace('/\s+/', '', $filter['search']) . '%',
-                        );
-                    },
-                ]);
-
-            $ret['conditions']['OR'] = [
-                'Contacts.title LIKE' => '%' . $filter['search'] . '%',
-                function (QueryExpression $exp) use ($subquery) {
-                    return $exp->exists($subquery);
-                },
-            ];
-        }
-
-        return $ret;
+        return compact('conditions', 'order');
     }
 }

@@ -1,5 +1,6 @@
 <?php
 use Cake\I18n\Date;
+use Projects\Lib\AuthorityType;
 use Projects\Lib\AuthorityWorkflow;
 
 /**
@@ -12,6 +13,14 @@ $controller = 'ProjectsAuthorities';
 $canReview = $this->getCurrentUser()->hasRole('admin');
 $today = Date::today()->format('Y-m-d');
 $states = AuthorityWorkflow::states();
+$allCases = $cases;
+$casesByType = [];
+foreach ($allCases as $case) {
+    $casesByType[AuthorityType::of($case)][] = $case;
+}
+// Each type of procedure has its own section; this one lists the opinions.
+$cases = $casesByType[AuthorityType::OPINION] ?? [];
+unset($casesByType[AuthorityType::OPINION]);
 $canEdit = $this->getCurrentUser()->hasRole('editor');
 $canSort = $canEdit && count($cases) > 1;
 $addEventLabel = __d('projects', 'Record procedure event');
@@ -78,7 +87,7 @@ foreach ($cases as $case) {
     }
     $columns['request'] = $requestHtml;
     if ($canEdit) {
-        $columns['actions'] = ['html' => $this->Html->link('+', [
+        $columns['actions'] = ['html' => $this->Html->link('+ ' . __d('projects', 'Event'), [
             'controller' => $controller, 'action' => 'event', $case->id,
         ], [
             'class' => 'btn-small tonal btn-add-authority-event',
@@ -106,6 +115,9 @@ if ($cases) {
 }
 ?>
 <div class="projects-authorities">
+    <?php if ($cases && $casesByType) : ?>
+        <h5 class="authority-section"><?= h(AuthorityType::labels()[AuthorityType::OPINION]) ?></h5>
+    <?php endif; ?>
     <?php if ($notes) : ?>
         <div class="authority-summary">
             <?php foreach ($notes as $note) : ?>
@@ -113,28 +125,74 @@ if ($cases) {
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-    <?= $this->Lil->table([
-        'params' => ['class' => 'striped', 'id' => 'projects-authorities'] + ($canSort ? [
-            'data-sort-url' => $this->Url->build([
-                'controller' => $controller, 'action' => 'sortCases', $project->id,
-            ]),
-        ] : []),
-        'head' => ['rows' => [['columns' => [
-            'authority' => __d('projects', 'Authority'),
-            'status' => __d('projects', 'Status'),
-            'conditions' => ['html' => __d('projects', 'Project conditions'), 'params' => ['class' => 'center-align']],
-            'opinion' => ['html' => __d('projects', 'Opinion'), 'params' => ['class' => 'center-align']],
-            'request' => __d('projects', 'Supplement requested'),
-        ] + ($canEdit ? ['actions' => ''] : [])]]],
-        'body' => ['rows' => $rows],
-    ]) ?>
-    <?php if (!$cases) : ?>
+    <?php if ($cases || !$casesByType) : ?>
+        <?= $this->Lil->table([
+            'params' => ['class' => 'striped authority-table', 'id' => 'projects-authorities'] + ($canSort ? [
+                'data-sort-url' => $this->Url->build([
+                    'controller' => $controller, 'action' => 'sortCases', $project->id,
+                ]),
+            ] : []),
+            'head' => ['rows' => [['columns' => [
+                'authority' => __d('projects', 'Authority'),
+                'status' => __d('projects', 'Status'),
+                'conditions' => ['html' => __d('projects', 'Project conditions'), 'params' => ['class' => 'center-align']],
+                'opinion' => ['html' => __d('projects', 'Opinion'), 'params' => ['class' => 'center-align']],
+                'request' => __d('projects', 'Supplement requested'),
+            ] + ($canEdit ? ['actions' => ''] : [])]]],
+            'body' => ['rows' => $rows],
+        ]) ?>
+    <?php endif; ?>
+    <?php if (!$allCases) : ?>
         <p><?= h(__d('projects', 'No authority cases recorded.')) ?></p>
     <?php endif; ?>
-    <?php if ($canEdit && $cases) : ?>
+    <?php if ($canReview) : ?>
+        <?php
+        $reviewActions = [
+            'ready' => __d('projects', 'Confirm readiness for UE'),
+            'revoke' => __d('projects', 'Revoke readiness'),
+        ];
+        $reviewUrl = ['controller' => $controller, 'action' => 'review', $project->id];
+        $reviewAllowed = [
+            'ready' => $summary['collected'] && !$summary['ready'],
+            'revoke' => $summary['ready'],
+        ];
+        ?>
+        <?php foreach ($reviewActions as $kind => $label) : ?>
+            <?php if ($reviewAllowed[$kind]) : ?>
+                <?= $this->Form->create(null, ['url' => $reviewUrl]) ?>
+                <?= $this->Form->hidden('snapshot_hash', ['value' => $summary['snapshotHash']]) ?>
+                <?= $this->Form->hidden('kind', ['value' => $kind]) ?>
+                <?= $this->Form->button($label, ['type' => 'submit', 'class' => 'btn-small filled']) ?>
+                <?= $this->Form->end() ?>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    <?php endif; ?>
+    <?php if ($reviews) : ?>
+        <p><strong><?= h(__d('projects', 'Review history')) ?></strong></p>
+        <?php
+        $labels = [
+            'ready' => __d('projects', 'Ready for submission to UE'),
+            'revoke' => __d('projects', 'Submission readiness revoked'),
+        ];
+        ?>
+        <?php foreach ($reviews as $review) : ?>
+            <?php if (isset($labels[$review->kind])) : ?>
+                <?php $author = $review->user->name ?? ''; ?>
+                <p><?= h((string)$review->created . ' · ' . $author . ' · ' . $labels[$review->kind]) ?></p>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    <?php endif; ?>
+    <?php foreach (array_keys(AuthorityType::labels()) as $type) : ?>
+        <?php if (isset($casesByType[$type])) : ?>
+            <?= $this->element('Projects.authority_permits', [
+                'project' => $project, 'type' => $type, 'cases' => $casesByType[$type], 'summary' => $summary,
+            ]) ?>
+        <?php endif; ?>
+    <?php endforeach; ?>
+    <?php if ($canEdit && $allCases) : ?>
         <script>
         $(document).ready(function() {
-            $('#projects-authorities .btn-add-authority-event').each(function() {
+            $('.projects-authorities .btn-add-authority-event').each(function() {
                 $(this).modalPopup({
                     title: $(this).data('title'),
                     processSubmit: true,
@@ -145,7 +203,7 @@ if ($cases) {
         });
         </script>
     <?php endif; ?>
-    <?php if ($canSort) : ?>
+    <?php if ($canEdit && count($allCases) > 1) : ?>
         <?php
         $sortError = json_encode(
             __d('projects', 'The order could not be saved.'),
@@ -153,11 +211,8 @@ if ($cases) {
         );
         ?>
         <script>
-        (function() {
-            var table = document.getElementById('projects-authorities');
-            if (!table || !table.dataset.sortUrl) {
-                return;
-            }
+        // Every section is ordered on its own; a row cannot be dragged into another one.
+        document.querySelectorAll('.projects-authorities table[data-sort-url]').forEach(function(table) {
             var body = table.tBodies[0];
             var errorText = <?= $sortError ?>;
             var dragged = null;
@@ -235,44 +290,7 @@ if ($cases) {
                     save();
                 }
             });
-        })();
+        });
         </script>
-    <?php endif; ?>
-    <?php if ($canReview) : ?>
-        <?php
-        $reviewActions = [
-            'ready' => __d('projects', 'Confirm readiness for UE'),
-            'revoke' => __d('projects', 'Revoke readiness'),
-        ];
-        $reviewUrl = ['controller' => $controller, 'action' => 'review', $project->id];
-        $reviewAllowed = [
-            'ready' => $summary['collected'] && !$summary['ready'],
-            'revoke' => $summary['ready'],
-        ];
-        ?>
-        <?php foreach ($reviewActions as $kind => $label) : ?>
-            <?php if ($reviewAllowed[$kind]) : ?>
-                <?= $this->Form->create(null, ['url' => $reviewUrl]) ?>
-                <?= $this->Form->hidden('snapshot_hash', ['value' => $summary['snapshotHash']]) ?>
-                <?= $this->Form->hidden('kind', ['value' => $kind]) ?>
-                <?= $this->Form->button($label, ['type' => 'submit', 'class' => 'btn-small filled']) ?>
-                <?= $this->Form->end() ?>
-            <?php endif; ?>
-        <?php endforeach; ?>
-    <?php endif; ?>
-    <?php if ($reviews) : ?>
-        <p><strong><?= h(__d('projects', 'Review history')) ?></strong></p>
-        <?php
-        $labels = [
-            'ready' => __d('projects', 'Ready for submission to UE'),
-            'revoke' => __d('projects', 'Submission readiness revoked'),
-        ];
-        ?>
-        <?php foreach ($reviews as $review) : ?>
-            <?php if (isset($labels[$review->kind])) : ?>
-                <?php $author = $review->user->name ?? ''; ?>
-                <p><?= h((string)$review->created . ' · ' . $author . ' · ' . $labels[$review->kind]) ?></p>
-            <?php endif; ?>
-        <?php endforeach; ?>
     <?php endif; ?>
 </div>

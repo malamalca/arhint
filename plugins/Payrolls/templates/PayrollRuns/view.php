@@ -32,7 +32,7 @@ foreach ($run->payroll_slips as $slip) {
     $totals['employer'] += (float)($r['employer_total'] ?? 0);
     $totals['cost'] += (float)$slip->employer_cost;
     foreach ($r['warnings'] ?? [] as $warning) {
-        $warnings[] = h($slip->employee?->name . ': ' . $warning);
+        $warnings[] = h(($r['employee']['name'] ?? $slip->employee?->name) . ': ' . $warning);
     }
     $hours = $run->isOther() ? 0.0 : (float)$slip->hours_worked + (float)$slip->hours_holiday
         + (float)$slip->hours_vacation
@@ -51,7 +51,7 @@ foreach ($run->payroll_slips as $slip) {
         $links = $editLink . ' ' . $links;
     }
     $body[] = ['columns' => [
-        h((string)$slip->employee?->name),
+        h((string)($r['employee']['name'] ?? $slip->employee?->name)),
         ['html' => $this->Number->format($hours), 'params' => $right],
         ['html' => $fmt($slip->gross), 'params' => $right],
         ['html' => $fmt($r['employee_total'] ?? 0), 'params' => $right],
@@ -157,7 +157,21 @@ $panels['booking'] = ['lines' => [
 $buttons = [];
 if ($editable) {
     $buttons[] = $this->Form->postButton(__d('payrolls', 'Create booking order'), ['action' => 'book', $run->id]);
+    $buttons[] = $this->Form->postButton(
+        __d('payrolls', 'Delete'),
+        ['action' => 'delete', $run->id],
+        ['confirm' => __d('payrolls', 'Are you sure you want to delete this payroll?')],
+    );
+} elseif ($run->paid) {
+    $buttons[] = h(__d('payrolls', 'Payment confirmed.'));
 } else {
+    if ($run->isOther()) {
+        $buttons[] = $this->Form->postButton(
+            __d('payrolls', 'Confirm payment'),
+            ['action' => 'confirmPayment', $run->id],
+            ['confirm' => __d('payrolls', 'Confirm actual payment on {0}? This locks the payroll.', $run->payment_date->format('d.m.Y'))],
+        );
+    }
     $buttons[] = $this->Form->postButton(
         __d('payrolls', 'Reopen'),
         ['action' => 'reopen', $run->id],
@@ -174,12 +188,6 @@ echo $this->Lil->panels([
             'visible' => $editable,
             'url' => ['action' => 'edit', $run->id],
             'params' => ['id' => 'menu-edit-run'],
-        ],
-        'delete' => [
-            'title' => __d('payrolls', 'Delete'),
-            'visible' => $editable,
-            'url' => ['plugin' => 'Payrolls', 'controller' => 'PayrollRuns', 'action' => 'delete', $run->id],
-            'params' => ['confirm' => __d('payrolls', 'Are you sure you want to delete this payroll?')],
         ],
         'print' => [
             'title' => __d('payrolls', 'Print'),

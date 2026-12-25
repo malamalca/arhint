@@ -3398,3 +3398,15 @@ msgstr ""
 #: plugins/Documents/templates/element/invoices_projects_list.php:123
 msgid "No invoices for this project found."
 msgstr ""
+
+msgid "Issued invoices"
+msgstr ""
+
+msgid "Received invoices"
+msgstr ""
+
+msgid "All invoices ({0})"
+msgstr ""
+
+msgid "All documents ({0})"
+msgstr ""

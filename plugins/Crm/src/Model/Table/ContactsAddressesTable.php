@@ -21,6 +21,8 @@ use Cake\Validation\Validator;
  */
 class ContactsAddressesTable extends Table
 {
+    use TouchContactTrait;
+
     /**
      * Initialize method
      *
@@ -33,6 +35,7 @@ class ContactsAddressesTable extends Table
         $this->setDisplayField('id');
         $this->setPrimaryKey('id');
         $this->addBehavior('Timestamp');
+        $this->addBehavior('Crm.PrimaryDetail', ['priority' => 5]);
         $this->belongsTo('Crm.Contacts', [
             'foreignKey' => 'contact_id',
             'joinType' => 'INNER',
@@ -121,14 +124,9 @@ class ContactsAddressesTable extends Table
      */
     public function beforeSave(Event $event, Entity $entity, ArrayObject $options): void
     {
-        if (!$this->exists(['contact_id' => $entity->contact_id, 'primary' => true])) {
-            $entity->primary = true;
-        }
-        if (!empty($entity->country_code) && empty($entity->country)) {
-            $countries = Configure::read('Crm.countries');
-            if (isset($countries[$entity->country_code])) {
-                $entity->country = $countries[$entity->country_code];
-            }
+        if (empty($entity->country) || (!$entity->isNew() && $entity->isDirty('country_code') && !$entity->isDirty('country'))) {
+            $countries = Configure::read('Crm.countries', []);
+            $entity->country = $countries[strtoupper(trim((string)$entity->country_code))] ?? null;
         }
     }
 
@@ -148,6 +146,7 @@ class ContactsAddressesTable extends Table
                 'NOT' => ['id' => $entity->id],
             ]);
         }
+        $this->touchContact($entity, $options);
     }
 
     /**

@@ -292,7 +292,9 @@ class DocumentsControllerTest extends TestCase
         // Set session data
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/documents/delete/d0d59a31-6de7-4eb4-8230-ca09113a7fe6');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/documents/delete/d0d59a31-6de7-4eb4-8230-ca09113a7fe6');
         $this->assertRedirect(['action' => 'index', '?' => ['counter' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc90']]);
     }
 }

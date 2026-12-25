@@ -24,7 +24,8 @@ class DocumentsLinkPolicy
         /** @var \Documents\Model\Table\DocumentsLinksTable $DocumentsLinksTable */
         $DocumentsLinksTable = TableRegistry::getTableLocator()->get('Documents.DocumentsLinks');
 
-        return $DocumentsLinksTable->isOwnedBy($entity, $user->id) && $user->hasRole('editor');
+        return $user->company_id !== null && $user->hasRole('editor')
+            && $DocumentsLinksTable->isOwnedBy($entity, $user->company_id);
     }
 
     /**
@@ -39,6 +40,7 @@ class DocumentsLinkPolicy
         /** @var \Documents\Model\Table\DocumentsLinksTable $DocumentsLinksTable */
         $DocumentsLinksTable = TableRegistry::getTableLocator()->get('Documents.DocumentsLinks');
 
-        return $DocumentsLinksTable->isOwnedBy($entity, $user->id) && $user->hasRole('editor');
+        return $user->company_id !== null && $user->hasRole('editor')
+            && $DocumentsLinksTable->isOwnedBy($entity, $user->company_id);
     }
 }

@@ -167,7 +167,9 @@ class TravelOrdersExpensesControllerTest extends TestCase
     {
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/travel-orders-expenses/delete/' . self::EXPENSE_ID);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/travel-orders-expenses/delete/' . self::EXPENSE_ID);
         $this->assertRedirect();
     }
 }

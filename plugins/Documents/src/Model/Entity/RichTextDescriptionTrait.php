@@ -14,6 +14,6 @@ trait RichTextDescriptionTrait
      */
     protected function _setDescript(?string $value): ?string
     {
-        return $value === null ? null : HtmlSanitizer::clean($value);
+        return $value === null ? null : str_replace("\r\n", "\n", HtmlSanitizer::clean($value));
     }
 }

@@ -38,9 +38,8 @@ class MailFetch
      */
     protected array $config;
 
-    /**
-     * @var \Zend_Mail_Protocol_Imap|null
-     */
+    protected int $uidValidity = 0;
+
     protected ?Zend_Mail_Protocol_Imap $imap = null;
 
     /**
@@ -106,28 +105,46 @@ class MailFetch
                 $uids = [];
             }
             $result['found'] = count($uids);
-            $uids = array_slice($uids, 0, $limit ?? (int)$this->config['limit']);
+            $mailbox = json_encode([
+                $this->config['host'], $this->config['port'], $this->config['username'],
+                $this->config['folder'], $this->uidValidity,
+            ], JSON_THROW_ON_ERROR);
+            $db = TableRegistry::getTableLocator()->get('Documents.Documents')->getConnection();
+            $journal = new MailImportJournal($db);
+            $uids = $journal->pending($uids, $mailbox, $limit ?? (int)$this->config['limit']);
 
-            foreach ($uids as $uid) {
-                $info = ['uid' => (string)$uid];
+            foreach ($uids as $key => $uid) {
+                $info = ['uid' => (string)$uid, 'subject' => 'Previously imported', 'attachments' => 0];
                 try {
-                    // PEEK leaves the message unread until its document is saved.
-                    $raw = $imap->fetch('BODY.PEEK[]', $uid, null, true);
-                    if (!is_string($raw) || $raw === '') {
-                        throw new RuntimeException('Empty message.');
-                    }
-                    $mail = $this->parse($raw);
-                    $info['subject'] = $mail['subject'];
-                    $info['attachments'] = count($mail['attachments']);
+                    $read = function () use ($imap, $uid, &$info): array {
+                        $raw = $imap->fetch('BODY.PEEK[]', $uid, null, true);
+                        if (!is_string($raw) || $raw === '') {
+                            throw new RuntimeException('Empty message.');
+                        }
+                        $mail = $this->parse($raw);
+                        $info['subject'] = $mail['subject'];
+                        $info['attachments'] = count($mail['attachments']);
 
-                    if (!$dryRun) {
-                        $document = $this->saveDocument($mail);
-                        $info['id'] = $document->id;
-                        $info['no'] = $document->no;
-                        $imap->store(['\Seen'], $uid, null, '+', true, true);
+                        return $mail;
+                    };
+                    if ($dryRun) {
+                        $read();
+                    } else {
+                        $info['id'] = $journal->import($key, function () use ($read, &$info): string {
+                            $document = $this->saveDocument($read());
+                            $info['no'] = $document->no;
+
+                            return $document->id;
+                        });
+                        if (!$imap->store(['\Seen'], $uid, null, '+', true, true)) {
+                            throw new RuntimeException('Document saved, IMAP acknowledgement failed.');
+                        }
                     }
                     $result['imported'][] = $info;
                 } catch (Throwable $e) {
+                    if (!$dryRun) {
+                        $journal->failed($key);
+                    }
                     $info['error'] = $e->getMessage();
                     $result['failed'][] = $info;
                     Log::error(sprintf(
@@ -170,9 +187,14 @@ class MailFetch
             $this->disconnect();
             throw new RuntimeException('IMAP login failed.');
         }
-        if (!$imap->select((string)$this->config['folder'])) {
+        $folder = $imap->select((string)$this->config['folder']);
+        $this->uidValidity = (int)($folder['uidvalidity'] ?? 0);
+        if (!$this->uidValidity) {
             $this->disconnect();
-            throw new RuntimeException(sprintf('IMAP folder "%s" not found.', $this->config['folder']));
+            throw new RuntimeException(sprintf(
+                'IMAP folder "%s" unavailable or missing UIDVALIDITY.',
+                $this->config['folder'],
+            ));
         }
 
         return $imap;
@@ -428,13 +450,7 @@ class MailFetch
                 $document->receiver->patchWithAuth($user);
             }
 
-            $conn = $Documents->getConnection();
-            $saved = $conn->transactional(function () use ($Documents, $document) {
-                $document->getNextCounterNo();
-
-                return $Documents->save($document, ['associated' => ['Issuers', 'Receivers']]);
-            });
-
+            $saved = $Documents->saveNumbered($document, ['associated' => ['Issuers', 'Receivers']]);
             if (!$saved) {
                 throw new RuntimeException('Document not saved: ' . json_encode($document->getErrors()));
             }

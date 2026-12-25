@@ -31,15 +31,11 @@ class ContactsAccountsController extends AppController
         $this->Authorization->authorize($account);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $this->ContactsAccounts->patchEntity($account, $this->getRequest()->getData());
+            $this->ContactsAccounts->patchEntity($account, array_diff_key(
+                $this->getRequest()->getData(),
+                ['id' => true, 'contact_id' => true],
+            ), ['associated' => []]);
             if (!$account->getErrors() && $this->ContactsAccounts->save($account)) {
-                /** @var \Crm\Model\Entity\Contact $contact */
-                $contact = $this->ContactsAccounts->Contacts->get($account->contact_id);
-                /** @var \Cake\ORM\Behavior\TimestampBehavior $timestamp */
-                $timestamp = $this->ContactsAccounts->Contacts->getBehavior('Timestamp');
-                $timestamp->touch($contact);
-                $this->ContactsAccounts->Contacts->save($contact);
-
                 if ($this->getRequest()->is('ajax')) {
                     $response = $this->getResponse()
                         ->withType('application/json')

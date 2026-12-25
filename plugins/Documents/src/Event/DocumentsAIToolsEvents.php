@@ -18,6 +18,7 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
 use Crm\Model\Entity\Contact;
+use Documents\Lib\DocumentAttachments;
 use Documents\Lib\DocumentsExport;
 use Documents\Lib\InvoicesExport;
 use Documents\Lib\TravelOrdersExport;
@@ -483,7 +484,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             ],
             description: 'Changes only the supplied header fields of an invoice. The number, counter, items and '
                 . 'parties stay (use the item tools and Documents.set_invoice_clients for those). A signed '
-                . 'invoice or one confirmed by the tax authority accepts only descript and project_id.',
+                . 'invoice or one submitted for tax confirmation accepts only descript (private note) and project_id.',
             summary: 'Changes the title, dates, payment data, notes or project of an invoice.',
         ));
 
@@ -1035,9 +1036,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
         $associated = [...$associated, 'Issuers', 'Receivers', 'Buyers'];
 
-        $invoice->getNextCounterNo();
-
-        if (!$invoice->getErrors() && $invoicesTable->save($invoice, ['associated' => $associated])) {
+        if ($invoicesTable->saveNumbered($invoice, ['associated' => $associated])) {
             $event->setResult([
                 'id' => $invoice->id,
                 'no' => $invoice->get('no'),
@@ -1053,7 +1052,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
      * Checks the issue date of a new invoice and fills the missing service and due date.
      *
      * The service date is the issue date; the due date is the issue date plus the payment
-     * days of the counter (`pmt_days`), or the issue date when the counter has none.
+     * days of the counter (`pmt_days`), defaulting to eight when unset.
      *
      * @param mixed $currentUser Current user.
      * @param array<string, mixed> $data Invoice data, changed in place.
@@ -1074,7 +1073,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             $counter = empty($data['counter_id'])
                 ? null
                 : $this->findOwnCounter($currentUser, (string)$data['counter_id']);
-            $data['dat_expire'] = $issue->addDays((int)($counter->pmt_days ?? 0))->format('Y-m-d');
+            $data['dat_expire'] = $issue->addDays($counter?->paymentDays() ?? 8)->format('Y-m-d');
         }
 
         return null;
@@ -1244,7 +1243,11 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 $data['pmt_type'] = $type;
             }
         }
-        $error ??= $this->descriptField($arguments, (string)$invoice->descript, $data);
+        // The existing tool describes this argument as notes. After issuance it must
+        // never modify printed text or copy that text into the private note on append.
+        $locked = $invoicesTable->locked((string)$invoice->id);
+        $currentText = $locked ? $invoice->internal_note : $invoice->descript;
+        $error ??= $this->descriptField($arguments, (string)$currentText, $data);
         if ($error === null) {
             $projectId = trim((string)($arguments['project_id'] ?? ''));
             if ($projectId !== '') {
@@ -1276,6 +1279,9 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         if ($confirmations->findForInvoice((string)$invoice->id)?->isConfirmed()) {
             $locks[] = 'confirmed by the tax authority';
         }
+        if ($locked && !$locks) {
+            $locks[] = 'submitted for tax confirmation';
+        }
         $refused = array_diff(array_keys($data), ['descript', 'project_id']);
         if ($locks !== [] && $refused !== []) {
             $event->setResult(['error' => sprintf(
@@ -1295,8 +1301,14 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             return;
         }
 
-        $invoicesTable->patchEntity($invoice, $data, ['associated' => []]);
-        if ($invoice->getErrors() || !$invoicesTable->save($invoice, ['associated' => []])) {
+        $patch = $data;
+        if ($locked && isset($patch['descript'])) {
+            $patch['internal_note'] = $patch['descript'];
+            unset($patch['descript']);
+        }
+        $invoicesTable->patchEntity($invoice, $patch, ['associated' => []]);
+        $options = ['associated' => [], 'actor' => $currentUser->id];
+        if ($invoice->getErrors() || !$invoicesTable->save($invoice, $options)) {
             $event->setResult(['error' => 'Failed to update invoice.', 'errors' => $invoice->getErrors()]);
 
             return;
@@ -1306,7 +1318,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             $invoice->extract(['id', 'no', ...array_diff(array_keys($data), ['descript'])]),
         );
         if (isset($data['descript'])) {
-            $result['descript_length'] = mb_strlen((string)$invoice->descript);
+            $result['descript_length'] = mb_strlen((string)($locked ? $invoice->internal_note : $invoice->descript));
         }
         $result['view_url'] = Router::url([
             'plugin' => 'Documents', 'controller' => 'Invoices', 'action' => 'view', $invoice->id,
@@ -1430,7 +1442,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         if ($itemsTable->delete($item)) {
-            $totals = $this->recalculateInvoiceTotals((string)$item->invoice_id);
+            $totals = $this->invoiceTotals((string)$item->invoice_id);
             $event->setResult([
                 'success' => true,
                 'invoice_net_total' => $totals['net_total'],
@@ -2184,9 +2196,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         $document->issuer = $issuer;
         $document->receiver = $receiver;
 
-        $document->getNextCounterNo();
-
-        if (!$document->getErrors() && $documentsTable->save($document, ['associated' => ['Issuers', 'Receivers']])) {
+        if ($documentsTable->saveNumbered($document, ['associated' => ['Issuers', 'Receivers']])) {
             $event->setResult([
                 'id' => $document->id,
                 'no' => $document->no,
@@ -2440,7 +2450,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
 
         /** @var \Documents\Model\Entity\DocumentsCounter|null $counter */
         $counter = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')->find()
-            ->where(['id' => $counterId, 'owner_id' => $currentUser->get('company_id')])
+            ->where(['id' => $counterId, 'owner_id' => $currentUser->get('company_id'), 'active' => true])
             ->first();
 
         return $counter;
@@ -2489,9 +2499,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
         }
 
         // @phpstan-ignore-next-line
-        $travelOrder->getNextCounterNo();
-
-        if (!$travelOrder->getErrors() && $travelOrdersTable->save($travelOrder, ['actor' => $currentUser->id])) {
+        if ($travelOrdersTable->saveNumbered($travelOrder, ['actor' => $currentUser->id])) {
             $event->setResult([
                 'id' => $travelOrder->id,
                 'no' => $travelOrder->get('no'),
@@ -2803,7 +2811,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
                 if ($attachment->filename === null || $attachment->filename === '') {
                     continue;
                 }
-                $attachments[$attachment->filename] = [
+                $attachments[DocumentAttachments::uniqueName($attachments, $attachment->filename)] = [
                     'file' => $attachment->getFilePath(),
                 ];
             }
@@ -2870,32 +2878,14 @@ class DocumentsAIToolsEvents implements EventListenerInterface
      * @param string $invoiceId Invoice id.
      * @return array{net_total: float, total: float}
      */
-    private function recalculateInvoiceTotals(string $invoiceId): array
+    private function invoiceTotals(string $invoiceId): array
     {
         $locator = TableRegistry::getTableLocator();
         $invoice = $locator->get('Documents.Invoices')->get($invoiceId, fields: [
             'id', 'net_total', 'total', 'inversed_tax',
         ]);
-        $items = $locator->get('Documents.InvoicesItems')->find()->where(['invoice_id' => $invoiceId])->all();
-        if (
-            $items->isEmpty()
-            && $locator->get('Documents.InvoicesTaxes')->exists(['invoice_id' => $invoiceId])
-        ) {
-            // a received invoice is summed from its taxes, which an item does not change
-            return ['net_total' => (float)$invoice->net_total, 'total' => (float)$invoice->total];
-        }
 
-        $netTotal = 0.0;
-        $total = 0.0;
-        /** @var \Documents\Model\Entity\InvoicesItem $item */
-        foreach ($items as $item) {
-            $netTotal += $item->net_total;
-            $total += $invoice->inversed_tax ? $item->net_total : $item->total;
-        }
-        $totals = ['net_total' => round($netTotal, 2), 'total' => round($total, 2)];
-        $locator->get('Documents.Invoices')->updateAll($totals, ['id' => $invoiceId]);
-
-        return $totals;
+        return ['net_total' => (float)$invoice->net_total, 'total' => (float)$invoice->total];
     }
 
     /**
@@ -2906,7 +2896,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
      */
     private function itemResult(InvoicesItem $item): array
     {
-        $totals = $this->recalculateInvoiceTotals((string)$item->invoice_id);
+        $totals = $this->invoiceTotals((string)$item->invoice_id);
 
         return [
             'id' => $item->id,

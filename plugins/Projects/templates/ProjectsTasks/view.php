@@ -21,24 +21,6 @@ $dropdownEditTaskPopup = ['items' => [
 ]];
 $dropdownEditTaskPopup = $this->Lil->popup('edittask', $dropdownEditTaskPopup, true);
 
-$dropdownEditCommentPopup = ['items' => [
-    !$this->getCurrentUser()->can('edit', $comment) ? null : [
-        'title' => '<i class="material-icons tiny">edit</i>' . h(__d('projects', 'Edit')),
-        'url' => ['controller' => 'ProjectsTasksComments', 'action' => 'edit', '__id__', '?' => ['redirect' => Router::url(null, true)]],
-        'params' => ['class' => 'nowrap', 'id' => 'dropdown-item-edit'],
-    ],
-    !$this->getCurrentUser()->can('delete', $comment) ? null : [
-        'title' => '<i class="material-icons tiny">delete</i>' . h(__d('projects', 'Delete')),
-        'url' => ['controller' => 'ProjectsTasksComments', 'action' => 'delete', '__id__', '?' => ['redirect' => Router::url(null, true)]],
-        'params' => [
-            'class' => 'nowrap',
-            'id' => 'dropdown-item-delete',
-            'data-confirm' => __d('projects', 'Are you sure you want to delete this comment?'),
-        ],
-    ],
-]];
-$dropdownEditCommentPopup = $this->Lil->popup('editcomment', $dropdownEditCommentPopup, true);
-
 $addCommentForm = [
     'form' => [
         'defaultHelper' => $this->Form,
@@ -63,12 +45,12 @@ $addCommentForm = [
 ];
 
 $taskView = [
-    'title_for_layout' => $task->title . ' <span class="task-no">#' . $task->no . '</span>',
+    'title_for_layout' => h($task->title) . ' <span class="task-no">#' . $task->no . '</span>',
     'entity' => $task,
     'menu' => [
         'edit' => $task->isNew() ? null : [
             'title' => __d('projects', 'Edit'),
-            'visible' => true,
+            'visible' => $this->getCurrentUser()->can('edit', $task),
             'url' => [
                 'plugin' => 'Projects',
                 'controller' => 'ProjectsTasks',
@@ -79,7 +61,8 @@ $taskView = [
                 ],
             ],
         ],
-        'delete' => $task->isNew() ? null : [
+        'delete' => !$this->getCurrentUser()->can('delete', $task) ? null : [
+            'method' => 'post',
             'title' => __d('projects', 'Delete'),
             'visible' => true,
             'url' => [
@@ -94,10 +77,10 @@ $taskView = [
         ],
     ],
     'pre' => '<div id="task-view">',
-    'post' => '</div>' . $dropdownEditTaskPopup . $dropdownEditCommentPopup,
+    'post' => '</div>' . $dropdownEditTaskPopup,
     'panels' => [
         'sidebar' => '<div id="task-view-sidebar">' .
-            '<p><span class="label">' . __d('projects', 'Status') . ':</span><span class="value">' . h($task->status) . '</span></p>' .
+            '<p><span class="label">' . __d('projects', 'Status') . ':</span><span class="value">' . h(ProjectsFuncs::getTaskStatuses()[$task->status] ?? $task->status) . '</span></p>' .
             '<p><span class="label">' . __d('projects', 'Project') . ':</span>' .
                 $this->Html->link(
                     (string)$task->project,
@@ -112,8 +95,8 @@ $taskView = [
                     ['class' => 'value'],
                 ) .
             '</p>' .
-            '<p><span class="label">' . __d('projects', 'Owner') . ':</span><span class="value">' . h($users[$task->user_id]) . '</span></p>' .
-            '<p><span class="label">' . __d('projects', 'Assigned To') . ':</span><span class="value">' . h($users[$task->assigned_user_id] ?? __d('projects', 'N/A')) . '</span></p>' .
+            '<p><span class="label">' . __d('projects', 'Owner') . ':</span><span class="value">' . h($users[$task->user_id ?? ''] ?? $task->user?->name ?? '') . '</span></p>' .
+            '<p><span class="label">' . __d('projects', 'Assigned To') . ':</span><span class="value">' . h($users[$task->assigned_user_id ?? ''] ?? __d('projects', 'N/A')) . '</span></p>' .
             '<p><span class="label">' . __d('projects', 'Due Date') . ':</span><span class="value">' . ($task->due_date ? h($task->due_date->nice()) : __d('projects', 'N/A')) . '</span></p>' .
         '</div>',
         'first' => sprintf('<div class="task-view-details" id="task-%s">', $task->id) .
@@ -123,17 +106,17 @@ $taskView = [
             ) .*/
             sprintf(
                 '<div class="avatar"><img src="https://gravatar.com/avatar/%s?d=mp" /></div>',
-                hash('sha256',strtolower(trim($task->user->email)))
+                hash('sha256',strtolower(trim((string)$task->user?->email)))
             ) .
             '<div class="task-view-description">' .
                 sprintf(
                     '<div class="section-title"><b>%1$s</b> %2$s' .
                         '<div class="actions"><a href="#!" class="dropdown-task" data-target="dropdown-edittask"><i class="material-icons">more_horiz</i></a></div>' .
                     '</div>',
-                    h($task->user->name),
+                    h($task->user?->name ?? ''),
                     __d('projects', 'opened on {0}', $task->created->nice()),
                 ) .
-                '<div class="section-body">' . (string)$converter->convert($task->descript) . '</div>' .
+                '<div class="section-body">' . (string)$converter->convert((string)$task->descript) . '</div>' .
             '</div>' .
             '</div>',
         'add' =>
@@ -163,7 +146,7 @@ foreach ($task->comments as $comment) {
 
         $changeHtml = '<div class="task-change-item" id="comment-' . $comment->id . '">';
         $changeHtml .= '<div class="who">' .
-            '<b>' . h($comment->user->name) . '</b> ' .
+            '<b>' . h($comment->user?->name ?? '') . '</b> ' .
             __d('projects', 'changed on {0}', $comment->created->nice()) . ':' .
             '</div>';
         $changeHtml .= '<ul>';
@@ -176,20 +159,20 @@ foreach ($task->comments as $comment) {
                 switch ($field) {
                     case 'user_id':
                         $field = __d('projects', 'Owner');
-                        $oldText = isset($users[$old]) ? h((string)$users[$old]) : __d('projects', 'Unassigned');
-                        $newText = isset($users[$new]) ? h((string)$users[$new]) : __d('projects', 'Unassigned');
+                        $oldText = isset($users[$old ?? '']) ? h((string)$users[$old]) : __d('projects', 'Unassigned');
+                        $newText = isset($users[$new ?? '']) ? h((string)$users[$new]) : __d('projects', 'Unassigned');
                         $changeHtml .= '<li><strong>' . h($field) . '</strong>: ' . __d('projects', 'from {0} to {1}', $oldText, $newText) . '</li>';
                         break;
                     case 'assigned_user_id':
                         $field = __d('projects', 'Assigned User');
-                        $oldText = isset($users[$old]) ? h((string)$users[$old]) : __d('projects', 'Unassigned');
-                        $newText = isset($users[$new]) ? h((string)$users[$new]) : __d('projects', 'Unassigned');
+                        $oldText = isset($users[$old ?? '']) ? h((string)$users[$old]) : __d('projects', 'Unassigned');
+                        $newText = isset($users[$new ?? '']) ? h((string)$users[$new]) : __d('projects', 'Unassigned');
                         $changeHtml .= '<li><strong>' . h($field) . '</strong>: ' . __d('projects', 'from {0} to {1}', $oldText, $newText) . '</li>';
                         break;
                     case 'milestone_id':
                         $field = __d('projects', 'Milestone');
-                        $oldText = $old ? h((string)$task->milestone) : __d('projects', 'No Milestone');
-                        $newText = $new ? h((string)$task->milestone) : __d('projects', 'No Milestone');
+                        $oldText = $old ? h($vals['old_title'] ?? $milestoneTitles[$old] ?? $old) : __d('projects', 'No Milestone');
+                        $newText = $new ? h($vals['new_title'] ?? $milestoneTitles[$new] ?? $new) : __d('projects', 'No Milestone');
                         $changeHtml .= '<li><strong>' . h($field) . '</strong>: ' . __d('projects', 'from {0} to {1}', $oldText, $newText) . '</li>';
                         break;
                     case 'descript':
@@ -199,8 +182,8 @@ foreach ($task->comments as $comment) {
                     case 'status':
                         $field = __d('projects', 'Status');
                         $statuses = ProjectsFuncs::getTaskStatuses();
-                        $oldText = isset($statuses[$old]) ? h((string)$statuses[$old]) : __d('projects', 'Unknown');
-                        $newText = isset($statuses[$new]) ? h((string)$statuses[$new]) : __d('projects', 'Unknown');
+                        $oldText = isset($statuses[$old ?? '']) ? h((string)$statuses[$old]) : __d('projects', 'Unknown');
+                        $newText = isset($statuses[$new ?? '']) ? h((string)$statuses[$new]) : __d('projects', 'Unknown');
                         $changeHtml .= '<li><strong>' . h($field) . '</strong>: ' . __d('projects', 'from {0} to {1}', $oldText, $newText) . '</li>';
                         break;
                     default:
@@ -222,6 +205,18 @@ foreach ($task->comments as $comment) {
         continue;
     }
 
+    $actions = '';
+    if ($this->getCurrentUser()->hasRole('admin') || $comment->user_id === $this->getCurrentUser()->id) {
+        $actions = $this->Html->link(__d('projects', 'Edit'), [
+            'controller' => 'ProjectsTasksComments', 'action' => 'edit', $comment->id,
+            '?' => ['redirect' => Router::url(null, true)],
+        ], ['class' => 'edit-comment']) . ' ' . $this->Form->postLink(
+            __d('projects', 'Delete'),
+            ['controller' => 'ProjectsTasksComments', 'action' => 'delete', $comment->id],
+            ['confirm' => __d('projects', 'Are you sure you want to delete this comment?')],
+        );
+    }
+
     $commentsLines[] = '<div class="task-view-details" id="comment-' . $comment->id . '">' .
         /*sprintf(
             '<div class="avatar"><img src="data:image/jpeg;base64,%s" /></div>',
@@ -229,17 +224,18 @@ foreach ($task->comments as $comment) {
         ) .*/
         sprintf(
             '<div class="avatar"><img src="https://gravatar.com/avatar/%s?d=robohash" /></div>',
-            hash('sha256', strtolower(trim($comment->user->email))),
+            hash('sha256', strtolower(trim((string)$comment->user?->email))),
         ) .
         '<div class="task-view-description">' .
             sprintf(
                 '<div class="section-title"><b>%1$s</b> %2$s' .
-                '<div class="actions"><a href="#!" class="dropdown-comment" data-target="dropdown-editcomment"><i class="material-icons">more_horiz</i></a></div>' .
+                '<div class="actions">%3$s</div>' .
                 '</div>',
-                h($comment->user->name),
+                h($comment->user?->name ?? ''),
                 __d('projects', 'commented on {0}', $comment->created->nice()),
+                $actions,
             ) .
-            '<div class="section-body">' . (string)$converter->convert($comment->descript) . '</div>' .
+            '<div class="section-body">' . (string)$converter->convert((string)$comment->descript) . '</div>' .
         '</div>' .
     '</div>';
 }
@@ -252,12 +248,6 @@ echo $this->Lil->panels($taskView, 'Projects.ProjectsTasks.view');
     $(document).ready(function() {
         var dropdownTaskEdit = document.querySelectorAll(".dropdown-task")[0];
         var dropdownTaskEditInstance = M.Dropdown.init(dropdownTaskEdit, {
-            constrainWidth: false,
-            coverTrigger: false
-        });
-
-        var dropdownCommentEditElements = document.querySelectorAll(".dropdown-comment");
-        var dropdownCommentEditInstances = M.Dropdown.init(dropdownCommentEditElements, {
             constrainWidth: false,
             coverTrigger: false
         });
@@ -280,33 +270,11 @@ echo $this->Lil->panels($taskView, 'Projects.ProjectsTasks.view');
             }
         });
 
-        $("li a#dropdown-item-delete").on("click", function(e) {
-            e.preventDefault();
-            if (confirm($(this).data("confirm"))) {
-                let commentId = $(this).closest("div.task-view-details").attr("id").replace("comment-", "");
-                let url = $(this).attr("href").replace("__id__", commentId);
-                window.location.href = url;
-            }
-        });
-
-        $(".dropdown-comment").on("click", function(e) {
-            dropdownTriggerElement = $(this);
-        });
-        $("ul#dropdown-editcomment li a#dropdown-item-edit").modalPopup({
+        $(".edit-comment").modalPopup({
             title: "<?= __d('projects', 'Edit Comment') ?>",
             onOpen: function(popup) {
-                dropdownCommentEditInstances.forEach(function(instance) {
-                    instance.close();
-                });
                 M.Forms.InitTextarea($("#descript", popup).get(0));
                 $("#descript", popup).focus();
-            },
-            onBeforeRequest: function(url, popup) {
-                let commentId = dropdownTriggerElement
-                    .closest("div.task-view-details")
-                    .attr("id")
-                    .replace("comment-", "");
-                return url.replace("__id__", commentId);
             }
         });
     });

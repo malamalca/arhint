@@ -1,4 +1,5 @@
 <?php
+use Projects\Lib\AuthorityType;
 use Projects\Lib\AuthorityWorkflow;
 
 echo '<p>' . h(__d(
@@ -15,14 +16,18 @@ echo $this->element('Projects.authority_form', [
     // The form can open in a popup above a page that already has fields with the same names.
     'formOptions' => ['idPrefix' => 'authority-event'],
     'fields' => [
-        'kind' => ['label' => __d('projects', 'Event type'), 'options' => AuthorityWorkflow::kinds()],
+        'kind' => ['label' => __d('projects', 'Event type'), 'options' => AuthorityWorkflow::kinds($type)],
         'event_date' => ['label' => __d('projects', 'Submission / receipt date'), 'type' => 'date'],
         'parent_id' => [
             'label' => __d('projects', 'Related event'), 'options' => $parents,
             'empty' => true, 'class' => 'no-autoinit',
         ],
         'date_due' => ['label' => __d('projects', 'Next check / supplement due'), 'type' => 'date'],
-        'date_valid' => ['label' => __d('projects', 'Valid until (conditions / opinion)'), 'type' => 'date'],
+        'date_valid' => [
+            'label' => AuthorityType::isPermit($type) ?
+                __d('projects', 'Valid until (permit)') : __d('projects', 'Valid until (conditions / opinion)'),
+            'type' => 'date',
+        ],
         'descript' => ['label' => __d('projects', 'Summary / next step / reason'), 'type' => 'textarea'],
         'document_ids' => [
             'label' => __d('projects', 'Linked documents'), 'options' => $documents,
@@ -38,6 +43,7 @@ $(document).ready(function() {
     var parent = document.getElementById('authority-event-parent-id');
     var parentLabel = document.querySelector('label[for="authority-event-parent-id"]');
     var parentEvents = <?= json_encode($parentEvents, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var parentKinds = <?= json_encode($parentKinds, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     // A popup can run this block more than once for the same form.
     if (!kind || kind.dataset.authorityInit) {
         return;
@@ -47,10 +53,7 @@ $(document).ready(function() {
         return {value: option.value, text: option.text};
     });
     function compatible(event) {
-        if (kind.value === 'supplement') { return event.kind === 'request'; }
-        if (kind.value === 'void') { return true; }
-        return ['conditions', 'opinion', 'request', 'other'].includes(kind.value) &&
-            ['submission', 'supplement'].includes(event.kind);
+        return (parentKinds[kind.value] || []).includes(event.kind);
     }
     function updateRequirements() {
         reason.required = kind.value === 'void';

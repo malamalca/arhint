@@ -60,7 +60,7 @@ class CrmMcpEvents implements EventListenerInterface
                 'Search contacts',
                 'Searches CRM contacts by name, phone number or other indexed text. Returns up to 20 contacts '
                 . 'with their primary email, phone and address.',
-                ['search' => $text('Search term.')],
+                ['search' => $text('Search term.'), 'kind' => $text('Optional type, T for people or C for companies.')],
             ),
             $this->read(
                 'get_contact',

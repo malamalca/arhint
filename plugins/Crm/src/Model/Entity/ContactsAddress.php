@@ -50,10 +50,12 @@ class ContactsAddress extends Entity implements EntityInterface, AISerializableI
     public function toAIArray(): array
     {
         return [
+            'id' => $this->id,
             'kind' => $this->kind,
             'street' => $this->street,
             'zip' => $this->zip,
             'city' => $this->city,
+            'country_code' => $this->country_code,
             'country' => $this->country,
             'primary' => $this->primary,
         ];

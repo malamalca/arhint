@@ -16,6 +16,8 @@ use Cake\Validation\Validator;
  */
 class InvoicesTaxesTable extends Table
 {
+    use InvoiceChildTrait;
+
     /**
      * Initialize method
      *

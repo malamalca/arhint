@@ -25,12 +25,13 @@ if (!empty($job)) {
     $title .= sprintf('<span class="small">%s</span>', $job);
 }
 
+    $canEdit = $this->getCurrentUser()->can('edit', $contact);
     $contact_view = [
         'title_for_layout' => $title,
         'menu' => [
             'edit' => [
                 'title' => __d('crm', 'Edit'),
-                'visible' => true,
+                'visible' => $canEdit,
                 'url' => [
                     'plugin' => 'Crm',
                     'controller' => 'contacts',
@@ -41,16 +42,13 @@ if (!empty($job)) {
             ],
             'delete' => [
                 'title' => __d('crm', 'Delete'),
-                'visible' => true,
+                'visible' => $this->getCurrentUser()->can('delete', $contact),
                 'url' => [
                     'plugin' => 'Crm',
                     'controller' => 'contacts',
-                    'action' => 'delete',
+                    'action' => 'confirmDelete',
                     $contact->id,
                     '?' => ['kind' => $contact->kind],
-                ],
-                'params' => [
-                    'confirm' => __d('crm', 'Are you sure you want to delete this contact?'),
                 ],
             ],
             'merge' => [
@@ -66,7 +64,7 @@ if (!empty($job)) {
 
             'add' => [
                 'title' => __d('crm', 'Add'),
-                'visible' => true,
+                'visible' => $canEdit,
                 'submenu' => [
                     'add_address' => [
                         'title' => __d('crm', 'Add Address'),
@@ -165,12 +163,12 @@ if (!empty($job)) {
                 ],
                 'address' => implode(' ', [
                     implode(', ', array_filter([
-                        $address->street,
-                        trim(implode(' ', [$address->zip, $address->city])),
+                        h($address->street),
+                        h(trim(implode(' ', [$address->zip, $address->city]))),
                         h($countries[$address->country_code] ?? $address->country_code),
                     ])),
                 ]),
-                'actions' => [
+                'actions' => !$canEdit ? '' : [
                     'parameters' => ['class' => 'actions'],
                     'html' =>
                         implode(' ', [
@@ -179,11 +177,11 @@ if (!empty($job)) {
                             'action' => 'edit',
                             $address->id,
                         ], ['class' => 'edit-element edit-email tiny']),
-                        $this->Lil->deleteLink([
+                        $this->Form->postLink(__d('crm', 'Delete'), [
                             'controller' => 'ContactsAddresses',
                             'action' => 'delete',
                             $address->id,
-                        ], ['class' => 'delete-element tiny']),
+                        ], ['class' => 'delete-element tiny', 'confirm' => __('Are you sure you want to delete this item?')]),
                     ]),
                 ],
             ];
@@ -206,7 +204,7 @@ if (!empty($job)) {
                     'html' => $email->primary ? '<i class="material-icons tiny">star</i>' : '',
                 ],
                 'email' => h($email->email ?? __d('crm', 'N/A')),
-                'actions' => [
+                'actions' => !$canEdit ? '' : [
                     'parameters' => ['class' => 'actions'],
                     'html' =>
                         implode(' ', [
@@ -215,11 +213,11 @@ if (!empty($job)) {
                             'action' => 'edit',
                             $email->id,
                         ], ['class' => 'edit-element edit-email tiny']),
-                        $this->Lil->deleteLink([
+                        $this->Form->postLink(__d('crm', 'Delete'), [
                             'controller' => 'ContactsEmails',
                             'action' => 'delete',
                             $email->id,
-                        ], ['class' => 'delete-element tiny']),
+                        ], ['class' => 'delete-element tiny', 'confirm' => __('Are you sure you want to delete this item?')]),
                     ]),
                 ],
             ];
@@ -243,7 +241,7 @@ if (!empty($job)) {
                     'html' => $phone->primary ? '<i class="material-icons tiny">star</i>' : '',
                 ],
                 'phone' => h($phone->no ?? __d('crm', 'N/A')),
-                'actions' => [
+                'actions' => !$canEdit ? '' : [
                     'parameters' => ['class' => 'actions'],
                     'html' =>
                         implode(' ', [
@@ -252,11 +250,11 @@ if (!empty($job)) {
                             'action' => 'edit',
                             $phone->id,
                         ], ['class' => 'edit-element edit-phone tiny']),
-                        $this->Lil->deleteLink([
+                        $this->Form->postLink(__d('crm', 'Delete'), [
                             'controller' => 'ContactsPhones',
                             'action' => 'delete',
                             $phone->id,
-                        ], ['class' => 'delete-element tiny']),
+                        ], ['class' => 'delete-element tiny', 'confirm' => __('Are you sure you want to delete this item?')]),
                     ]),
                 ],
             ];
@@ -279,7 +277,7 @@ if (!empty($job)) {
                     'html' => $account->primary ? '<i class="material-icons tiny">star</i>' : '',
                 ],
                 'account' => h($account->iban ?? __d('crm', 'N/A')),
-                'actions' => [
+                'actions' => !$canEdit ? '' : [
                     'parameters' => ['class' => 'actions'],
                     'html' =>
                         implode(' ', [
@@ -288,11 +286,11 @@ if (!empty($job)) {
                             'action' => 'edit',
                             $account->id,
                         ], ['class' => 'edit-element edit-account tiny']),
-                        $this->Lil->deleteLink([
+                        $this->Form->postLink(__d('crm', 'Delete'), [
                             'controller' => 'ContactsAccounts',
                             'action' => 'delete',
                             $account->id,
-                        ], ['class' => 'delete-element tiny']),
+                        ], ['class' => 'delete-element tiny', 'confirm' => __('Are you sure you want to delete this item?')]),
                     ]),
                 ],
             ];

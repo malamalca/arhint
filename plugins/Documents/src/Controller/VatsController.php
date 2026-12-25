@@ -69,6 +69,7 @@ class VatsController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $vat = $this->Vats->get($id);
         $this->Authorization->authorize($vat);
 

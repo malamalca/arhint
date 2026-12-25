@@ -1,22 +1,23 @@
 <?php
 use App\AppPluginsEnum;
+use Projects\Lib\AuthorityType;
 use Projects\Lib\AuthorityWorkflow;
 
 $rows = [];
-$last = $summary['rows'][$case->id]['DGD']['last'];
+$deadline = $summary['rows'][$case->id]['deadline'];
 $calendarActions = [];
 $canUseCalendar = $this->getCurrentUser()->hasAccess(AppPluginsEnum::Calendar);
-if ($canUseCalendar && ($calendarLink || ($last && $last->date_due))) {
+if ($canUseCalendar && ($calendarLink || $deadline)) {
     $calendarActions[] = $this->Form->postLink(
         $calendarLink ? __d('projects', 'Remove calendar link') : __d('projects', 'Add deadline to my calendar'),
         ['action' => 'calendar', $case->id],
         ['class' => 'btn-small tonal', 'data' => ['remove' => $calendarLink ? '1' : '0']],
     );
 }
-if ($calendarLink && $calendarLink->event_id && $last && $last->date_due) {
+if ($calendarLink && $calendarLink->event_id && $deadline) {
     $calendarActions[] = $this->Html->link(__d('projects', 'Open calendar'), [
         'plugin' => false, 'controller' => 'Events', 'action' => 'index',
-        '?' => ['month' => $last->date_due->format('Y-m')],
+        '?' => ['month' => $deadline->date_due->format('Y-m')],
     ], ['class' => 'btn-small tonal']);
 }
 foreach ($case->events as $event) {
@@ -70,7 +71,9 @@ $exemptNote = AuthorityWorkflow::isExempt($case) ? ['lines' => [
     '<p><strong>' . h(__d('projects', 'Not required')) . ':</strong> ' . h($case->exempt_reason) . '</p>',
 ]] : ['lines' => []];
 echo $this->Lil->panels([
-    'title_for_layout' => '<div class="small">' . h($project->getName()) . '</div>' . h($case->title),
+    'title_for_layout' => '<div class="small">' . h(
+        $project->getName() . ' · ' . AuthorityType::labels()[AuthorityType::of($case)],
+    ) . '</div>' . h($case->title),
     'menu' => [
         'edit' => [
             'title' => __d('projects', 'Edit'),

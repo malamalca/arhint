@@ -14,7 +14,7 @@ use Cake\ORM\Entity;
  * @property string|null $user_id
  * @property string|null $title
  * @property \Cake\I18n\Date|null $date_due
- * @property \Cake\I18n\Date|null $date_date_complete
+ * @property \Cake\I18n\Date|null $date_complete
  * @property int $tasks_open
  * @property int $tasks_done
  * @property \Cake\I18n\DateTime|null $created

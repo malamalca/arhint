@@ -98,7 +98,8 @@ class RekImport
                     $employee += self::amount($item, $tag);
                 }
             }
-            $amounts['employee_contributions'] += $employee - $ozp;
+            $topUp = self::employerPaidDifference($item, $employee);
+            $amounts['employee_contributions'] += $employee - $ozp - $topUp;
             $amounts['other_deductions'] += $ozp;
 
             $pension = self::amount($item, 'A081O');
@@ -109,7 +110,7 @@ class RekImport
                 }
             }
             $amounts['employer_pension'] += $pension;
-            $amounts['employer_contributions'] += $employer - $pension;
+            $amounts['employer_contributions'] += $employer - $pension + $topUp;
 
             $amounts['income_tax'] += self::amount($item, 'A093');
             $amounts['reimbursements'] += self::amount($item, 'B04') + self::amount($item, 'B05');
@@ -156,6 +157,33 @@ class RekImport
             'recipients' => $items->length,
             'warnings' => array_values($warnings),
         ];
+    }
+
+    /**
+     * Employee contributions on P02 are included in A075, but the employer bears them.
+     * Only reclassify the difference when the contribution breakdown corroborates S08.
+     * Leave unrelated net discrepancies visible to the existing reconciliation check.
+     */
+    private static function employerPaidDifference(DOMElement $item, float $employee): float
+    {
+        $bases = [];
+        foreach (self::children($item, 'Contribution') as $row) {
+            $key = self::text($row, 'A061');
+            $bases[$key] = ($bases[$key] ?? 0.0) + self::amount($row, 'A062');
+        }
+        $difference = $bases['P02'] ?? 0.0;
+        $gross = $bases['P01'] ?? 0.0;
+        if ($difference <= 0 || $gross <= 0 || self::text($item, 'S08') === null) {
+            return 0.0;
+        }
+        $topUp = round(self::amount($item, 'S08') + $employee + self::amount($item, 'A093') - $gross, 2);
+        $share = $difference / ($gross + $difference);
+        $expected = 0.0;
+        foreach (['A071O', 'A072O', 'A072bO', 'A073O', 'A074O'] as $tag) {
+            $expected += round(self::amount($item, $tag) * $share, 2);
+        }
+
+        return $topUp > 0 && abs($expected - $topUp) < 0.005 ? $topUp : 0.0;
     }
 
     /**

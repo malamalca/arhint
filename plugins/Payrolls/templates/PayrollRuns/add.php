@@ -23,8 +23,7 @@ $runAdd = [
             'form_start' => ['method' => 'create', 'parameters' => [null, ['url' => ['action' => 'add']]]],
             'description' => sprintf('<p>%s</p>', __d(
                 'payrolls',
-                'Creates a payslip for every active employee with the hours of the month. The pay is calculated '
-                . 'under Slovenian law with the rates valid on the payment date.',
+                'Salary covers employees in the month. Winter allowance includes former employees with an end date in the year.',
             )),
             'kind' => $control('kind', [
                 'type' => 'select',

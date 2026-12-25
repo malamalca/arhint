@@ -36,6 +36,7 @@ class ContactsPhone extends Entity implements EntityInterface, AISerializableInt
     public function toAIArray(): array
     {
         return [
+            'id' => $this->id,
             'no' => $this->no,
             'kind' => $this->kind,
             'primary' => $this->primary,

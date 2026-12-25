@@ -20,6 +20,7 @@ class ContactsAddressesControllerTest extends TestCase
      * @var array
      */
     public array $fixtures = [
+        'plugin.Crm.ContactsSearchIndex',
         'Users' => 'app.Users',
         'Contacts' => 'plugin.Crm.Contacts',
         'ContactsAddresses' => 'plugin.Crm.ContactsAddresses',
@@ -120,6 +121,10 @@ class ContactsAddressesControllerTest extends TestCase
         $this->login(USER_ADMIN);
 
         $this->get('/crm/ContactsAddresses/delete/49a90cfe-fda4-49ca-b7ed-ca50783b5a41');
+        $this->assertResponseCode(405);
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post('/crm/ContactsAddresses/delete/49a90cfe-fda4-49ca-b7ed-ca50783b5a41', []);
         $this->assertRedirectContains('/crm/contacts/view/' . COMPANY_FIRST); // no trailing slash = no trailing adrema id!!!
     }
 

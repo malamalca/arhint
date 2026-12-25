@@ -11,6 +11,7 @@ class ProjectsAuthorityCase extends Entity
      * @var array<string, bool>
      */
     protected array $_accessible = [
+        'type' => true,
         'contact_id' => true,
         'title' => true,
         'user_id' => true,

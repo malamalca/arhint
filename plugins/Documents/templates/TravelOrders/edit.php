@@ -64,6 +64,10 @@ $documentEdit = [
                 'method' => 'control',
                 'parameters' => ['id', ['type' => 'hidden']],
             ],
+            'revision' => [
+                'method' => 'hidden',
+                'parameters' => ['revision', ['value' => $document->revision]],
+            ],
             'owner_id' => [
                 'method' => 'control',
                 'parameters' => ['owner_id', [

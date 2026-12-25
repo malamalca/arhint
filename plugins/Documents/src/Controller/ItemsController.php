@@ -77,6 +77,7 @@ class ItemsController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $item = $this->Items->get($id);
         $this->Authorization->authorize($item);
 

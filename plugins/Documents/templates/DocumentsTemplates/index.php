@@ -29,7 +29,7 @@ foreach ($templates as $template) {
         'title' => h($template->title),
         'actions' => !$this->getCurrentUser()->hasRole('editor') ? '' : [
             'parameters' => ['class' => 'right-align'],
-            'html' => $this->Lil->editLink($template->id) . ' ' . $this->Lil->deleteLink($template->id),
+            'html' => $this->Lil->editLink($template->id) . ' ' . $this->Form->postLink(__('Delete'), ['action' => 'delete', $template->id], ['confirm' => __('Are you sure you want to delete this item?')]),
         ],
     ];
 }

@@ -104,6 +104,13 @@ class CrmMcpEventsTest extends TestCase
         $this->assertSame('Arhim d.o.o.', $result['data']['title']);
     }
 
+    public function testMissingContactReturnsRecordError(): void
+    {
+        $result = $this->callTool('get_contact', ['id' => '00000000-0000-0000-0000-000000000000']);
+        $this->assertTrue($result['error']);
+        $this->assertSame('Contact not found or access denied.', $result['text']);
+    }
+
     public function testCreateContactDefaultsToDryRun(): void
     {
         $contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crm\Controller;
 
+use Cake\Http\Exception\BadRequestException;
 use Cake\ORM\TableRegistry;
 
 /**
@@ -39,9 +40,15 @@ class AdremasContactsController extends AppController
         }
 
         $this->Authorization->authorize($address, 'edit');
+        if ($id && !$address->belongsToMailing($adrema)) {
+            throw new BadRequestException(__d('crm', 'Invalid mailing address.'));
+        }
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $address = $this->AdremasContacts->patchEntity($address, $this->getRequest()->getData());
+            $address = $this->AdremasContacts->patchEntity($address, $this->getRequest()->getData(), [
+                'fields' => ['contact_id', 'contacts_address_id', 'contacts_email_id', 'data'],
+                'associated' => [],
+            ]);
             if (
                 !$address->getErrors() &&
                 $this->AdremasContacts->save(
@@ -59,7 +66,7 @@ class AdremasContactsController extends AppController
 
         $addresses = [];
         $emails = [];
-        if ($address->contact_id) {
+        if ($this->AdremasContacts->Contacts->isOwnedBy($address->contact_id, $adrema->owner_id)) {
             $addresses = TableRegistry::getTableLocator()->get('Crm.ContactsAddresses')->find()
                 ->where(['contact_id' => $address->contact_id])
                 ->all()

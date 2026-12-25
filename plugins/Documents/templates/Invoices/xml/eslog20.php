@@ -260,6 +260,7 @@ foreach ((array)$invoices as $invoice) {
 
     ////////////////////////////////////////////////////////////////////////////////////////////
     // ITEMS
+    $tax_spec = [];
     $total_wo_discount = 0;
     $total_base = 0;
     $total_tax = 0;
@@ -334,7 +335,7 @@ foreach ((array)$invoices as $invoice) {
                     'S_QTY' => [
                         'C_C186' => [
                             'D_6063' => '47', // documentd qty
-                            'D_6060' => $this->Number->format($item->qty, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                            'D_6060' => (string)$item->qty,
                             'D_6411' => $em,
                         ],
                     ],
@@ -342,14 +343,14 @@ foreach ((array)$invoices as $invoice) {
                         0 => ['S_MOA' => [
                             'C_C516' => [
                                 'D_5025' => '203', // line item amount
-                                'D_5004' => $this->Number->format($item->items_total, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                                'D_5004' => $this->Number->format($item->net_total, ['pattern' => '##0.00', 'locale' => 'en-US']),
                             ],
                         ]],
                         1 => ['S_MOA' => [
                             'C_C516' => [
                                 'D_5025' => '38', // document item amount
                                 // ZnesekPostavke :: (cena*količina*znesekpopusta)* (1+davčnastopnja)
-                                'D_5004' => $this->Number->format($item->items_total * (1+$item->vat_percent/100), ['pattern' => '##0.00', 'locale' => 'en-US']),
+                                'D_5004' => $this->Number->format($item->total, ['pattern' => '##0.00', 'locale' => 'en-US']),
                             ],
                         ]],
                     ],
@@ -358,7 +359,7 @@ foreach ((array)$invoices as $invoice) {
                             'S_PRI' => [
                                 'C_C509' => [
                                     'D_5125' => 'AAA',
-                                    'D_5118' => $this->Number->format($item->price, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                                    'D_5118' => number_format($item->price * (1 - $item->discount / 100), 8, '.', ''),
                                 ],
                             ],
                         ],
@@ -366,8 +367,7 @@ foreach ((array)$invoices as $invoice) {
                             'S_PRI' => [
                                 'C_C509' => [
                                     'D_5125' => 'AAB',
-                                    // ZnesekPostavke :: price * qty
-                                    'D_5118' => $this->Number->format($item->items_total, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                                    'D_5118' => (string)$item->price,
                                 ],
                             ],
                         ],
@@ -380,7 +380,7 @@ foreach ((array)$invoices as $invoice) {
                                 'D_5153' => 'VAT',
                             ],
                             'C_C243' => [
-                                'D_5278' => $this->Number->format($item->vat_percent, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                                'D_5278' => $this->Number->format((float)$item->vat_percent, ['pattern' => '##0.00', 'locale' => 'en-US']),
                             ],
                             'D_5305' => 'S', // S = standard. Z = zero, E = exempt, AE = reverse charge
                         ],
@@ -389,11 +389,7 @@ foreach ((array)$invoices as $invoice) {
 
                 if ($reverse) {
                     $base = number_format($item->net_total, 2, '.', '');
-                    $line['S_QTY']['C_C186']['D_6060'] = (string)$item->qty;
                     $line['G_SG27'] = ['S_MOA' => ['C_C516' => ['D_5025' => '203', 'D_5004' => $base]]];
-                    $line['G_SG29'][0]['S_PRI']['C_C509']['D_5118'] =
-                        number_format($item->price * (1 - $item->discount / 100), 8, '.', '');
-                    $line['G_SG29'][1]['S_PRI']['C_C509']['D_5118'] = (string)$item->price;
                     $line['G_SG34']['S_TAX']['C_C243']['D_5278'] = '0';
                     $line['G_SG34']['S_TAX']['D_5305'] = 'AE';
                     $line['G_SG34']['S_MOA'] = ['C_C516' => ['D_5025' => '125', 'D_5004' => $base]];
@@ -415,6 +411,22 @@ foreach ((array)$invoices as $invoice) {
         }
     }
 
+    if (!$reverse && $invoice->documents_counter->direction === 'received') {
+        foreach ($invoice->invoices_taxes ?? [] as $tax) {
+            $base = (float)$tax->base;
+            $percent = (float)$tax->vat_percent;
+            $amount = round($base * $percent / 100, 2);
+            $tax_spec[] = compact('base', 'percent', 'amount');
+            $total_base += $base;
+            $total_tax += $amount;
+        }
+        if (!$tax_spec) {
+            $total_base = (float)$invoice->net_total;
+            $total_tax = (float)$invoice->total - $total_base;
+        }
+        $total_wo_discount = $total_base;
+    }
+
     if ($reverse) {
         // e-SLOG 2.0: one zero-rated VAT/AE group, then OTH per actual domestic rate.
         $breakdown = $invoice->reverseChargeBreakdown();
@@ -426,6 +438,9 @@ foreach ((array)$invoices as $invoice) {
         }
     }
 
+    $gross = $invoice->documents_counter->direction === 'received' && !$reverse && $invoice->total !== null
+        ? (float)$invoice->total : round($total_base + $total_tax, 2);
+    $due = $invoice->outstanding($gross);
     $transformed['Invoice']['M_INVOIC'][$i]['G_SG50'] = [
         0 => [
             'S_MOA' => [
@@ -450,7 +465,7 @@ foreach ((array)$invoices as $invoice) {
                 'C_C516' => [
                     // Total amount including Value Added Tax (VAT)
                     'D_5025' => '388',
-                    'D_5004' => $this->Number->format($total_base + $total_tax, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                    'D_5004' => $this->Number->format($gross, ['pattern' => '##0.00', 'locale' => 'en-US']),
                 ],
             ],
         ],
@@ -458,8 +473,8 @@ foreach ((array)$invoices as $invoice) {
             'S_MOA' => [
                 'C_C516' => [
                     // Amount due/amount payable
-                    'D_5025' => '9', // VrstaZneska = 9 :: znesek za plačilo
-                    'D_5004' => $this->Number->format($total_base + $total_tax, ['pattern' => '##0.00', 'locale' => 'en-US']),
+                    'D_5025' => '9',
+                    'D_5004' => $this->Number->format($due, ['pattern' => '##0.00', 'locale' => 'en-US']),
                 ],
             ],
         ],
@@ -492,6 +507,11 @@ foreach ((array)$invoices as $invoice) {
         ],
     ];
 
+    if ($gross > $due && (int)$invoice->pmt_kind !== 3) {
+        $transformed['Invoice']['M_INVOIC'][$i]['G_SG50'][] = ['S_MOA' => ['C_C516' => [
+            'D_5025' => '113', 'D_5004' => number_format($gross - $due, 2, '.', ''),
+        ]]];
+    }
     $transformed['Invoice']['M_INVOIC'][$i]['G_SG52'] = [];
 
     if (isset($tax_spec)) {

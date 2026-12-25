@@ -32,7 +32,7 @@
 
     $sumCents = 0;
     foreach ($invoices as $invoice) {
-        $amountCents = (int)round(($invoice->inversed_tax ? $invoice->net_total : $invoice->total) * 100);
+        $amountCents = (int)round($invoice->outstanding() * 100);
         $transformed['Document']['CstmrCdtTrfInitn']['PmtInf'][] = [                       // Označuje začetek opisa plačilnih nalogov. Se lahko večkrat ponovi
             'PmtInfId' => str_replace('-', '', $invoice->id),                                   // Označuje začetek podatkov o identifikaciji plačilnega naloga.
             'PmtMtd'   => 'TRF',                                                                // Način plačila. Možne vrednosti so: • TRF (prenos sredstev) • CHQ (čeki)

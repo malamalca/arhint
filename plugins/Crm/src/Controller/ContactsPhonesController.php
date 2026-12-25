@@ -30,16 +30,12 @@ class ContactsPhonesController extends AppController
         $this->Authorization->authorize($phone);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $this->ContactsPhones->patchEntity($phone, $this->getRequest()->getData());
+            $this->ContactsPhones->patchEntity($phone, array_diff_key(
+                $this->getRequest()->getData(),
+                ['id' => true, 'contact_id' => true],
+            ), ['associated' => []]);
 
             if (!$phone->getErrors() && $this->ContactsPhones->save($phone)) {
-                /** @var \Crm\Model\Entity\Contact $contact */
-                $contact = $this->ContactsPhones->Contacts->get($phone->contact_id);
-                /** @var \Cake\ORM\Behavior\TimestampBehavior $timestamp */
-                $timestamp = $this->ContactsPhones->Contacts->getBehavior('Timestamp');
-                $timestamp->touch($contact);
-                $this->ContactsPhones->Contacts->save($contact);
-
                 if ($this->getRequest()->is('ajax')) {
                     $response = $this->getResponse()
                         ->withType('application/json')

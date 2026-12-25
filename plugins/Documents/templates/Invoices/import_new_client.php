@@ -41,7 +41,7 @@ $this->assign('title', __d('documents', 'Import Invoice - New Client'));
                             'plugin' => 'Documents',
                             'controller' => 'Invoices',
                             'action' => 'edit',
-                            '?' => ['counter' => $counterId, 'importFromEslog' => '1'],
+                            '?' => ['counter' => $counterId, 'importFromEslog' => $importToken],
                         ], true)
                     ),
                 ],
@@ -53,7 +53,7 @@ $this->assign('title', __d('documents', 'Import Invoice - New Client'));
             __d('documents', 'Continue Without Creating Client'),
             [
                 'action' => 'edit',
-                '?' => ['counter' => $counterId, 'importFromEslog' => '1'],
+                '?' => ['counter' => $counterId, 'importFromEslog' => $importToken],
             ],
             ['class' => 'btn btn-default']
         ) ?>

@@ -13,10 +13,11 @@ use Cake\ORM\TableRegistry;
 use Documents\Lib\EslogImport;
 use Documents\Lib\EslogInvoiceBuilder;
 use Documents\Lib\InvoicesExport;
+use Documents\Model\Entity\ApiRequest;
 use Documents\Model\Entity\DocumentsCounter;
 use Documents\Model\Entity\Invoice;
+use Documents\Model\Entity\InvoicesTaxConfirmation;
 use Documents\Model\Table\ApiRequestsTable;
-use Documents\Model\Table\InvoicesTaxConfirmationsTable;
 use Throwable;
 
 /**
@@ -93,8 +94,48 @@ class InvoicesController extends Controller
         if (trim($xml) === '') {
             return $this->error(400, 'empty_body', 'The request body must contain an eSlog 2.0 XML document.');
         }
+        $hash = hash('sha256', $counterId . "\n" . $xml);
+        $implicit = $key === '';
+        // A space cannot occur in a client key. Retain the implicit claim only until
+        // a PDF succeeds, so two ordinary, identical unkeyed orders still work.
+        if ($implicit) {
+            $key = ' pending-' . $hash;
+        }
+        /** @var \Documents\Model\Table\ApiRequestsTable $requests */
+        $requests = TableRegistry::getTableLocator()->get('Documents.ApiRequests');
+        [$status, $claim] = $requests->claim((string)$user->id, $key, $hash);
+        if ($status === ApiRequestsTable::MISMATCH) {
+            return $this->error(422, 'idempotency_key_reused', 'The key was used with a different request.');
+        }
+        if ($status === ApiRequestsTable::IN_PROGRESS) {
+            return $this->error(409, 'request_in_progress', 'The request is already being processed.')
+                ->withHeader('Retry-After', '5');
+        }
+        // Completed orders must survive changes in validation rules and company VAT levels.
+        if ($status === ApiRequestsTable::REPLAY) {
+            $response = $this->replay((string)$claim->invoice_id, $user, $counter);
+        } else {
+            try {
+                $response = $this->createInvoice($user, $counter, $xml, $claim);
+            } finally {
+                // Only an unbound reservation can be released. Committed errors retain the invoice ID.
+                $requests->release($claim);
+            }
+        }
+        if ($implicit && in_array($response->getStatusCode(), [200, 201], true)) {
+            $requests->deleteAll(['id' => $claim->id]);
+
+            return $response->withStatus(201);
+        }
+
+        return $response;
+    }
+
+    /** Apply current validation rules only to a newly claimed order. */
+    private function createInvoice(User $user, DocumentsCounter $counter, string $xml, ApiRequest $claim): Response
+    {
         $parser = new EslogImport();
-        $data = $parser->parse($xml);
+        $data = $parser->parse($xml, legacyApi: true);
         if ($data === null) {
             return $this->error(400, 'invalid_xml', (string)$parser->lastError);
         }
@@ -114,7 +155,7 @@ class InvoicesController extends Controller
         }
         foreach ($data['items'] as $item) {
             $percent = (float)($item['vat_percent'] ?? 0);
-            $known = array_filter($rates, fn($rate) => abs($rate - $percent) < 0.01);
+            $known = array_filter($rates, fn($rate) => abs($rate - $percent) < 0.000001);
             if (!$known) {
                 return $this->error(
                     422,
@@ -124,60 +165,29 @@ class InvoicesController extends Controller
             }
         }
 
-        /** @var \Documents\Model\Table\ApiRequestsTable $ApiRequests */
-        $ApiRequests = TableRegistry::getTableLocator()->get('Documents.ApiRequests');
-        $claimed = null;
-        if ($key !== '') {
-            $hash = hash('sha256', $counterId . "\n" . $xml);
-            for ($attempt = 0; $attempt < 2; $attempt++) {
-                [$status, $record] = $ApiRequests->claim((string)$user->id, $key, $hash);
-
-                if ($status === ApiRequestsTable::MISMATCH) {
-                    return $this->error(
-                        422,
-                        'idempotency_key_reused',
-                        'The Idempotency-Key was already used with a different request.',
-                    );
-                }
-                if ($status === ApiRequestsTable::IN_PROGRESS) {
-                    return $this->error(409, 'request_in_progress', 'The request is already being processed.')
-                        ->withHeader('Retry-After', '5');
-                }
-                if ($status === ApiRequestsTable::REPLAY) {
-                    $replay = $this->replay((string)$record->invoice_id);
-                    if ($replay !== null) {
-                        return $replay;
-                    }
-                    // the invoice was deleted meanwhile, so the request is processed again
-                    $ApiRequests->deleteAll(['id' => $record->id]);
-                    continue;
-                }
-
-                $claimed = $record;
-                break;
+        $reference = array_intersect_key($data['invoice'], array_flip(['pmt_type', 'pmt_module', 'pmt_ref']));
+        if ($reference) {
+            $validator = TableRegistry::getTableLocator()->get('Documents.Invoices')->getValidator();
+            $errors = $validator->validate($reference, false);
+            $noReference = ($reference['pmt_type'] ?? '') === 'SI' && ($reference['pmt_module'] ?? '') === '99';
+            if (
+                $errors || empty($reference['pmt_type']) || !isset($reference['pmt_module'])
+                || (!$noReference && trim((string)$reference['pmt_ref']) === '')
+            ) {
+                return $this->error(422, 'invalid_invoice', 'Invalid payment reference.', ['errors' => $errors]);
             }
         }
 
-        $result = $this->issue($user, $counter, $data);
+        $result = $this->issue($user, $counter, $data, $claim);
         if ($result instanceof Response) {
-            // nothing was created, so the same request may be retried with the same key
-            if ($claimed) {
-                $ApiRequests->release($claimed);
-            }
-
             return $result;
         }
 
-        [$invoiceId, $zoi, $eor] = $result;
-        if ($claimed) {
-            $ApiRequests->complete($claimed, $invoiceId);
-        }
-
-        return $this->pdfResponse($invoiceId, $zoi, $eor, 201);
+        return $this->pdfResponse($result[0], $result[1], $result[2], 201);
     }
 
     /**
-     * Create and (if the counter requires it) tax confirm the invoice in one transaction.
+     * Commit the invoice, prepared request and idempotency mapping before delivery.
      *
      * @param \App\Model\Entity\User $user User.
      * @param \Documents\Model\Entity\DocumentsCounter $counter Counter.
@@ -185,7 +195,7 @@ class InvoicesController extends Controller
      * @return \Cake\Http\Response|array{0: string, 1: string|null, 2: string|null} Error response or
      *   invoice id, ZOI and EOR.
      */
-    private function issue(User $user, DocumentsCounter $counter, array $data): Response|array
+    private function issue(User $user, DocumentsCounter $counter, array $data, ApiRequest $claim): Response|array
     {
         /** @var \Documents\Model\Table\InvoicesTable $Invoices */
         $Invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
@@ -194,7 +204,7 @@ class InvoicesController extends Controller
         $conn->begin();
         try {
             // issuer is always the company of the user; the counter and templates are the counter's
-            $invoice = $Invoices->parseRequest($this->getRequest());
+            $invoice = $Invoices->parseRequest($this->getRequest()->withQueryParams(['counter' => $counter->id]));
             $invoice->user_id = $user->id;
             $invoice->tpl_header_id = $counter->tpl_header_id;
             $invoice->tpl_body_id = $counter->tpl_body_id;
@@ -206,7 +216,8 @@ class InvoicesController extends Controller
             $today = Date::today();
             $invoice->dat_issue ??= $today;
             $invoice->dat_service ??= $invoice->dat_issue;
-            $invoice->dat_expire ??= $invoice->dat_issue->addDays((int)($counter->pmt_days ?: 8));
+            // Legacy website orders treat a zero counter term as the eight-day fallback.
+            $invoice->dat_expire ??= $invoice->dat_issue->addDays((int)$counter->pmt_days ?: 8);
             $invoice->location ??= $invoice->issuer->city ?? null;
             if (empty($invoice->title)) {
                 $invoice->title = (string)$counter->title;
@@ -215,6 +226,16 @@ class InvoicesController extends Controller
 
             $invoice->getNextCounterNo();
 
+            if (
+                $invoice->hasErrors() || $invoice->documents_counter->direction !== 'issued'
+                || $counter->tax_confirmation !== $invoice->documents_counter->tax_confirmation
+            ) {
+                $conn->rollback();
+
+                return $this->error(422, 'invalid_invoice', 'Check the counter and invoice data.', [
+                    'errors' => $invoice->getErrors(),
+                ]);
+            }
             $saved = $Invoices->save($invoice, [
                 'associated' => ['Issuers', 'Buyers', 'Receivers', 'InvoicesItems', 'InvoicesTaxes'],
             ]);
@@ -226,57 +247,75 @@ class InvoicesController extends Controller
                 ]);
             }
 
-            $confirmation = null;
+            /** @var \Documents\Model\Table\InvoicesTaxConfirmationsTable $confirmations */
+            $confirmations = TableRegistry::getTableLocator()->get('Documents.InvoicesTaxConfirmations');
             if ($counter->tax_confirmation) {
-                /** @var \Documents\Model\Table\InvoicesTaxConfirmationsTable $Confirmations */
-                $Confirmations = TableRegistry::getTableLocator()->get('Documents.InvoicesTaxConfirmations');
-                $confirmation = $Confirmations->findForInvoice($invoice->id);
-
-                if (!$confirmation || !$confirmation->isConfirmed()) {
+                $prepared = $confirmations->findForInvoice($invoice->id);
+                if (!$prepared || !$prepared->last_request) {
                     $conn->rollback();
 
-                    $configErrors = [
-                        InvoicesTaxConfirmationsTable::ERROR_NO_CERTIFICATE,
-                        InvoicesTaxConfirmationsTable::ERROR_NO_PREMISE,
-                        InvoicesTaxConfirmationsTable::ERROR_TAXNO,
-                    ];
-
                     return $this->error(
-                        in_array($confirmation?->error_code, $configErrors, true) ? 422 : 502,
+                        422,
                         'tax_confirmation_failed',
-                        (string)($confirmation?->error_message ?: 'Tax confirmation failed.'),
-                        ['tax_error_code' => $confirmation?->error_code],
+                        (string)($prepared?->error_message ?: 'Tax preparation failed.'),
+                        ['tax_error_code' => $prepared?->error_code],
                     );
                 }
             }
-
+            /** @var \Documents\Model\Table\ApiRequestsTable $requests */
+            $requests = TableRegistry::getTableLocator()->get('Documents.ApiRequests');
+            $requests->complete($claim, (string)$invoice->id);
             $conn->commit();
         } catch (Throwable $e) {
             $conn->rollback();
+            Log::error('Invoice API save failed: ' . $e->getMessage());
 
             return $this->error(500, 'server_error', 'The invoice could not be created.');
         }
 
+        $confirmation = $confirmations->findForInvoice($invoice->id);
+        if ($confirmation && !$confirmation->isConfirmed()) {
+            return $this->pending($confirmation);
+        }
+
         return [(string)$invoice->id, $confirmation?->zoi, $confirmation?->eor];
+    }
+
+    /** Return the durable invoice identity when confirmation is still outstanding. */
+    private function pending(InvoicesTaxConfirmation $row): Response
+    {
+        return $this->error(
+            502,
+            'tax_confirmation_failed',
+            (string)($row->error_message ?: 'Confirmation pending. Retry with the same key.'),
+            ['invoice_id' => $row->invoice_id, 'tax_error_code' => $row->error_code, 'tax_zoi' => $row->zoi],
+        );
     }
 
     /**
      * Response for a repeated request: the PDF of the invoice created by the first one.
      *
      * @param string $invoiceId Invoice id.
-     * @return \Cake\Http\Response|null Null if the invoice no longer exists.
+     * @return \Cake\Http\Response
      */
-    private function replay(string $invoiceId): ?Response
+    private function replay(string $invoiceId, User $user, DocumentsCounter $counter): Response
     {
         /** @var \Documents\Model\Table\InvoicesTable $Invoices */
         $Invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
-        if (!$Invoices->exists(['id' => $invoiceId])) {
-            return null;
+        if (!$Invoices->exists(['id' => $invoiceId, 'counter_id' => $counter->id, 'owner_id' => $user->company_id])) {
+            return $this->error(410, 'invoice_removed', 'The original invoice is no longer available.');
         }
 
         /** @var \Documents\Model\Table\InvoicesTaxConfirmationsTable $Confirmations */
         $Confirmations = TableRegistry::getTableLocator()->get('Documents.InvoicesTaxConfirmations');
         $confirmation = $Confirmations->findForInvoice($invoiceId);
+
+        if ($confirmation && !$confirmation->isConfirmed()) {
+            $confirmation = $Confirmations->signAndSend($invoiceId, (string)$user->id);
+            if (!$confirmation->isConfirmed()) {
+                return $this->pending($confirmation);
+            }
+        }
 
         return $this->pdfResponse($invoiceId, $confirmation?->zoi, $confirmation?->eor, 200)
             ->withHeader('Idempotent-Replayed', 'true');

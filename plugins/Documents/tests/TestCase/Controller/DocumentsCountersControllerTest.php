@@ -181,7 +181,9 @@ class DocumentsCountersControllerTest extends TestCase
             ->where(['owner_id' => COMPANY_FIRST])
             ->count();
 
-        $this->get('/documents/documents-counters/delete/1d53bc5b-de2d-4e85-b13b-81b39a97fc88');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/documents-counters/delete/1d53bc5b-de2d-4e85-b13b-81b39a97fc88');
         $this->assertRedirect(['controller' => 'DocumentsCounters', 'action' => 'index']);
 
         $countAfter = $DocumentsCounters->find()

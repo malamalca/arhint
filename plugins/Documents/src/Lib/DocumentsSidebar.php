@@ -63,11 +63,10 @@ class DocumentsSidebar
         ];
         $documents['items'] = [];
 
-        if (!$counters->isEmpty()) {
-            if (get_class($counters->first()) == DocumentsCounter::class) {
-                $documents['url']['controller'] = 'Documents';
-                $documents['url']['?']['counter'] = $counters->first()->id;
-            }
+        $first = $counters->first();
+        if ($first instanceof DocumentsCounter) {
+            $documents['url']['controller'] = $first->kind;
+            $documents['url']['?']['counter'] = $first->id;
         }
 
         ////////////////////////////////////////////////////////////////////////////////////////

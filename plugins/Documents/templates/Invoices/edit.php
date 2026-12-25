@@ -57,6 +57,10 @@ $documentEdit = [
                     ],
                 ],
             ],
+            'import_token' => [
+                'method' => 'hidden',
+                'parameters' => ['import_token', ['value' => $importToken ?? '']],
+            ],
             'referer' => [
                 'method' => 'control',
                 'parameters' => ['referer', [
@@ -189,7 +193,7 @@ $documentEdit = [
                 'parameters' => [
                     'field' => 'location', [
                         'label' => __d('documents', 'Location') . ':',
-                        'default' => $document->issuer->city,
+                        'default' => $document->issuer->city ?? '',
                     ],
                 ],
             ],
@@ -303,7 +307,7 @@ $clientBuyer = clientFields('buyer', 'Invoice') +
         'parameters' => [
             'field' => 'client-buyer-toggle', [
                 'type' => 'checkbox',
-                'checked' => $document->buyer->contact_id != $document->receiver->contact_id,
+                'checked' => ($document->buyer->contact_id ?? null) != ($document->receiver->contact_id ?? null),
                 'label' => ' ' . __d('documents', 'Use different client for buyer.'),
             ],
         ],
@@ -513,6 +517,7 @@ if ($counter->direction == 'issued' && ($document->isNew() || !empty($document->
 
 $this->Lil->insertIntoArray($documentEdit['form']['lines'], $paymentDetails, ['before' => 'fs_descript_start']);
 
+echo $this->Html->script('/Documents/js/invoiceRows');
 echo $this->Html->script('/Documents/js/invoiceEditTaxes');
 echo $this->Html->script('/Documents/js/invoiceEditItems');
 echo $this->Html->script('/Documents/js/invoiceEditClient');
@@ -527,7 +532,7 @@ echo $this->element('richtext_editor', ['fieldId' => 'invoice-descript']);
     // constants for scripts
     var itemsAutocompleteUrl = "<?= Router::url(['controller' => 'Items', 'action' => 'autocomplete']) ?>";
     var vatLevels = <?= json_encode($vatLevels ?? []) ?>;
-    var pmtDays = <?= (int)$counter->pmt_days ?>;
+    var pmtDays = <?= $counter->paymentDays() ?>;
 
     $(document).ready(function() {
         $('#invoice-inversed-tax').on('change', function () {
@@ -564,9 +569,9 @@ echo $this->element('richtext_editor', ['fieldId' => 'invoice-descript']);
 
         $("#invoice-dat-issue").change(function(dateText, inst) {
             let dateVal = $(this).val();
-            let dateF = new Date(dateVal);
+            let dateF = new Date(dateVal + 'T12:00:00');
 
-            dateF.setDate(dateF.getDate()+7);
+            dateF.setDate(dateF.getDate() + pmtDays);
 
             var day = ("0" + dateF.getDate()).slice(-2);
             var month = ("0" + (dateF.getMonth() + 1)).slice(-2);

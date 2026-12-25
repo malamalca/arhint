@@ -11,6 +11,7 @@ use Cake\Http\ServerRequest;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use Documents\Lib\DocumentAttachments;
 use Documents\Model\Entity\Document;
 use Documents\Model\Entity\Invoice;
 use Documents\Model\Entity\TravelOrder;
@@ -136,7 +137,7 @@ class EmailForm extends Form
                     }
 
                     $xmlName = $this->sanitizeAttachmentName((string)$doc->title) . '.eslog20.xml';
-                    $attachments[$xmlName] = [
+                    $attachments[DocumentAttachments::uniqueName($attachments, $xmlName)] = [
                         'data' => $xml,
                         'mimetype' => 'application/xml',
                     ];
@@ -165,7 +166,7 @@ class EmailForm extends Form
                     if ($attachment->filename === null || $attachment->filename === '') {
                         continue;
                     }
-                    $attachments[$attachment->filename] = [
+                    $attachments[DocumentAttachments::uniqueName($attachments, $attachment->filename)] = [
                         'file' => $attachment->getFilePath(),
                     ];
                 }

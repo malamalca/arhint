@@ -3,10 +3,13 @@ declare(strict_types=1);
 
 namespace Documents\Model\Table;
 
+use Cake\Database\Exception\QueryException;
 use Cake\I18n\DateTime;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
+use Cake\Utility\Text;
 use Documents\Model\Entity\ApiRequest;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -62,24 +65,28 @@ class ApiRequestsTable extends Table
      */
     public function claim(string $userId, string $key, string $hash): array
     {
-        $record = $this->newEmptyEntity();
-        $record->user_id = $userId;
-        $record->idempotency_key = $key;
-        $record->request_hash = $hash;
-
-        try {
-            if ($this->save($record)) {
-                return [self::CLAIMED, $record];
+        $conditions = ['user_id' => $userId, 'idempotency_key' => $key];
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $record = $this->newEmptyEntity();
+            $record->user_id = $userId;
+            $record->idempotency_key = $key;
+            $record->request_hash = $hash;
+            try {
+                if ($this->save($record)) {
+                    return [self::CLAIMED, $record];
+                }
+            } catch (Throwable $error) {
+                if (!$error instanceof QueryException || (int)($error->getPrevious()->errorInfo[1] ?? 0) !== 1062) {
+                    throw $error;
+                }
             }
-        } catch (Throwable $e) {
-            // lost a race against a parallel request with the same key; handled below
+            $existing = $this->find()->where($conditions)->first();
+            if ($existing) {
+                break;
+            }
         }
-
-        /** @var \Documents\Model\Entity\ApiRequest|null $existing */
-        $existing = $this->find()->where(['user_id' => $userId, 'idempotency_key' => $key])->first();
-        if (!$existing) {
-            // released between the failed insert and the lookup
-            return $this->claim($userId, $key, $hash);
+        if (!$existing instanceof ApiRequest) {
+            throw new RuntimeException('Unable to reserve the idempotency key.');
         }
 
         if ($existing->request_hash !== $hash) {
@@ -90,11 +97,19 @@ class ApiRequestsTable extends Table
         }
 
         if ($existing->modified !== null && $existing->modified->lessThan(new DateTime(self::STALE_AFTER))) {
-            // abandoned attempt, take it over
-            $existing->setDirty('modified', true);
-            $this->saveOrFail($existing);
+            // The row id is also the lease token. Fence off the previous worker.
+            $token = Text::uuid();
+            $now = new DateTime();
+            if (
+                $this->updateAll(['id' => $token, 'modified' => $now], [
+                'id' => $existing->id, 'modified' => $existing->modified, 'invoice_id IS' => null,
+                ]) === 1
+            ) {
+                $existing->id = $token;
+                $existing->modified = $now;
 
-            return [self::CLAIMED, $existing];
+                return [self::CLAIMED, $existing];
+            }
         }
 
         return [self::IN_PROGRESS, $existing];
@@ -109,7 +124,9 @@ class ApiRequestsTable extends Table
      */
     public function complete(ApiRequest $record, string $invoiceId): void
     {
-        $this->updateAll(['invoice_id' => $invoiceId], ['id' => $record->id]);
+        if ($this->updateAll(['invoice_id' => $invoiceId], ['id' => $record->id, 'invoice_id IS' => null]) !== 1) {
+            throw new RuntimeException('Invoice request lease lost.');
+        }
     }
 
     /**

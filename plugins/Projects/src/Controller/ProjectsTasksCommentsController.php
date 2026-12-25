@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace Projects\Controller;
 
-use App\Controller\AppController;
-use Cake\ORM\TableRegistry;
-
 /**
  * ProjectsTasksComments Controller
  *
@@ -26,11 +23,16 @@ class ProjectsTasksCommentsController extends AppController
             $taskComment = $this->ProjectsTasksComments->get($id, contain: []);
         } else {
             $taskComment = $this->ProjectsTasksComments->newEmptyEntity();
+            $taskComment->task_id = $this->getRequest()->getData('task_id');
+            $taskComment->user_id = $this->getCurrentUser()->id;
+            $taskComment->kind = $this->ProjectsTasksComments::KIND_TASK_COMMENT;
         }
         $this->Authorization->authorize($taskComment);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $taskComment = $this->ProjectsTasksComments->patchEntity($taskComment, $this->getRequest()->getData());
+            $taskComment = $this->ProjectsTasksComments->patchEntity($taskComment, $this->getRequest()->getData(), [
+                'fields' => ['descript'], 'associated' => [],
+            ]);
             if ($this->ProjectsTasksComments->save($taskComment)) {
                 $this->Flash->success(__d('projects', 'The projects tasks comment has been saved.'));
 
@@ -45,11 +47,7 @@ class ProjectsTasksCommentsController extends AppController
             $this->Flash->error(__d('projects', 'The projects tasks comment could not be saved. Please, try again.'));
         }
 
-        /** @var \App\Model\Table\UsersTable  $UsersTable */
-        $UsersTable = TableRegistry::getTableLocator()->get('App.Users');
-        $users = $UsersTable->fetchForCompany($this->getCurrentUser()->get('company_id'));
-
-        $this->set(compact('taskComment', 'users'));
+        $this->set(compact('taskComment'));
     }
 
     /**
@@ -61,6 +59,7 @@ class ProjectsTasksCommentsController extends AppController
      */
     public function delete(string $id)
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $projectsTasksComment = $this->ProjectsTasksComments->get($id);
         $this->Authorization->authorize($projectsTasksComment);
 

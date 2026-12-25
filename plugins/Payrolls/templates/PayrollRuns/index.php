@@ -48,3 +48,16 @@ echo $this->Lil->panels([
 
 echo '<style>.payroll-new{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}'
     . '.payroll-new .input-field{margin:0}</style>';
+
+echo $this->Form->create(null, ['type' => 'get', 'url' => ['action' => 'index']]);
+echo $this->Form->control('year', [
+    'type' => 'number',
+    'label' => __d('payrolls', 'Year'),
+    'value' => $this->getRequest()->getQuery('year'),
+]);
+echo $this->Form->button(__d('payrolls', 'Filter'));
+echo $this->Form->end();
+if ($this->Paginator->total() > 1) {
+    echo '<ul class="pagination">' . $this->Paginator->prev('‹') . $this->Paginator->numbers()
+        . $this->Paginator->next('›') . '</ul>';
+}

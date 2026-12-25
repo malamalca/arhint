@@ -1024,4 +1024,155 @@ class ProjectsAuthoritiesControllerTest extends TestCase
         $this->assertSame($submission->id, $conditions->parent_id);
         $this->assertSame('followup', $this->summary()['rows'][$id]['status']);
     }
+
+    /**
+     * A building permit from the menu item to its finality, with a payment and an open deadline in the calendar.
+     *
+     * @return void
+     */
+    public function testBuildingPermitLifecycle(): void
+    {
+        $this->getTableLocator()->get('Documents.Documents')->updateAll(['project_id' => self::PROJECT], ['id' => self::DOCUMENT]);
+        $url = '/projects/projects-authorities/edit-case?project=' . self::PROJECT . '&type=building_permit';
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseContains('Dodaj gradbeno dovoljenje');
+        $this->assertResponseContains('value="building_permit"');
+        $this->post($url, [
+            'type' => 'building_permit', 'contact_id' => COMPANY_FIRST, 'title' => 'UE Kranj',
+            'snapshot_hash' => $this->summary()['snapshotHash'],
+        ]);
+        $this->assertResponseCode(302);
+        $case = $this->getTableLocator()->get('Projects.ProjectsAuthorityCases')->find()->firstOrFail();
+        $this->assertSame('building_permit', $case->type);
+        $id = $case->id;
+        $status = fn(): string => $this->summary()['rows'][$id]['status'];
+        $events = $this->getTableLocator()->get('Projects.ProjectsAuthorityEvents');
+        $last = fn() => $events->find()->where(['case_id' => $id])->orderBy(['sequence' => 'DESC'])->firstOrFail();
+
+        // Events of the other procedure are neither offered nor accepted.
+        $this->get('/projects/projects-authorities/event/' . $id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('value="permit"');
+        $this->assertResponseNotContains('value="opinion"');
+        $this->postEvent($id, ['kind' => 'opinion', 'document_ids' => [self::DOCUMENT]]);
+        $this->assertResponseOk();
+        $this->assertSame(0, $events->find()->count());
+
+        $this->postEvent($id, ['kind' => 'submission']);
+        $this->assertSame('waiting', $status());
+        $this->post('/projects/projects-authorities/calendar/' . $id);
+        $this->postEvent($id, ['kind' => 'demand', 'date_due' => '2027-01-05', 'descript' => 'Plačilo KP']);
+        $demand = $last();
+        $this->assertNotNull($demand->parent_id);
+        $this->postEvent($id, ['kind' => 'request', 'date_due' => '2027-01-10', 'document_ids' => [self::DOCUMENT]]);
+        $request = $last();
+        $this->assertSame('supplement', $status());
+        $calendarDate = function () use ($id): ?string {
+            $link = $this->getTableLocator()->get('Projects.ProjectsAuthorityCalendarLinks')->find()
+                ->where(['case_id' => $id])->firstOrFail();
+
+            return $link->event_id ?
+                $this->getTableLocator()->get('Events')->get($link->event_id)->dat_start->format('Y-m-d') : null;
+        };
+        $this->assertSame('2027-01-05', $calendarDate());
+
+        $this->get('/projects/projects/view/' . self::PROJECT . '?tab=authorities');
+        $this->assertResponseOk();
+        $this->assertResponseContains('id="projects-authorities-building-permit"');
+        $this->assertResponseNotContains('id="projects-authorities"');
+        $this->assertResponseContains('Plačilo KP');
+        $this->assertResponseContains('Rok: 05.01.2027');
+        $this->assertResponseContains('Rok: 10.01.2027');
+
+        // The form suggests answering what is due first.
+        $this->get('/projects/projects-authorities/event/' . $id);
+        $this->assertResponseRegExp('/<option value="fulfilment" selected/');
+        $this->assertResponseRegExp('/<option value="' . $demand->id . '" selected/');
+        // A fulfilment cannot refer to the request for a supplement.
+        $this->postEvent($id, ['kind' => 'fulfilment', 'parent_id' => $request->id]);
+        $this->assertResponseOk();
+        $this->postEvent($id, ['kind' => 'fulfilment', 'parent_id' => $demand->id]);
+        $this->assertResponseCode(302);
+        $this->assertSame('2027-01-10', $calendarDate());
+        $this->postEvent($id, ['kind' => 'supplement', 'parent_id' => $request->id]);
+        $this->assertSame('waiting', $status());
+        $this->assertNull($calendarDate());
+
+        // A permit needs its document; finality is linked to it.
+        $this->postEvent($id, ['kind' => 'permit']);
+        $this->assertResponseOk();
+        $this->assertSame('waiting', $status());
+        $this->postEvent($id, ['kind' => 'permit', 'document_ids' => [self::DOCUMENT]]);
+        $permit = $last();
+        $this->assertSame('issued', $status());
+        $this->postEvent($id, ['kind' => 'final']);
+        $this->assertResponseCode(302);
+        $this->assertSame($permit->id, $last()->parent_id);
+        $this->assertSame('final', $status());
+        $this->get('/projects/projects/view/' . self::PROJECT . '?tab=authorities');
+        $this->assertResponseContains('Dovoljenje pravnomočno');
+        $this->get('/projects/projects-authorities/view/' . $id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('Gradbeno dovoljenje');
+    }
+
+    /**
+     * @return void
+     */
+    public function testPermitKeepsTheConfirmedReadinessAndHasItsOwnSection(): void
+    {
+        $this->getTableLocator()->get('Documents.Documents')->updateAll(['project_id' => self::PROJECT], ['id' => self::DOCUMENT]);
+        $opinion = $this->createCase('Elektro');
+        $this->postEvent($opinion, ['kind' => 'opinion', 'document_ids' => [self::DOCUMENT]]);
+        $this->review('ready');
+        $this->assertTrue($this->summary()['ready']);
+        $cases = $this->getTableLocator()->get('Projects.ProjectsAuthorityCases');
+        $permit = $cases->get($this->createCase('UE Kranj'));
+        $cases->saveOrFail($permit->set('type', 'use_permit'));
+        $this->postEvent($permit->id, ['kind' => 'submission']);
+        $this->assertResponseCode(302);
+        $this->assertTrue($this->summary()['ready']);
+        $this->review('revoke');
+        $this->review('ready');
+        $this->assertTrue($this->summary()['ready']);
+        foreach (['/projects/projects/view/' . self::PROJECT, '/projects/projects-authorities/index?project=' . self::PROJECT] as $url) {
+            $this->get($url);
+            $this->assertResponseOk();
+            $this->assertResponseContains('id="projects-authorities"');
+            $this->assertResponseContains('id="projects-authorities-use-permit"');
+            $this->assertSame(2, substr_count((string)$this->_response->getBody(), 'btn-add-authority-event"'));
+        }
+    }
+
+    /**
+     * @return void
+     */
+    public function testTypeOfACaseWithForeignHistoryCannotChange(): void
+    {
+        $this->getTableLocator()->get('Documents.Documents')->updateAll(['project_id' => self::PROJECT], ['id' => self::DOCUMENT]);
+        $id = $this->createCase('UE Kranj');
+        $cases = $this->getTableLocator()->get('Projects.ProjectsAuthorityCases');
+        $this->postEvent($id, ['kind' => 'submission']);
+        $change = function (string $type) use ($id): void {
+            $this->post('/projects/projects-authorities/edit-case/' . $id, [
+                'type' => $type, 'contact_id' => COMPANY_FIRST, 'title' => 'UE Kranj',
+                'snapshot_hash' => $this->summary()['snapshotHash'],
+            ]);
+        };
+        // A shared history can be moved, e.g. an application recorded before the types were introduced.
+        $change('building_permit');
+        $this->assertResponseCode(302);
+        $this->assertSame('building_permit', $cases->get($id)->type);
+        $change('opinion');
+        $this->assertResponseCode(302);
+        $this->postEvent($id, ['kind' => 'opinion', 'document_ids' => [self::DOCUMENT]]);
+        foreach (['building_permit', 'unknown'] as $type) {
+            $change($type);
+            $this->assertResponseOk();
+            $this->assertSame('opinion', $cases->get($id)->type);
+        }
+        $this->get('/projects/projects-authorities/edit-case?project=' . self::PROJECT . '&type=unknown');
+        $this->assertResponseCode(400);
+    }
 }

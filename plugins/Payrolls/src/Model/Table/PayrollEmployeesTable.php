@@ -113,6 +113,7 @@ class PayrollEmployeesTable extends Table
         $validator->allowEmptyString('meal_rate')->decimal('meal_rate')->greaterThanOrEqual('meal_rate', 0);
         $validator->allowEmptyString('commute_daily')->decimal('commute_daily')->greaterThanOrEqual('commute_daily', 0);
         $validator->allowEmptyString('commute_km')->decimal('commute_km')->greaterThanOrEqual('commute_km', 0);
+        $validator->boolean('full_winter_allowance');
         $validator->allowEmptyDate('date_start')->date('date_start');
         $validator->allowEmptyDate('date_end')->date('date_end');
         $validator->allowEmptyDate('service_start')->date('service_start');
@@ -137,6 +138,15 @@ class PayrollEmployeesTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
+        $rules->add(
+            fn($employee) => !$employee->date_start || !$employee->date_end
+                || $employee->date_start <= $employee->date_end,
+            'employmentDates',
+            [
+                'errorField' => 'date_end',
+                'message' => __d('payrolls', 'Employment cannot end before it starts.'),
+            ],
+        );
         $rules->addDelete(
             fn($entity) => !$this->PayrollSlips->exists(['employee_id' => $entity->id]),
             'hasSlips',

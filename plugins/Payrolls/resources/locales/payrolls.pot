@@ -123,7 +123,7 @@ msgstr ""
 msgid "The deductions exceed the pay."
 msgstr ""
 
-msgid "The tax-free limit of performance bonuses is not set (Payroll.rates.bonus_tax_free_cap); the whole bonus is taxed."
+msgid "The tax-free limit of performance bonuses is not set (Payrolls.rates.YYYY-MM-DD.bonus_tax_free_cap); the whole bonus is taxed."
 msgstr ""
 
 msgid "Salary"
@@ -601,5 +601,71 @@ msgid "Delete"
 msgstr ""
 
 msgid "Are you sure you want to delete this payroll?"
+msgstr ""
+
+msgid "Employment cannot end before it starts."
+msgstr ""
+
+msgid "Full winter allowance despite part-time work (statutory exception)"
+msgstr ""
+
+msgid "The bonus and any excess qualify for reporting as performance pay."
+msgstr ""
+
+msgid "Invalid payroll rates."
+msgstr ""
+
+msgid "There are no positive payments."
+msgstr ""
+
+msgid "Confirm eligibility for performance pay before export."
+msgstr ""
+
+msgid "Inconsistent payroll totals. Recalculate the payroll."
+msgstr ""
+
+msgid "Check payment order. Confirm earlier payments or reopen later bookings first."
+msgstr ""
+
+msgid "The payroll kind cannot be changed."
+msgstr ""
+
+msgid "Holiday hours exceed the monthly fund."
+msgstr ""
+
+msgid "Only booked payments due by today can be confirmed."
+msgstr ""
+
+msgid "A confirmed payment cannot be reopened."
+msgstr ""
+
+msgid "Check hours and reimbursement days for {0}."
+msgstr ""
+
+msgid "Check the title, monthly fund and holiday hours."
+msgstr ""
+
+msgid "Payment confirmed."
+msgstr ""
+
+msgid "Delete this employee?"
+msgstr ""
+
+msgid "Confirm payment"
+msgstr ""
+
+msgid "Confirm actual payment on {0}? This locks the payroll."
+msgstr ""
+
+msgid "Year"
+msgstr ""
+
+msgid "Filter"
+msgstr ""
+
+msgid "Salary covers employees in the month. Winter allowance includes former employees with an end date in the year."
+msgstr ""
+
+msgid "Remaining winter allowance exempt from contributions is {0} EUR. Confirm eligibility before treating any excess as performance pay."
 msgstr ""
 

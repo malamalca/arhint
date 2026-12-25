@@ -24,6 +24,7 @@ class CrmAIToolsEventsTest extends TestCase
         'plugin.Crm.ContactsAddresses',
         'plugin.Crm.ContactsAccounts',
         'plugin.Crm.ContactsSearchIndex',
+        'plugin.Crm.ContactsLogs',
     ];
 
     protected CrmAIToolsEvents $listener;
@@ -144,6 +145,11 @@ class CrmAIToolsEventsTest extends TestCase
         $this->assertIsArray($result);
         $this->assertNotEmpty($result);
         $this->assertEquals(COMPANY_FIRST, $result[0]->id);
+        $data = $result[0]->toAIArray();
+        $this->assertSame('info@arhim.si', $data['emails'][0]['email']);
+        foreach (['emails', 'phones', 'addresses'] as $field) {
+            $this->assertNotEmpty($data[$field][0]['id']);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -159,6 +165,18 @@ class CrmAIToolsEventsTest extends TestCase
         $contact = $event->getResult();
         $this->assertNotNull($contact);
         $this->assertEquals(COMPANY_FIRST, $contact->id);
+        $data = $contact->toAIArray();
+        foreach (['emails', 'phones', 'addresses', 'accounts'] as $field) {
+            $this->assertNotEmpty($data[$field][0]['id']);
+        }
+    }
+
+    public function testInvalidContactTypeDoesNotCreateCompany(): void
+    {
+        $args = ['kind' => 'X', 'title' => 'Invalid'];
+        $event = $this->makeEvent('Crm.create_contact', $args);
+        $this->listener->aiAssistantExecuteTool($event, 'Crm.create_contact', $args);
+        $this->assertArrayHasKey('error', $event->getResult());
     }
 
     public function testGetContactNotFound(): void
@@ -167,7 +185,7 @@ class CrmAIToolsEventsTest extends TestCase
         $event = $this->makeEvent('Crm.get_contact', $args);
         $this->listener->aiAssistantExecuteTool($event, 'Crm.get_contact', $args);
 
-        $this->assertNull($event->getResult());
+        $this->assertSame(['error' => 'Contact not found or access denied.'], $event->getResult());
     }
 
     // -------------------------------------------------------------------------

@@ -85,6 +85,10 @@ $counter_edit = [
                     ],
                 ],
             ],
+            'expected_counter' => [
+                'method' => 'hidden',
+                'parameters' => ['expected_counter', ['value' => $counter->counter]],
+            ],
             'counter' => [
                 'method' => 'control',
                 'parameters' => [

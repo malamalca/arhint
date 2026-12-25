@@ -26,7 +26,7 @@ switch ($task->status) {
 ?>
 
 <div class="panel-row task-row<?= $task->status === ProjectsFuncs::STATUS_CLOSED ? ' done' : '' ?>">
-    <div class="checkbox"><?= $this->Form->checkbox('ids[]', ['value' => $task->id, 'hiddenField' => false]); ?></div>
+    <div class="checkbox"><?= !$canEdit ? '' : $this->Form->checkbox('ids[]', ['value' => $task->id, 'hiddenField' => false]); ?></div>
     <div class="status"><?= $this->Html->image('/projects/img/' . $taskImage, ['class' => $taskImageClass]) ?></div>
     <div class="title"><?= $this->Html->link(
         $task->title,

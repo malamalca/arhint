@@ -8,6 +8,7 @@ use Cake\Http\ServerRequest;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
 use Documents\Form\InvoiceImportForm;
+use Documents\Lib\InvoiceImports;
 use Documents\Lib\PdfInvoiceImport;
 use Laminas\Diactoros\UploadedFile;
 use const UPLOAD_ERR_OK;
@@ -33,7 +34,7 @@ class InvoiceImportFormTest extends TestCase
     /**
      * Counter owned by COMPANY_FIRST (the admin user's company).
      */
-    private const COUNTER_ID = '1d53bc5b-de2d-4e85-b13b-81b39a97fc90';
+    private const COUNTER_ID = '1d53bc5b-de2d-4e85-b13b-81b39a97fc89';
 
     /**
      * @var string Path to a throwaway PDF used as the upload source.
@@ -43,6 +44,12 @@ class InvoiceImportFormTest extends TestCase
     public function setUp(): void
     {
         parent::setUp();
+        // These unit tests run without the HTTP application and use real plugin fixtures.
+        $this->loadPlugins([
+            'Crm' => ['routes' => false, 'bootstrap' => false],
+        ]);
+        TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->updateAll(['owner_id' => COMPANY_FIRST], ['id' => self::COUNTER_ID]);
         // Unique per test: the UploadedFile stream stays open for the test's lifetime, which on
         // Windows would otherwise lock a shared path and break sibling tests.
         $this->pdfPath = TMP . 'invoice_import_form_test_' . uniqid() . '.pdf';
@@ -122,11 +129,11 @@ class InvoiceImportFormTest extends TestCase
 
         $this->assertTrue($result);
         $this->assertNull($form->aiError);
-        $stored = $request->getSession()->read('ImportEslogData');
+        $stored = $request->getSession()->read('InvoiceImports.' . $form->importToken . '.data');
         $this->assertIsArray($stored);
         $this->assertSame('TEST-2025-001', $stored['invoice']['no']);
         // XML uploads are not attached.
-        $this->assertNull($request->getSession()->read('ImportPdfAttachment'));
+        $this->assertNull($request->getSession()->read('InvoiceImports.' . $form->importToken . '.pdf'));
     }
 
     /**
@@ -146,7 +153,7 @@ class InvoiceImportFormTest extends TestCase
 
         $this->assertTrue($result, 'Execute should succeed for a well-formed converted invoice');
         $this->assertNull($form->aiError);
-        $stored = $request->getSession()->read('ImportEslogData');
+        $stored = $request->getSession()->read('InvoiceImports.' . $form->importToken . '.data');
         $this->assertIsArray($stored);
         $this->assertSame('TEST-2025-001', $stored['invoice']['no']);
         $this->assertSame('Web development project', $stored['invoice']['title']);
@@ -155,7 +162,7 @@ class InvoiceImportFormTest extends TestCase
         $this->assertSame('SI98765432', $form->missingClientInfo['tax_no']);
 
         // The original PDF is stashed for attachment after the invoice is saved.
-        $attachment = $request->getSession()->read('ImportPdfAttachment');
+        $attachment = $request->getSession()->read('InvoiceImports.' . $form->importToken . '.pdf');
         $this->assertIsArray($attachment);
         $this->assertSame('invoice.pdf', $attachment['name']);
         $this->assertFileExists($attachment['path']);
@@ -163,22 +170,23 @@ class InvoiceImportFormTest extends TestCase
     }
 
     /**
-     * Importing an XML clears any pending PDF attachment left over from a previous import.
+     * Each tab retains its own attachment.
      *
      * @return void
      */
-    public function testXmlImportClearsStalePdfAttachment(): void
+    public function testIndependentXmlImportLeavesOtherPdfAlone(): void
     {
         $xmlPath = dirname(__DIR__) . DS . 'Controller' . DS . 'data' . DS . 'testInvoice_eslog20.xml';
         $request = $this->buildRequest($xmlPath, 'invoice.xml');
-        $request->getSession()->write('ImportPdfAttachment', ['path' => 'stale', 'name' => 'old.pdf']);
+        $request->getSession()->write('InvoiceImports.previous', ['expires' => time() + 60, 'pdf' => ['name' => 'old.pdf']]);
 
         $assistant = $this->createMock(AIAssistant::class);
         $assistant->expects($this->never())->method('complete');
         $form = new InvoiceImportForm($request, new PdfInvoiceImport($assistant));
 
         $this->assertTrue($form->execute($request->getData()));
-        $this->assertNull($request->getSession()->read('ImportPdfAttachment'));
+        $this->assertSame('old.pdf', $request->getSession()->read('InvoiceImports.previous.pdf.name'));
+        $this->assertNull($request->getSession()->read('InvoiceImports.' . $form->importToken . '.pdf'));
     }
 
     /**
@@ -195,7 +203,7 @@ class InvoiceImportFormTest extends TestCase
 
         $this->assertFalse($result);
         $this->assertNotNull($form->aiError);
-        $this->assertNull($request->getSession()->read('ImportEslogData'));
+        $this->assertNull($request->getSession()->read('InvoiceImports.' . $form->importToken . '.data'));
     }
 
     /**
@@ -224,7 +232,8 @@ class InvoiceImportFormTest extends TestCase
      */
     public function testExecuteRejectsForeignCounter(): void
     {
-        // Counter 1d53bc...fc89 is owned by a different company.
+        TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->updateAll(['owner_id' => '7d5c7465-9487-4203-ae67-ddb191c42816'], ['id' => self::COUNTER_ID]);
         $request = $this->buildPdfRequest('1d53bc5b-de2d-4e85-b13b-81b39a97fc89');
         $assistant = $this->createMock(AIAssistant::class);
         $assistant->expects($this->never())->method('complete');
@@ -233,5 +242,32 @@ class InvoiceImportFormTest extends TestCase
         $result = $form->execute($request->getData());
 
         $this->assertFalse($result);
+    }
+
+    public function testPendingImportsAreScopedAndExpireSeparately(): void
+    {
+        $request = $this->buildRequest($this->pdfPath, 'test.pdf');
+        $imports = new InvoiceImports($request);
+        $one = $imports->stage(self::COUNTER_ID, ['title' => 'A']);
+        $two = $imports->stage(self::COUNTER_ID, ['title' => 'B']);
+        $this->assertNull($imports->read($one, 'wrong-counter'));
+        $this->assertSame('A', $imports->read($one, self::COUNTER_ID)['data']['title']);
+        $request->getSession()->write('InvoiceImports.' . $one . '.expires', time() - 1);
+        $this->assertNull($imports->read($one, self::COUNTER_ID));
+        $this->assertSame('B', $imports->read($two, self::COUNTER_ID)['data']['title']);
+        $imports->discard($two);
+        $this->assertNull($imports->read($two, self::COUNTER_ID));
+    }
+
+    public function testReceivedImportLooksUpTheSupplier(): void
+    {
+        $counterId = '1d53bc5b-de2d-4e85-b13b-81b39a97fc88';
+        $path = dirname(__DIR__) . '/Controller/data/testInvoice_eslog20.xml';
+        $request = $this->buildRequest($path, 'invoice.xml', $counterId);
+        $form = new InvoiceImportForm($request);
+        $this->assertTrue($form->execute($request->getData()));
+        // The supplier exists, but the buyer tax number is deliberately absent from the fixture.
+        $this->assertTrue($form->clientExists);
+        $this->assertSame([], $form->missingClientInfo);
     }
 }

@@ -104,7 +104,9 @@ class AppEvents implements EventListenerInterface
             if (!empty($this->attachments)) {
                 $AttachmentsTable = TableRegistry::getTableLocator()->get('Attachments');
 
-                foreach ($this->attachments as $attch) {
+                $uploads = $this->attachments;
+                $this->attachments = null;
+                foreach ($uploads as $attch) {
                     if (
                         isset($attch['filename']) &&
                         ($attch['filename'] instanceof UploadedFile) &&
@@ -113,19 +115,15 @@ class AppEvents implements EventListenerInterface
                         $attachment = $AttachmentsTable->newEntity(
                             array_merge($attch, ['foreign_id' => $entity->get('id')]),
                         );
-                        $savedAttachment = $AttachmentsTable->save(
+                        $savedAttachment = $AttachmentsTable->saveOrFail(
                             $attachment,
                             ['uploadedFilename' => [
                                 (string)$attch['filename']->getClientFilename() => $attch['filename'],
                             ]],
                         );
-                        if ($savedAttachment) {
-                            $savedAttachmentIds[] = (string)$savedAttachment->get('id');
-                        }
+                        $savedAttachmentIds[] = (string)$savedAttachment->get('id');
                     }
                 }
-
-                $this->attachments = null;
             }
 
             // Queue AI summaries for new documents and their attachments.

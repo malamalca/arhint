@@ -244,6 +244,7 @@ final class TravelSettlement
                 $limit = self::allowance($seconds, $destination, (bool)$expense->breakfast, $rate);
                 if (
                     $offset < 0 || $seconds <= 0 || $offset % 86400 !== 0 || isset($periods[$time])
+                    || ($expense->end_time && $expense->end_time->getTimestamp() !== $time + $seconds)
                     || (float)$expense->quantity !== 1.0 || $limit === null
                     || $expense->start_time?->format('Y') < ($destination === 'Slovenija' ? 2023 : 2026)
                 ) {

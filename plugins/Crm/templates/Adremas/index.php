@@ -67,7 +67,11 @@ foreach ($adremas as $adrema) {
         'created' => (string)$adrema->created,
         'actions' => !$this->getCurrentUser()->hasRole('editor') ? '' : [
             'parameters' => ['class' => 'right-align nowrap'],
-            'html' => $this->Lil->editLink($adrema->id) . ' ' . $this->Lil->deleteLink($adrema->id),
+            'html' => $this->Lil->editLink($adrema->id) . ' ' . $this->Form->postLink(
+                __d('crm', 'Delete'),
+                ['action' => 'delete', $adrema->id],
+                ['confirm' => __('Are you sure you want to delete this item?')],
+            ),
         ],
     ];
 }

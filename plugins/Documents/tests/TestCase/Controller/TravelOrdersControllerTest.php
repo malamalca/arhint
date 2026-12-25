@@ -463,6 +463,7 @@ class TravelOrdersControllerTest extends TestCase
 
         $data = [
             'id' => self::TRAVEL_ORDER_ID,
+            'revision' => 0,
             'owner_id' => COMPANY_FIRST,
             'counter_id' => self::COUNTER_ID,
             'doc_type' => 'TO',
@@ -507,7 +508,9 @@ class TravelOrdersControllerTest extends TestCase
     {
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/travel-orders/delete/' . self::TRAVEL_ORDER_ID);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/travel-orders/delete/' . self::TRAVEL_ORDER_ID);
         $this->assertResponseCode(403);
         $this->assertTrue($this->fetchTable('Documents.TravelOrders')->exists(['id' => self::TRAVEL_ORDER_ID]));
     }
@@ -653,5 +656,32 @@ class TravelOrdersControllerTest extends TestCase
         $table->saveOrFail($order);
 
         $this->assertSame($headerId, $table->get($order->id)->tpl_header_id);
+    }
+
+    public function testStaleEditCannotOverwriteNewerRevision(): void
+    {
+        $this->login(USER_ADMIN);
+        $orders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
+        $revision = $orders->get(self::TRAVEL_ORDER_ID)->revision;
+        $orders->updateAll(['revision' => $revision + 1, 'title' => 'Newer'], ['id' => self::TRAVEL_ORDER_ID]);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/travel-orders/edit/' . self::TRAVEL_ORDER_ID . '?counter=' . self::COUNTER_ID, [
+            'title' => 'Stale', 'revision' => $revision,
+        ]);
+        $this->assertRedirect(['action' => 'edit', self::TRAVEL_ORDER_ID]);
+        $this->assertSame('Newer', $orders->get(self::TRAVEL_ORDER_ID)->title);
+    }
+
+    public function testScopedCountsAndDatesUseTheSameVisibleOrders(): void
+    {
+        $orders = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
+        $visible = $orders->find()->where(['TravelOrders.id' => self::DRAFT_ORDER_ID]);
+        $order = $orders->get(self::DRAFT_ORDER_ID);
+        $counts = $orders->statusCounts(['counter_id' => self::COUNTER_ID], clone $visible);
+        $span = $orders->maxSpan(self::COUNTER_ID, clone $visible);
+        $this->assertSame([$order->status => 1], $counts);
+        $this->assertEquals($order->dat_task, $span['start']);
+        $this->assertEquals($order->dat_task, $span['end']);
     }
 }

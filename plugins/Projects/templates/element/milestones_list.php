@@ -12,6 +12,7 @@ $currentMs = $this->getRequest()->getQuery('ms', 'open');
     'type' => 'post',
     'url' => ['controller' => 'ProjectsMilestones', 'action' => 'bulk'],
 ]) ?>
+<?php $this->Form->unlockField('ids')->unlockField('action'); ?>
 <?= $this->Form->hidden('redirect', ['value' => Router::url(null, true)]) ?>
 <div id="panel-filter">
     <div class="checkbox"><input type="checkbox" id="select-all-milestones" /></div>
@@ -44,11 +45,12 @@ $currentMs = $this->getRequest()->getQuery('ms', 'open');
 </div>
 <div id="panel-list">
 <?php foreach ($milestones as $milestone) :
+    $canEdit = $this->getCurrentUser()->can('edit', $milestone);
     $completedPercent = $milestone->tasks_done + $milestone->tasks_open > 0 ?
         round($milestone->tasks_done / ($milestone->tasks_done + $milestone->tasks_open), 2) * 100 : 0;
     ?>
     <div class="panel-row<?= $milestone->date_complete ? ' done' : '' ?>">
-        <div class="checkbox"><?= $this->Form->checkbox('ids[]', ['value' => $milestone->id, 'hiddenField' => false]) ?></div>
+        <div class="checkbox"><?= !$canEdit ? '' : $this->Form->checkbox('ids[]', ['value' => $milestone->id, 'hiddenField' => false]) ?></div>
         <div class="title">
             <?= $this->Html->link(h($milestone->title), [
                 'controller' => 'ProjectsTasks',
@@ -89,7 +91,7 @@ $currentMs = $this->getRequest()->getQuery('ms', 'open');
             </div>
             <div class="actions">
                 <?php
-                if ($this->getCurrentUser()->can('edit', $milestone)) {
+                if ($canEdit) {
                     if (!$milestone->date_complete) {
                         echo $this->Html->link(
                             __d('projects', 'Add Task'),
@@ -102,7 +104,7 @@ $currentMs = $this->getRequest()->getQuery('ms', 'open');
                                     'redirect' => Router::url(),
                                 ],
                             ],
-                            ['class' => 'btn-small text btn-add-task', 'onclick' => 'popup(); return false;'],
+                            ['class' => 'btn-small text btn-add-task'],
                         );
                         echo $this->Html->link(
                             __d('projects', 'Edit'),
@@ -114,24 +116,24 @@ $currentMs = $this->getRequest()->getQuery('ms', 'open');
                             ],
                             ['class' => 'btn-small text btn-edit-milestone'],
                         );
-                        echo $this->Html->link(
+                        echo $this->Form->postLink(
                             __d('projects', 'Close'),
                             [
                                 'controller' => 'ProjectsMilestones',
                                 'action' => 'close',
                                 $milestone->id,
                             ],
-                            ['class' => 'btn-small text', 'confirm' => __d('projects', 'Are you sure?')],
+                            ['block' => 'milestoneActions', 'class' => 'btn-small text', 'confirm' => __d('projects', 'Are you sure?')],
                         );
                     } else {
-                        echo $this->Html->link(
+                        echo $this->Form->postLink(
                             __d('projects', 'Reopen'),
                             [
                                 'controller' => 'ProjectsMilestones',
                                 'action' => 'reopen',
                                 $milestone->id,
                             ],
-                            ['class' => 'btn-small text'],
+                            ['block' => 'milestoneActions', 'class' => 'btn-small text'],
                         );
                     }
                 }
@@ -142,6 +144,7 @@ $currentMs = $this->getRequest()->getQuery('ms', 'open');
 <?php endforeach; ?>
 </div>
 <?= $this->Form->end() ?>
+<?= $this->fetch('milestoneActions') ?>
 <script type="text/javascript">
     document.addEventListener("DOMContentLoaded", function() {
         function updateMilestonesActions() {

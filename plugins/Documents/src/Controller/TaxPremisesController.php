@@ -82,7 +82,7 @@ class TaxPremisesController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
 
         $taxPremise = $this->TaxPremises->get($id);
         $this->Authorization->authorize($taxPremise);

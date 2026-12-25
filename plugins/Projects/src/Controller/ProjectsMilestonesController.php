@@ -57,7 +57,9 @@ class ProjectsMilestonesController extends AppController
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
             $requestData = $this->getRequest()->getData();
 
-            $projectsMilestone = $this->ProjectsMilestones->patchEntity($projectsMilestone, $requestData);
+            $projectsMilestone = $this->ProjectsMilestones->patchEntity($projectsMilestone, $requestData, [
+                'fields' => ['title', 'date_due'], 'associated' => [],
+            ]);
             if ($this->ProjectsMilestones->save($projectsMilestone)) {
                 $this->Flash->success(__d('projects', 'The projects milestone has been saved.'));
 
@@ -67,7 +69,7 @@ class ProjectsMilestonesController extends AppController
                         'controller' => 'Projects',
                         'action' => 'view',
                         $projectsMilestone->project_id,
-                        '?' => ['tab' => 'logs'],
+                        '?' => ['tab' => 'milestones'],
                     ],
                 );
 
@@ -92,14 +94,14 @@ class ProjectsMilestonesController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $projectsMilestone = $this->ProjectsMilestones->get($id);
         $this->Authorization->Authorize($projectsMilestone);
 
         if ($this->ProjectsMilestones->delete($projectsMilestone)) {
             $this->Flash->success(__d('projects', 'The projects milestone has been deleted.'));
         } else {
-            $this->Flash->error(__d('projects', 'The projects milestone could not be deleted. Please, try again.'));
+            $this->Flash->error(__d('projects', 'Move the tasks to another milestone before deleting this milestone.'));
         }
 
         return $this->redirect([
@@ -119,7 +121,7 @@ class ProjectsMilestonesController extends AppController
      */
     public function close(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post']);
         $projectsMilestone = $this->ProjectsMilestones->get($id);
         $this->Authorization->Authorize($projectsMilestone, 'edit');
 
@@ -148,7 +150,7 @@ class ProjectsMilestonesController extends AppController
      */
     public function reopen(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post']);
         $projectsMilestone = $this->ProjectsMilestones->get($id);
         $this->Authorization->Authorize($projectsMilestone, 'edit');
 
@@ -181,33 +183,31 @@ class ProjectsMilestonesController extends AppController
 
         $action = $this->getRequest()->getData('action');
         $ids = (array)$this->getRequest()->getData('ids');
+        $redirect = $this->getRequest()->getData('redirect') ?? ['controller' => 'Projects', 'action' => 'index'];
 
         if (!in_array($action, ['done', 'delete'], true) || empty($ids)) {
             $this->Authorization->skipAuthorization();
             $this->Flash->error(__d('projects', 'Invalid bulk action or no milestones selected.'));
 
-            return $this->redirect($this->getRequest()->getData('redirect') ?? ['action' => 'index']);
+            return $this->redirect($redirect);
         }
 
-        $milestones = $this->ProjectsMilestones->find()
-            ->where(['id IN' => $ids])
-            ->all();
+        $bulkCount = $this->applyBulk(
+            $this->ProjectsMilestones,
+            $ids,
+            $action === 'delete' ? 'delete' : 'edit',
+            function ($milestone) use ($action): ?bool {
+                if ($action === 'delete') {
+                    return $this->ProjectsMilestones->delete($milestone);
+                }
+                if ($milestone->date_complete) {
+                    return null;
+                }
+                $milestone->date_complete = Date::today();
 
-        $bulkCount = 0;
-        foreach ($milestones as $milestone) {
-            if ($action === 'delete') {
-                $this->Authorization->authorize($milestone, 'delete');
-                if ($this->ProjectsMilestones->delete($milestone)) {
-                    $bulkCount++;
-                }
-            } else {
-                $this->Authorization->authorize($milestone, 'edit');
-                $milestone->date_complete = new Date();
-                if ($this->ProjectsMilestones->save($milestone)) {
-                    $bulkCount++;
-                }
-            }
-        }
+                return (bool)$this->ProjectsMilestones->save($milestone);
+            },
+        );
 
         if ($bulkCount > 0) {
             $this->Flash->success(__d('projects', '{0} milestones have been modified or deleted.', $bulkCount));
@@ -215,6 +215,6 @@ class ProjectsMilestonesController extends AppController
             $this->Flash->error(__d('projects', 'No milestones have been updated. Please, try again.'));
         }
 
-        return $this->redirect($this->getRequest()->getData('redirect') ?? ['action' => 'index']);
+        return $this->redirect($redirect);
     }
 }

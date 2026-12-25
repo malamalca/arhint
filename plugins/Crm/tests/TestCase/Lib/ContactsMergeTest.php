@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace Crm\Test\TestCase\Lib;
 
+use Cake\Console\ConsoleIo;
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
+use Crm\Command\CrmCommand;
 use Crm\Lib\ContactsMerge;
 use Crm\Model\Table\ContactsTable;
 use RuntimeException;
@@ -253,6 +255,31 @@ class ContactsMergeTest extends TestCase
 
         $this->assertTrue($this->Contacts->exists(['id' => self::REMOVE]));
         $this->assertEquals([self::REMOVE], $this->column('contacts_logs', 'contact_id', ['id' => 'l-r1']));
+    }
+
+    public function testConsoleMergeAndGroupRollback(): void
+    {
+        $this->Contacts->updateAll(['tax_no' => 'SAME'], ['id IN' => [self::KEEP, self::REMOVE]]);
+        $this->insert('contacts', [
+            'id' => 'third', 'owner_id' => COMPANY_FIRST, 'kind' => 'T', 'title' => 'Third', 'tax_no' => 'SAME',
+        ]);
+        $this->insert('contacts_logs', ['id' => 'moved', 'contact_id' => self::REMOVE, 'kind' => 'N']);
+        foreach ([self::KEEP, 'third'] as $i => $id) {
+            $this->insert('contacts_accounts', [
+                'id' => 'account-' . $i, 'contact_id' => $id, 'kind' => 'B', 'iban' => 'SI56' . $i,
+            ]);
+        }
+        $io = $this->createStub(ConsoleIo::class);
+        $io->method('askChoice')->willReturn('0', 'Y', '0', 'Y');
+        $command = new CrmCommand();
+        $this->assertSame(1, $command->findDuplicates($io));
+        $this->assertTrue($this->Contacts->exists(['id' => self::REMOVE]));
+        $this->assertSame([self::REMOVE], $this->column('contacts_logs', 'contact_id', ['id' => 'moved']));
+        $this->Contacts->ContactsAccounts->updateAll(['kind' => 'P'], ['contact_id' => 'third']);
+        $this->assertSame(0, $command->findDuplicates($io));
+        $this->assertSame([self::KEEP], $this->column('contacts_logs', 'contact_id', ['id' => 'moved']));
+        $this->assertCount(2, $this->column('contacts_accounts', 'id', ['contact_id' => self::KEEP]));
+        $this->assertFalse($this->Contacts->exists(['id IN' => [self::REMOVE, 'third']]));
     }
 
     /**

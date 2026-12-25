@@ -58,10 +58,11 @@ if ($contactsLogs->count() > 0) {
                 sprintf(
                     '<div class="logs-header"><span class="log-kind" style="display: block; float: left;">%3$s</span>%2$s %1$s</div>',
                     $this->Time->i18nFormat($log->created),
-                    $this->getCurrentUser()->hasRole('admin') || ($this->getCurrentUser()->id == $log->user_id) ?
-                        $this->Html->link(
+                    $this->getCurrentUser()->can('edit', $log) ?
+                        $this->Form->postLink(
                             __d('crm', 'delete'),
-                            ['controller' => 'ContactsLogs', 'action' => 'delete', $log->id]
+                            ['controller' => 'ContactsLogs', 'action' => 'delete', $log->id],
+                            ['confirm' => __('Are you sure you want to delete this item?')]
                         ) . ' ' .
                         $this->Html->link(
                             __d('crm', 'edit'),

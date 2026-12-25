@@ -100,7 +100,7 @@ class PayrollMcpEventsTest extends TestCase
         foreach (
             [
                 'list_payroll_runs', 'get_payroll_run', 'list_payroll_employees', 'get_payroll_employee',
-                'create_payroll_run',
+                'create_payroll_run', 'confirm_payroll_payment',
                 'update_payroll_run', 'update_payslip', 'recalculate_payroll_run', 'book_payroll_run',
                 'reopen_payroll_run', 'delete_payroll_run', 'save_payroll_employee', 'delete_payroll_employee',
             ] as $name
@@ -307,14 +307,23 @@ class PayrollMcpEventsTest extends TestCase
         $badHours = $this->callTool('update_payroll_run', ['id' => $id, 'fund_hours' => 'many', 'dry_run' => false]);
         $this->assertTrue($badHours['error'], $badHours['text']);
 
+        $zero = $this->callTool('update_payroll_run', ['id' => $id, 'fund_hours' => 0, 'dry_run' => false]);
+        $this->assertTrue($zero['error']);
+        $refused = $this->callTool('confirm_payroll_payment', ['id' => $id, 'dry_run' => false]);
+        $this->assertTrue($refused['error']);
+
         $updated = $this->callTool('update_payroll_run', [
-            'id' => $id, 'payment_reference' => ' SI00 2510 ', 'fund_hours' => 160, 'dry_run' => false,
+            'id' => $id, 'payment_reference' => ' SI00 2510 ', 'fund_hours' => 176, 'dry_run' => false,
         ]);
         $this->assertFalse($updated['error'], $updated['text']);
         $this->assertSame('SI00 2510', $updated['data']['result']['payment_reference']);
         $run = TableRegistry::getTableLocator()->get('Payrolls.PayrollRuns')->get($id);
         $this->assertSame('SI00 2510', $run->get('payment_reference'));
-        $this->assertEquals(160, $run->get('fund_hours'));
+        $this->assertEquals(176, $run->get('fund_hours'));
+        $slip = TableRegistry::getTableLocator()->get('Payrolls.PayrollSlips')->find()
+            ->where(['payroll_run_id' => $id, 'employee_id' => PAYROLL_EMPLOYEE_1])->firstOrFail();
+        $this->assertEquals(176, $slip->resultData()['input']['fund_hours']);
+        $this->assertLessThan(2068, (float)$slip->gross);
     }
 
     public function testCreateRefusesInvalidMonth(): void

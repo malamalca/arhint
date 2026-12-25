@@ -7,6 +7,8 @@ use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use InvalidArgumentException;
 use Projects\Lib\KnowledgeBase\KbCalendar;
+use Projects\Lib\KnowledgeBase\KbService;
+use Projects\Lib\KnowledgeBase\StaleKnowledgeBaseException;
 use Projects\Model\Entity\Project;
 
 class ProjectsKnowledgeController extends AppController
@@ -49,6 +51,31 @@ class ProjectsKnowledgeController extends AppController
         }
 
         return $this->json(['linked' => !$remove]);
+    }
+
+    /**
+     * Close an open warning, deadline or question. POST only.
+     *
+     * @param string|null $projectId Project id.
+     * @return \Cake\Http\Response|null
+     */
+    public function resolve(?string $projectId = null): ?Response
+    {
+        $this->request->allowMethod('post');
+        $project = $this->loadProject($projectId);
+
+        try {
+            (new KbService())->resolve(
+                $project,
+                (string)$this->request->getData('item_id'),
+                (string)$this->getCurrentUser()->get('id'),
+            );
+            $this->Flash->success(__d('projects', 'The item has been closed.'));
+        } catch (InvalidArgumentException | StaleKnowledgeBaseException) {
+            $this->Flash->error(__d('projects', 'The item could not be closed. It may have been changed meanwhile.'));
+        }
+
+        return $this->redirect(['controller' => 'Projects', 'action' => 'view', $project->id]);
     }
 
     /**

@@ -13,9 +13,12 @@ use Cake\ORM\TableRegistry;
 use Cake\Utility\Text;
 use Cake\Validation\Validator;
 use Documents\Lib\EslogImport;
+use Documents\Lib\InvoiceImports;
 use Documents\Lib\PdfInvoiceImport;
+use Documents\Model\Table\DocumentsClientsTable;
 use DOMDocument;
 use Laminas\Diactoros\UploadedFile;
+use LogicException;
 
 /**
  * InvoiceImportForm - Single entry point for importing invoices from a file.
@@ -31,6 +34,9 @@ class InvoiceImportForm extends Form
      * @var \Cake\Http\ServerRequest
      */
     protected ServerRequest $request;
+    public string $importToken = '';
+    public ?array $pdf = null;
+    private string $direction = '';
 
     /**
      * @var array<string, mixed>|null Parsed data from last execute attempt.
@@ -134,7 +140,15 @@ class InvoiceImportForm extends Form
         /** @var \App\Model\Entity\User $identity */
         $ownerId = (string)$identity->company_id;
 
-        return $CountersTable->isOwnedBy($counterId, $ownerId);
+        $counter = $CountersTable->find()->where([
+            'id' => $counterId, 'owner_id' => $ownerId, 'active' => true,
+        ])->first();
+        if (!$counter || strcasecmp((string)$counter->kind, 'Invoices') !== 0) {
+            return false;
+        }
+        $this->direction = $counter->direction;
+
+        return true;
     }
 
     /**
@@ -268,11 +282,8 @@ class InvoiceImportForm extends Form
     {
         $this->aiError = null;
 
-        // Reset any pending attachment from a previous (possibly abandoned) import; the PDF path
-        // re-stashes it below, the XML path intentionally leaves it cleared.
-        $this->request->getSession()->delete('ImportPdfAttachment');
-
-        /** @var mixed $uploadedFile */
+        $this->pdf = null;
+        $this->importToken = '';
         $uploadedFile = $this->request->getData('import_file');
         if (empty($uploadedFile)) {
             return false;
@@ -291,11 +302,19 @@ class InvoiceImportForm extends Form
 
         $filename = $this->getFileName($uploadedFile) ?: 'invoice';
 
-        if ($this->isPdf($filename, $content)) {
-            return $this->executePdf($content, $filename);
+        $ok = $this->isPdf($filename, $content)
+            ? $this->executePdf($content, $filename)
+            : $this->processEslogXml($content);
+        if (!$ok || !$this->parsedData) {
+            return false;
         }
+        $this->importToken = (new InvoiceImports($this->request))->stage(
+            $data['counter_id'],
+            $this->parsedData,
+            $this->pdf,
+        );
 
-        return $this->processEslogXml($content);
+        return true;
     }
 
     /**
@@ -331,9 +350,7 @@ class InvoiceImportForm extends Form
         }
 
         // Stash the original PDF so it can be attached to the invoice once it is saved.
-        $this->storePdfForAttachment($pdfContent, $filename);
-
-        return true;
+        return $this->storePdfForAttachment($pdfContent, $filename);
     }
 
     /**
@@ -367,50 +384,26 @@ class InvoiceImportForm extends Form
 
         $this->parsedData = $parsedData;
 
-        // Check if client exists by tax number from the receiver/buyer
-        /** @var array<string, mixed> $receiver */
-        $receiver = $parsedData['receiver'] ?? [];
-        /** @var array<string, mixed> $buyer */
-        $buyer = $parsedData['buyer'] ?? [];
-        $receiverTaxNo = $receiver['tax_no'] ?? '';
-        $buyerTaxNo = $buyer['tax_no'] ?? '';
-        $taxNo = is_string($receiverTaxNo) ? $receiverTaxNo : (is_string($buyerTaxNo) ? $buyerTaxNo : null);
         $this->clientExists = true;
         $this->missingClientInfo = [];
-
-        if (!empty($taxNo)) {
-            // tax_no is unique per owner (see ContactsTable uniqueTax rule), so the
-            // lookup must be scoped to the current company to avoid matching another
-            // tenant's contact.
-            $identity = $this->request->getAttribute('identity');
-            /** @var \App\Model\Entity\User|null $identity */
-            $ownerId = $identity !== null ? (string)$identity->company_id : '';
-
-            /** @var \Crm\Model\Table\ContactsTable $ContactsTable */
-            $ContactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
-            $existingContact = $ContactsTable->find()
-                ->where([
-                    'Contacts.owner_id' => $ownerId,
-                    'Contacts.tax_no' => $taxNo,
-                ])
-                ->first();
-
-            if (empty($existingContact)) {
-                $this->clientExists = false;
-                $receiverTitle = is_string($receiver['title'] ?? '') ? $receiver['title'] : '';
-                $buyerTitle = is_string($buyer['title'] ?? '') ? $buyer['title'] : '';
-                $this->missingClientInfo = [
-                    'tax_no' => $taxNo,
-                    'title' => $receiverTitle ?: $buyerTitle,
-                ];
+        $parties = $this->direction === 'received' ? ['issuer'] : ['receiver', 'buyer'];
+        foreach ($parties as $key) {
+            $party = $parsedData[$key] ?? [];
+            $taxNo = trim((string)($party['tax_no'] ?? ''));
+            if ($taxNo === '' || !Plugin::isLoaded('Crm')) {
+                continue;
             }
+            $owner = (string)$this->request->getAttribute('identity')->company_id;
+            $clients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
+            if (!$clients instanceof DocumentsClientsTable) {
+                throw new LogicException('Missing DocumentsClients table.');
+            }
+            if (!$clients->findContactIdByTaxNo($owner, $taxNo)) {
+                $this->clientExists = false;
+                $this->missingClientInfo = ['tax_no' => $taxNo, 'title' => (string)($party['title'] ?? '')];
+            }
+            break;
         }
-
-        // Store parsed data in session for transfer to edit(). The counter id and
-        // missing-client info travel via the request/query and view variables, so
-        // only the parsed payload needs to be persisted here.
-        $session = $this->request->getSession();
-        $session->write('ImportEslogData', $parsedData);
 
         return true;
     }
@@ -444,9 +437,9 @@ class InvoiceImportForm extends Form
      *
      * @param string $pdfContent Raw PDF bytes.
      * @param string $filename Original client file name.
-     * @return void
+     * @return bool
      */
-    private function storePdfForAttachment(string $pdfContent, string $filename): void
+    private function storePdfForAttachment(string $pdfContent, string $filename): bool
     {
         $dir = TMP . 'import_pdf' . DS;
         if (!is_dir($dir)) {
@@ -454,15 +447,14 @@ class InvoiceImportForm extends Form
         }
 
         $path = $dir . Text::uuid() . '.pdf';
-        if (file_put_contents($path, $pdfContent) === false) {
-            // Non-fatal: the import still succeeds, just without the attachment.
-            return;
-        }
+        if (file_put_contents($path, $pdfContent) !== strlen($pdfContent)) {
+            $this->aiError = __d('documents', 'Unable to store the PDF. Please retry the import.');
 
-        $this->request->getSession()->write('ImportPdfAttachment', [
-            'path' => $path,
-            'name' => $filename,
-        ]);
+            return false;
+        }
+        $this->pdf = ['path' => $path, 'name' => basename($filename)];
+
+        return true;
     }
 
     /**

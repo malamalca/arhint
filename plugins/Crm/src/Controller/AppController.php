@@ -24,6 +24,10 @@ class AppController extends BaseController
     {
         parent::beforeFilter($event);
 
+        if ($this->hasCurrentUser() && $this->getRequest()->getParam('action') === 'delete') {
+            $this->getRequest()->allowMethod(['post', 'delete']);
+        }
+
         if ($this->hasCurrentUser() && !$this->getCurrentUser()->hasAccess(AppPluginsEnum::Crm)) {
             throw new UnauthorizedException(__d('crm', 'No Access'));
         }

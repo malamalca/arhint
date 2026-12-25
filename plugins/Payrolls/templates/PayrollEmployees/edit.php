@@ -54,6 +54,10 @@ $employeeEdit = [
                 'base_gross',
                 __d('payrolls', 'Contract gross pay for a full month (without seniority)'),
             ),
+            'full_winter_allowance' => $control('full_winter_allowance', [
+                'type' => 'checkbox',
+                'label' => __d('payrolls', 'Full winter allowance despite part-time work (statutory exception)'),
+            ]),
             'weekly_hours' => $number('weekly_hours', __d('payrolls', 'Working hours per week')),
             'seniority_pct' => $number(
                 'seniority_pct',

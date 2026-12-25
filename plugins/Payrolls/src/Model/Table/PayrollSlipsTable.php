@@ -76,9 +76,15 @@ class PayrollSlipsTable extends Table
             $validator->decimal($field)->greaterThanOrEqual($field, 0);
         }
         $validator->lessThanOrEqual('sick_pct', 100);
+        $validator->boolean('performance_eligible');
+        foreach (['meal_days', 'commute_days'] as $field) {
+            $validator->lessThanOrEqual($field, 31);
+        }
+        $validator->lessThanOrEqual('hours_overtime', 744);
         $validator->decimal('winter_allowance')->greaterThanOrEqual('winter_allowance', 0);
         $validator->decimal('performance_bonus')->greaterThanOrEqual('performance_bonus', 0);
-        $validator->allowEmptyString('tax_rate')->decimal('tax_rate')->range('tax_rate', [0, 50]);
+        $validator->allowEmptyString('tax_rate')->decimal('tax_rate')->greaterThanOrEqual('tax_rate', 0)
+            ->lessThanOrEqual('tax_rate', 50);
         $validator->allowEmptyString('deductions_descript')->maxLength('deductions_descript', 255);
 
         return $validator;

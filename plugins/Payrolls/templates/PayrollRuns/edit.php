@@ -25,12 +25,7 @@ $runEdit = [
                 'method' => 'create',
                 'parameters' => [null, ['url' => ['action' => 'edit', $run->id]]],
             ],
-            'kind' => $control('kind', [
-                'type' => 'select',
-                'label' => __d('payrolls', 'Kind') . ':',
-                'options' => PayrollRun::kindLabels(),
-                'default' => $run->kind,
-            ]),
+            'kind' => '<p>' . h(PayrollRun::kindLabels()[$run->kind]) . '</p>',
             'payment_date' => $control('payment_date', [
                 'type' => 'date',
                 'label' => __d('payrolls', 'Payment date') . ':',
@@ -48,13 +43,15 @@ $runEdit = [
                 'type' => 'number',
                 'label' => __d('payrolls', 'Hours fund') . ':',
                 'default' => (string)$run->fund_hours,
-                'step' => 'any',
+                'min' => '0.01',
+                'step' => '0.01',
             ]),
             'holiday_hours' => $control('holiday_hours', [
                 'type' => 'number',
                 'label' => __d('payrolls', 'holidays') . ':',
                 'default' => (string)$run->holiday_hours,
-                'step' => 'any',
+                'min' => 0,
+                'step' => '0.01',
             ]),
             'title' => $control('title', [
                 'type' => 'text',

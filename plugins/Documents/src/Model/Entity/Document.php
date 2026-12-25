@@ -94,17 +94,7 @@ class Document extends Entity implements AISerializableInterface
         /** @var \Documents\Model\Table\DocumentsCountersTable $DocumentsCounters */
         $DocumentsCounters = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters');
 
-        // update documents counter
-        $counter = $DocumentsCounters->get($this->counter_id);
-        $this->counter = $counter->counter + 1;
-
-        // generate documents' `no` according to counter's `mask`
-        if (!empty($counter->mask)) {
-            $this->no = (string)$DocumentsCounters->generateNo($counter->toArray());
-        }
-
-        // update counter
-        $DocumentsCounters->updateAll(['counter' => $counter->counter + 1], ['id' => $counter->id]);
+        $DocumentsCounters->allocate($this);
     }
 
     /**

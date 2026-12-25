@@ -8,6 +8,7 @@ use App\Model\Entity\User;
 use Cake\Database\Driver\Sqlite;
 use Cake\Datasource\EntityInterface;
 use Cake\I18n\DateTime;
+use Cake\ORM\Entity;
 use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
 use Cake\Utility\Text;
@@ -105,9 +106,11 @@ class AuthorityCalendar
         }
         $history = $tables->get('Projects.ProjectsAuthorityEvents')->find()->where(['case_id' => $case->id])
             ->orderBy(['sequence' => 'ASC'])->all()->toList();
-        $effective = (new AuthorityWorkflow())->effectiveEvents($history);
-        $source = $effective ? $effective[array_key_last($effective)] : null;
-        if (!$source || !$source->date_due) {
+        // The nearest deadline that is still open, not merely the one of the last event.
+        $source = (new AuthorityWorkflow())->row(new Entity([
+            'type' => $case->type, 'exempt_reason' => $case->exempt_reason, 'events' => $history,
+        ]))['deadline'];
+        if (!$source) {
             $this->removeEvent($link);
             $links->saveOrFail($link);
 

@@ -11,9 +11,9 @@ use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
 use Documents\Form\InvoiceImportForm;
 use Documents\Lib\EslogInvoiceBuilder;
+use Documents\Lib\InvoiceImports;
 use Documents\Lib\InvoicesExport;
 use Documents\Lib\InvoicesExportEracuni;
-use Documents\Model\Entity\Invoice;
 use DOMDocument;
 use Laminas\Diactoros\Stream;
 use Laminas\Diactoros\UploadedFile;
@@ -85,6 +85,7 @@ class InvoicesController extends BaseDocumentsController
                 'type' => 'INNER',
                 'conditions' => [
                     'Client.document_id = Invoices.id',
+                    'Client.model' => 'Invoice',
                     'Client.kind' => $counter->direction == 'received' ? 'II' : 'IV',
                 ],
             ])
@@ -105,6 +106,7 @@ class InvoicesController extends BaseDocumentsController
                 'type' => 'INNER',
                 'conditions' => [
                     'Client.document_id = Invoices.id',
+                    'Client.model' => 'Invoice',
                     'Client.kind' => $counter->direction == 'received' ? 'II' : 'IV',
                 ],
             ])
@@ -219,7 +221,7 @@ class InvoicesController extends BaseDocumentsController
             'Issuers', 'Buyers', 'Receivers', 'Logs' => ['Users'],
             'DocumentsCounters', 'InvoicesItems', 'InvoicesTaxes', 'Attachments',
         ];
-        if (Plugin::isLoaded('Projects')) {
+        if ($this->Invoices->hasAssociation('Projects')) {
             $containTables[] = 'Projects';
         }
 
@@ -281,22 +283,47 @@ class InvoicesController extends BaseDocumentsController
         // for sidebar
         $this->set('currentCounter', $document->documents_counter->id);
 
-        // Check if data was imported from eSlog XML
-        $importFromEslog = (bool)$this->getRequest()->getQuery('importFromEslog');
-        if ($importFromEslog && $document->isNew()) {
-            /** @var array<string, mixed>|null $importData */
-            $importData = $this->getRequest()->getSession()->consume('ImportEslogData');
-            if (!empty($importData)) {
+        $request = $this->getRequest();
+        $imports = new InvoiceImports($request);
+        $importToken = $request->is('get')
+            ? (string)$request->getQuery('importFromEslog')
+            : (string)$request->getData('import_token');
+        $pending = null;
+        if ($importToken !== '') {
+            $this->Authorization->authorize($document, 'edit');
+            $pending = $imports->read($importToken, (string)$document->counter_id);
+            if (!$document->isNew() || !$pending) {
+                $this->Flash->error(__d('documents', 'Import unavailable. Please import the invoice again.'));
+
+                return $this->redirect(['action' => 'import', '?' => ['counter' => $document->counter_id]]);
+            }
+            if ($request->is('get')) {
                 $document = (new EslogInvoiceBuilder())->apply(
                     $document,
-                    $importData,
+                    $pending['data'],
                     (string)$this->getCurrentUser()->get('company_id'),
                 );
+            } else {
+                $document->prepaid = max(0, round((float)($pending['data']['invoice']['paid_amount'] ?? 0), 2));
+                if ($pending['pdf'] && !$request->getData('remove_import_pdf')) {
+                    $path = $pending['pdf']['path'];
+                    if (dirname($path) !== TMP . 'import_pdf' || !is_readable($path)) {
+                        $this->Flash->error(__d('documents', 'PDF unavailable. Please import the invoice again.'));
+
+                        return $this->redirect(['action' => 'import', '?' => ['counter' => $document->counter_id]]);
+                    }
+                    $file = new UploadedFile(
+                        new Stream($path, 'r'),
+                        (int)filesize($path),
+                        UPLOAD_ERR_OK,
+                        $pending['pdf']['name'],
+                        'application/pdf',
+                    );
+                    $attachments = (array)$request->getData('attachments');
+                    $attachments[] = ['model' => 'Invoice', 'filename' => $file];
+                    $this->setRequest($request->withData('attachments', $attachments));
+                }
             }
-        } elseif ($this->getRequest()->is('get')) {
-            // Opening any non-import invoice form discards a pending PDF from an abandoned import,
-            // so it can never attach itself to an unrelated invoice. The import save POST keeps it.
-            $this->getRequest()->getSession()->delete('ImportPdfAttachment');
         }
 
         $projects = [];
@@ -311,110 +338,35 @@ class InvoicesController extends BaseDocumentsController
         $VatsTable = TableRegistry::getTableLocator()->get('Documents.Vats');
         $vatLevels = $VatsTable->levels($this->getCurrentUser()->get('company_id'));
 
-        // A PDF import leaves the original file pending in the session; the edit form shows its
-        // name with a remove option instead of an empty file input.
-        $pendingPdf = $this->getRequest()->getSession()->read('ImportPdfAttachment');
-        $importPdfName = is_array($pendingPdf) && !empty($pendingPdf['name'])
-            ? (string)$pendingPdf['name']
-            : null;
+        $importPdfName = $pending['pdf']['name'] ?? null;
+        $this->set(compact('vatLevels', 'projects', 'importPdfName', 'importToken'));
 
-        $this->set(compact('vatLevels', 'projects', 'importPdfName'));
+        if ($id && $this->Invoices->locked($id)) {
+            $this->Authorization->authorize($document, 'edit');
+            $this->set(compact('document'));
+            $this->viewBuilder()->setTemplate('edit_metadata');
+            if ($request->is(['post', 'put', 'patch'])) {
+                $this->Invoices->patchEntity($document, $request->getData(), [
+                    'fields' => ['project_id', 'internal_note'], 'associated' => [],
+                ]);
+                if ($this->Invoices->save($document, ['associated' => []])) {
+                    return $this->redirect(['action' => 'view', $id]);
+                }
+                $this->Flash->error(__d('documents', 'The document could not be saved. Please, try again.'));
+            }
 
+            return null;
+        }
         $result = parent::edit($document, $containTables);
-
-        // After a successful first save, attach the originally uploaded PDF (PDF import flow).
-        $this->attachImportedPdf($document);
+        if ($pending && $result && !$document->isNew() && !$document->hasErrors()) {
+            $imports->discard($importToken);
+        }
 
         return $result;
     }
 
-    /**
-     * Attach the PDF that was uploaded during a PDF import to the invoice once it has been saved.
-     *
-     * The PDF was stashed in a temp file + session by {@see \Documents\Form\InvoiceImportForm}; this
-     * runs after {@see \Documents\Controller\BaseDocumentsController::edit()} has saved the new
-     * invoice (so a foreign id exists). It is a no-op for ordinary edits.
-     *
-     * @param \Documents\Model\Entity\Invoice $document The (possibly just-saved) invoice entity.
-     * @return void
-     */
-    private function attachImportedPdf(Invoice $document): void
-    {
-        if (!$this->getRequest()->is(['post', 'put', 'patch'])) {
-            return;
-        }
-
-        $session = $this->getRequest()->getSession();
-        $pending = $session->read('ImportPdfAttachment');
-        if (!is_array($pending) || empty($pending['path'])) {
-            return;
-        }
-
-        $path = (string)$pending['path'];
-        $name = is_string($pending['name'] ?? null) && $pending['name'] !== '' ? $pending['name'] : 'invoice.pdf';
-
-        // Defensive: only accept files we wrote into the import temp directory.
-        $expectedDir = TMP . 'import_pdf' . DS;
-        $isOurFile = str_starts_with($path, $expectedDir) && is_file($path);
-
-        // The user unchecked/removed the pending PDF — discard it instead of attaching.
-        if ($this->getRequest()->getData('remove_import_pdf')) {
-            if ($isOurFile) {
-                unlink($path);
-            }
-            $session->delete('ImportPdfAttachment');
-
-            return;
-        }
-
-        // Only after a brand-new invoice was saved successfully (id assigned, no errors).
-        // On a failed save the pending PDF is kept so it still attaches on the next submit.
-        if ($document->isNew() || $document->getErrors() !== [] || empty($document->id)) {
-            return;
-        }
-
-        if (!$isOurFile) {
-            $session->delete('ImportPdfAttachment');
-
-            return;
-        }
-        $session->delete('ImportPdfAttachment');
-
-        /** @var \App\Model\Table\AttachmentsTable $Attachments */
-        $Attachments = TableRegistry::getTableLocator()->get('Attachments');
-        $attachment = $Attachments->newEmptyEntity();
-        $attachment->model = 'Invoice';
-        $attachment->foreign_id = (string)$document->id;
-        $attachment->filename = $name;
-        $attachment->mimetype = 'application/pdf';
-        $attachment->filesize = (int)filesize($path);
-
-        // AttachmentsTable::afterSave() moves the file into the upload folder via this option.
-        // Build the UploadedFile from a Stream (not a path) so moveTo() copies the stream instead
-        // of calling move_uploaded_file(), which rejects server-side files under a web SAPI.
-        $uploaded = new UploadedFile(
-            new Stream($path, 'r'),
-            (int)filesize($path),
-            UPLOAD_ERR_OK,
-            $name,
-            'application/pdf',
-        );
-        $Attachments->save($attachment, ['uploadedFilename' => [$attachment->filename => $uploaded]]);
-
-        // The stream copy leaves the temp file in place; remove it.
-        if (is_file($path)) {
-            unlink($path);
-        }
-    }
-
-    /**
-     * editPreview method
-     *
-     * @param array<mixed> $args Arguments
-     * @return \Cake\Http\Response|void
-     * @throws \Cake\Http\Exception\NotFoundException When record not found.
-     */
-    public function editPreview(array ...$args)
+    /** Render an invoice preview from the submitted form. */
+    public function editPreview(array ...$args): ?Response
     {
         $invoice = $this->Invoices->parseRequest($this->getRequest(), $this->getRequest()->getData('id'));
         $assocModels = ['InvoicesTaxes', 'InvoicesItems', 'Attachments', 'Issuers', 'Buyers', 'Receivers'];
@@ -451,6 +403,7 @@ class InvoicesController extends BaseDocumentsController
                 if (!$form->clientExists) {
                     // Show prompt to create new client
                     $this->set('counterId', $counterId);
+                    $this->set('importToken', $form->importToken);
                     $this->set('missingClientTaxNo', $form->missingClientInfo['tax_no'] ?? '');
                     $this->set('missingClientTitle', $form->missingClientInfo['title'] ?? '');
                     $this->viewBuilder()->setTemplate('import_new_client');
@@ -459,8 +412,8 @@ class InvoicesController extends BaseDocumentsController
                 }
 
                 // Redirect to edit with prefilled data. A PDF import also attaches the original
-                // file once the invoice is saved (see attachImportedPdf()).
-                $message = $this->getRequest()->getSession()->check('ImportPdfAttachment')
+                // file once the invoice is saved.
+                $message = $form->pdf !== null
                     ? __d(
                         'documents',
                         'Invoice imported. The uploaded PDF will be attached when you save the invoice.',
@@ -470,7 +423,7 @@ class InvoicesController extends BaseDocumentsController
 
                 return $this->redirect([
                     'action' => 'edit',
-                    '?' => ['counter' => $counterId, 'importFromEslog' => '1'],
+                    '?' => ['counter' => $counterId, 'importFromEslog' => $form->importToken],
                 ]);
             }
 

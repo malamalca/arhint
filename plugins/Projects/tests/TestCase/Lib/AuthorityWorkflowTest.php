@@ -5,6 +5,7 @@ namespace Projects\Test\TestCase\Lib;
 
 use Cake\ORM\Entity;
 use Cake\TestSuite\TestCase;
+use Projects\Lib\AuthorityType;
 use Projects\Lib\AuthorityWorkflow;
 
 class AuthorityWorkflowTest extends TestCase
@@ -372,5 +373,231 @@ class AuthorityWorkflowTest extends TestCase
         $this->assertTrue($case['open_supplement_requests'][0]['overdue']);
         $this->assertCount(3, $case['events']);
         $this->assertNotFalse(json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param array<\Cake\ORM\Entity> $events History.
+     * @param string $type Procedure type.
+     * @return \Cake\ORM\Entity
+     */
+    private function permitCase(array $events, string $type = AuthorityType::BUILDING_PERMIT): Entity
+    {
+        $case = $this->case($events);
+        $case->id = 'permit-case';
+        $case->title = 'UE Kranj';
+        $case->type = $type;
+
+        return $case;
+    }
+
+    /**
+     * Two supplements, a payment in between, the permit and its finality.
+     *
+     * @return void
+     */
+    public function testPermitCompletesOnlyWhenItIsFinal(): void
+    {
+        foreach ([AuthorityType::BUILDING_PERMIT, AuthorityType::USE_PERMIT] as $type) {
+            $events = [];
+            $steps = [
+                ['s1', 'submission', null, 'waiting', 'request', null],
+                ['r1', 'request', 's1', 'supplement', 'supplement', 'r1'],
+                ['s2', 'supplement', 'r1', 'waiting', 'permit', null],
+                ['r2', 'request', 's2', 'supplement', 'supplement', 'r2'],
+                ['s3', 'supplement', 'r2', 'waiting', 'permit', null],
+                ['d1', 'demand', 's3', 'demand', 'fulfilment', 'd1'],
+                ['f1', 'fulfilment', 'd1', 'waiting', 'permit', null],
+                ['p1', 'permit', 's3', 'issued', 'final', 'p1'],
+                ['x1', 'final', 'p1', 'final', 'submission', null],
+            ];
+            $this->assertSame('unsubmitted', $this->workflow->row($this->permitCase([], $type))['status']);
+            foreach ($steps as [$id, $kind, $parent, $status, $next, $nextParent]) {
+                $events[] = $this->event($id, $kind, $parent);
+                $case = $this->permitCase($events, $type);
+                $this->assertSame($status, $this->workflow->row($case)['status'], $id);
+                $this->assertSame(['kind' => $next, 'parent_id' => $nextParent], $this->workflow->nextStep($case), $id);
+            }
+        }
+    }
+
+    /**
+     * @return void
+     */
+    public function testOverlappingRequestAndDemandMustBothBeAnswered(): void
+    {
+        $events = [
+            $this->event('s1', 'submission'), $this->event('d1', 'demand', 's1'), $this->event('r1', 'request', 's1'),
+        ];
+        $row = $this->workflow->row($this->permitCase($events));
+        $this->assertSame('supplement', $row['status']);
+        $this->assertSame(['d1'], array_keys($row['demands']));
+        $events[] = $this->event('s2', 'supplement', 'r1');
+        $this->assertSame('demand', $this->workflow->row($this->permitCase($events))['status']);
+        $events[] = $this->event('f1', 'fulfilment', 'd1');
+        $row = $this->workflow->row($this->permitCase($events));
+        $this->assertSame('waiting', $row['status']);
+        $this->assertSame(['s2'], array_keys($row['pending']));
+    }
+
+    /**
+     * @return void
+     */
+    public function testDecisionClosesWhatWasLeftOpenAndANewApplicationReopens(): void
+    {
+        $events = [
+            $this->event('s1', 'submission'), $this->event('d1', 'demand', 's1'), $this->event('n1', 'rejection', 's1'),
+        ];
+        $row = $this->workflow->row($this->permitCase($events));
+        $this->assertSame('rejected', $row['status']);
+        $this->assertEmpty($row['demands']);
+        $events[] = $this->event('s2', 'submission');
+        $this->assertSame('waiting', $this->workflow->row($this->permitCase($events))['status']);
+        // The decision counts even when its document is older than the recorded application.
+        $events = [$this->dated('s1', 'submission', '2026-10-20'), $this->dated('p1', 'permit', '2026-10-15')];
+        $this->assertSame('issued', $this->workflow->row($this->permitCase($events))['status']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testInvalidatedPermitAlsoLosesItsFinality(): void
+    {
+        $events = [
+            $this->event('s1', 'submission'), $this->event('p1', 'permit', 's1'),
+            $this->event('x1', 'final', 'p1'), $this->event('v1', 'void', 'p1'),
+        ];
+        $row = $this->workflow->row($this->permitCase($events));
+        $this->assertSame('waiting', $row['status']);
+        $this->assertNull($row['permit']['final']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testOtherResponseDoesNotEndTheWaitForAPermit(): void
+    {
+        $events = [$this->event('s1', 'submission'), $this->event('o1', 'other', 's1')];
+        $this->assertSame('waiting', $this->workflow->row($this->permitCase($events))['status']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testExpiredPermitIsReported(): void
+    {
+        $permit = $this->event('p1', 'permit');
+        $permit->date_valid = '2020-01-01';
+        $this->assertSame('expired', $this->workflow->row($this->permitCase([$permit]))['status']);
+    }
+
+    /**
+     * An application for a permit is not an opinion to collect and its events do not withdraw the readiness.
+     *
+     * @return void
+     */
+    public function testPermitDoesNotAffectTheReadinessOfOpinions(): void
+    {
+        $project = $this->project();
+        $opinion = $this->case([$this->withDocument($this->event('o1', 'opinion'))]);
+        $before = $this->workflow->summary($project, [$opinion], []);
+        // Without other procedures the confirmations made before the types were introduced stay valid.
+        $this->assertSame($before['snapshotHash'], $before['readyHash']);
+        $ready = new Entity(['kind' => 'ready', 'snapshot_hash' => $before['readyHash']]);
+        $permit = $this->permitCase([$this->event('s1', 'submission')]);
+        $summary = $this->workflow->summary($project, [$opinion, $permit], [$ready]);
+        $this->assertTrue($summary['ready']);
+        $this->assertSame(1, $summary['required']);
+        $this->assertFalse($summary['blocked']);
+        $this->assertNotSame($summary['snapshotHash'], $summary['readyHash'], 'Forms still notice the permit.');
+        $opinion->type = AuthorityType::OPINION;
+        $this->assertTrue($this->workflow->summary($project, [$opinion], [$ready])['ready']);
+        $this->assertFalse($this->workflow->summary($project, [$permit], [])['collected']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testNearestOpenDeadline(): void
+    {
+        $due = function (Entity $event, string $date): Entity {
+            $event->date_due = $date;
+
+            return $event;
+        };
+        $events = [
+            $this->event('s1', 'submission'),
+            $due($this->event('d1', 'demand', 's1'), '2027-01-05'),
+            $due($this->event('r1', 'request', 's1'), '2027-01-10'),
+        ];
+        $deadline = fn(array $events): ?string => $this->workflow->row($this->permitCase($events))['deadline']?->id;
+        $this->assertSame('d1', $deadline($events));
+        $events[] = $this->event('f1', 'fulfilment', 'd1');
+        $this->assertSame('r1', $deadline($events));
+        $events[] = $due($this->event('s2', 'supplement', 'r1'), '2027-02-01');
+        $this->assertSame('s2', $deadline($events));
+        $events[] = $this->event('p1', 'permit', 's2');
+        $this->assertNull($deadline($events));
+        // An open request of an opinion is not hidden by a later event without a deadline either.
+        $events = [$due($this->event('r1', 'request'), '2027-01-10'), $this->event('o1', 'other')];
+        $this->assertSame('r1', $this->workflow->row($this->case($events))['deadline']?->id);
+    }
+
+    /**
+     * @return void
+     */
+    public function testNextStepOfAnOpinion(): void
+    {
+        $steps = [
+            [$this->event('s1', 'submission'), 'conditions', null],
+            [$this->event('c1', 'conditions', 's1'), 'submission', null],
+            [$this->event('s2', 'submission'), 'opinion', null],
+            [$this->event('r1', 'request', 's2'), 'supplement', 'r1'],
+            [$this->event('s3', 'supplement', 'r1'), 'opinion', null],
+        ];
+        $events = [];
+        $this->assertSame('submission', $this->workflow->nextStep($this->case([]))['kind']);
+        foreach ($steps as [$event, $kind, $parent]) {
+            $events[] = $event;
+            $this->assertSame(['kind' => $kind, 'parent_id' => $parent], $this->workflow->nextStep($this->case($events)));
+        }
+    }
+
+    /**
+     * @return void
+     */
+    public function testToAIArrayDescribesAPermit(): void
+    {
+        $permit = $this->withDocument($this->dated('p1', 'permit', '2026-11-05', 's1'));
+        $demand = $this->dated('d1', 'demand', '2026-11-10');
+        $demand->date_due = '2020-02-01';
+        $events = [
+            $this->dated('s1', 'submission', '2026-10-01'), $permit, $this->dated('x1', 'final', '2026-11-08', 'p1'), $demand,
+        ];
+        $case = $this->workflow->toAIArray($this->project(), [$this->permitCase($events)], [])['cases'][0];
+        $this->assertSame(AuthorityType::BUILDING_PERMIT, $case['type']);
+        $this->assertSame('demand', $case['status']);
+        $this->assertSame('2026-10-01', $case['submitted']);
+        $this->assertSame('2026-11-05', $case['permit']['date']);
+        $this->assertSame('2026-11-08', $case['permit_final_since']);
+        $this->assertNull($case['rejection']);
+        $this->assertTrue($case['open_demands'][0]['overdue']);
+        $this->assertSame('d1', $case['next_due']['event_id']);
+        $this->assertArrayNotHasKey('opinion', $case);
+    }
+
+    /**
+     * @return void
+     */
+    public function testKindsFollowTheTypeOfProcedure(): void
+    {
+        $opinion = AuthorityWorkflow::kinds(AuthorityType::OPINION);
+        $this->assertSame(AuthorityType::kinds(AuthorityType::OPINION), array_keys($opinion));
+        $this->assertArrayNotHasKey('permit', $opinion);
+        $permit = AuthorityWorkflow::kinds(AuthorityType::USE_PERMIT);
+        $this->assertSame(AuthorityType::kinds(AuthorityType::USE_PERMIT), array_keys($permit));
+        $this->assertArrayNotHasKey('conditions', $permit);
+        foreach ($opinion + $permit as $kind => $label) {
+            $this->assertSame(AuthorityWorkflow::kinds()[$kind], $label);
+        }
     }
 }

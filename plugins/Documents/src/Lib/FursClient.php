@@ -310,6 +310,7 @@ class FursClient
         $errors = $xpath->query('//fu:Error/fu:ErrorMessage | //soap:Fault/faultstring');
         if ($errors !== false && $errors->length > 0) {
             $codes = $xpath->query('//fu:Error/fu:ErrorCode');
+            $ret['rejected'] = $codes !== false && $codes->length > 0;
             $ret['error'] = trim(
                 ($codes !== false && $codes->length ? $codes->item(0)?->textContent . ': ' : '') .
                 $errors->item(0)?->textContent,

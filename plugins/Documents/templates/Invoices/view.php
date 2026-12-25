@@ -8,6 +8,8 @@ use Cake\Utility\Text;
 $document->client = $document->documents_counter->direction == 'issued' ? $document->receiver : $document->issuer;
 
 $docTypes = Configure::read('Documents.documentTypes');
+$signed = !empty($document->signed) || !empty($document->signed_eslog20);
+$locked = $signed || !empty($taxConfirmation->zoi) || !empty($taxConfirmation->eor) || !empty($taxConfirmation->last_request);
 
 $invoiceView = [
     'title_for_layout' => __d(
@@ -73,7 +75,7 @@ $invoiceView = [
                 ],*/
                 'link' => [
                     'title' => __d('documents', 'Linked Document'),
-                    'visible' => true,
+                    'visible' => !$locked,
                     'url' => [
                         'plugin' => 'Documents',
                         'controller' => 'DocumentsLinks',
@@ -88,8 +90,9 @@ $invoiceView = [
             ],
         ],
         'delete' => [
+            'method' => 'post',
             'title' => __d('documents', 'Delete'),
-            'visible' => $document->documents_counter->active && $this->getCurrentUser()->hasRole('editor'),
+            'visible' => !$locked && $document->documents_counter->active && $this->getCurrentUser()->hasRole('editor'),
             'url' => [
                 'action' => 'delete',
                 $document->id,
@@ -120,7 +123,7 @@ $invoiceView = [
         ],
         'sign' => [
             'title' => __d('documents', 'Sign'),
-            'visible' => $document->documents_counter->active && $this->getCurrentUser()->hasRole('editor'),
+            'visible' => !$signed && $document->documents_counter->active && $this->getCurrentUser()->hasRole('editor'),
             'url' => [
                 'action' => 'sign',
                 $document->id,
@@ -643,7 +646,7 @@ if (!empty($links)) {
                     $linkedDocument->id,
                 ],
             ),
-            $this->Html->link(
+            $this->Form->postLink(
                 $this->Html->image('/documents/img/remove.gif'),
                 [
                     'controller' => 'DocumentsLinks',

@@ -3,19 +3,27 @@ declare(strict_types=1);
 
 namespace Crm\Lib;
 
+use App\AppPluginsEnum;
+use App\Model\Entity\User;
 use Cake\Core\Configure;
-use Cake\Log\Log;
+use Cake\ORM\Exception\PersistenceFailedException;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use Crm\Model\Entity\Contact;
+use Crm\Model\Table\ContactsTable;
 use DateTime;
 use DateTimeZone;
-use RuntimeException;
+use Ramsey\Uuid\Uuid;
 use Syncroton_Backend_IContent;
 use Syncroton_Command_FolderSync;
 use Syncroton_Data_IData;
+use Syncroton_Exception_AccessDenied;
 use Syncroton_Exception_NotFound;
+use Syncroton_Exception_Status_ItemOperations as ItemError;
+use Syncroton_Exception_Status_MoveItems as MoveError;
 use Syncroton_Exception_UnexpectedValue;
 use Syncroton_Model_Contact;
+use Syncroton_Model_EmailBody;
 use Syncroton_Model_FileReference;
 use Syncroton_Model_Folder;
 use Syncroton_Model_IDevice;
@@ -24,664 +32,513 @@ use Syncroton_Model_IFolder;
 use Syncroton_Model_ISyncState;
 use Syncroton_Model_SyncCollection;
 use Syncroton_Registry;
-use Zend_Db_Adapter_Abstract;
 
 class ActiveSyncContacts implements Syncroton_Data_IData
 {
-    protected array $_supportedFolderTypes = [
-        Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT,
-        Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT_USER_CREATED,
+    private const FOLDER = 'contacts';
+    private const DETAILS = ['ContactsPhones', 'ContactsAddresses', 'ContactsEmails'];
+    private const PHONES = [
+        'mobilePhoneNumber' => 'M',
+        'businessPhoneNumber' => 'W',
+        'business2PhoneNumber' => 'W',
+        'homePhoneNumber' => 'H',
+        'home2PhoneNumber' => 'P',
+        'businessFaxNumber' => 'F',
+    ];
+    private const ADDRESS_FIELDS = [
+        'street' => 'Street',
+        'city' => 'City',
+        'zip' => 'PostalCode',
+        'country' => 'Country',
     ];
 
-    protected array $_phoneTrans = [
-        'H' => 'homePhoneNumber',
-        'M' => 'mobilePhoneNumber',
-        'W' => 'businessPhoneNumber',
-        'F' => 'businessFaxNumber',
-        'P' => 'home2PhoneNumber',
-    ];
-
-    protected array $_addressTrans = [
-        'H' => 'home',
-        'W' => 'business',
-        'O' => 'other',
-    ];
+    private ContactsTable $contacts;
+    private string $ownerId;
+    private DateTimeZone $zone;
 
     /**
-     * @var \DateTime
+     * @param \Syncroton_Model_IDevice $_device ActiveSync device.
+     * @param \DateTime $_timeStamp Snapshot time supplied by Syncroton.
      */
-    protected DateTime $_timeStamp;
-
-    private Syncroton_Model_IDevice $_device;
-    private ?string $_ownerId;
-    private Zend_Db_Adapter_Abstract $_db;
-    private string $_tablePrefix;
-
-    /**
-     * the constructor
-     *
-     * @param \Syncroton_Model_IDevice $_device Device.
-     * @param \DateTime $_timeStamp Timestamp.
-     */
-    public function __construct(Syncroton_Model_IDevice $_device, DateTime $_timeStamp)
+    public function __construct(private Syncroton_Model_IDevice $_device, DateTime $_timeStamp)
     {
-        $this->_device = $_device;
-        $this->_timeStamp = $_timeStamp;
-        $this->_db = Syncroton_Registry::getDatabase();
-        $this->_tablePrefix = 'Syncroton_';
+        $user = Syncroton_Registry::isRegistered('user') ? Syncroton_Registry::get('user') : null;
+        if (
+            !$user instanceof User || !$user->id || !$user->active ||
+            !$user->company_id || !$user->hasAccess(AppPluginsEnum::Crm)
+        ) {
+            throw new Syncroton_Exception_AccessDenied('Contacts unavailable');
+        }
 
-        $this->_ownerId = null;
+        $this->ownerId = $user->company_id;
+        $this->zone = new DateTimeZone(Configure::read('App.defaultTimezone', date_default_timezone_get()));
+        /** @var \Crm\Model\Table\ContactsTable $contacts */
+        $contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
+        $this->contacts = $contacts;
+    }
 
-        $user = Syncroton_Registry::get('user');
-        if (!empty($user)) {
-            $this->_ownerId = $user->company_id;
+    /**
+     * @param mixed $folder Folder or server ID.
+     * @return void
+     */
+    private function checkFolder(mixed $folder): void
+    {
+        if (($folder instanceof Syncroton_Model_IFolder ? $folder->serverId : $folder) !== self::FOLDER) {
+            throw new Syncroton_Exception_NotFound('Unknown contacts folder');
         }
     }
 
     /**
-     * return one folder identified by id
-     *
-     * @param string  $id Folder id.
-     * @throws \Syncroton_Exception_NotFound
-     * @return \Syncroton_Model_Folder
+     * @param mixed $folder Folder or server ID.
+     * @return \Cake\ORM\Query\SelectQuery
      */
-    public function getFolder(string $id): Syncroton_Model_Folder
+    private function visibleContacts(mixed $folder): SelectQuery
     {
-        //if ($id == 'contacts') {
-            return new Syncroton_Model_Folder([
-                'serverId' => 'contacts',
-                'displayName' => 'All Contacts',
-                'type' => Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT,
-                'parentId' => '0',
-            ]);
-        /*} else {
-            return new Syncroton_Model_Folder(array(
-                'serverId'    => 'usercontacts',
-                'displayName' => 'User Contacts',
-                'type'        => Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT_USER_CREATED,
-                'parentId'    => '0'
-            ));
-        }*/
+        $this->checkFolder($folder);
+
+        return $this->contacts->find()->where([
+            'Contacts.owner_id' => $this->ownerId,
+            'Contacts.kind' => 'T',
+            'Contacts.syncable' => true,
+        ]);
     }
 
     /**
-     * Create Folder
-     *
-     * @param \Syncroton_Model_IFolder $folder Folder model
-     * @return \Syncroton_Model_Folder
-     */
-    public function createFolder(Syncroton_Model_IFolder $folder): Syncroton_Model_Folder
-    {
-        if (!in_array($folder->type, $this->_supportedFolderTypes)) {
-            throw new Syncroton_Exception_UnexpectedValue();
-        }
-
-        $id = !empty($folder->serverId) ? $folder->serverId : sha1(mt_rand() . microtime());
-
-        return $this->getFolder($id);
-    }
-
-    /**
-     * createEntry
-     *
-     * @param string $_folderId Folder id.
-     * @param \Syncroton_Model_IEntry $_entry Entry
-     * @return string
-     */
-    public function createEntry($_folderId, Syncroton_Model_IEntry $_entry): string
-    {
-        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
-        $c = $Contacts->newEmptyEntity();
-        $c->owner_id = $this->_ownerId;
-        $c->name = $_entry->firstName;
-        $c->surname = $_entry->lastName;
-        $c->kind = 'T';
-        $c->syncable = true;
-
-        //Log::write('debug', print_r($_entry, true));
-        $c->contacts_emails = [];
-        $c->contacts_phones = [];
-        $c->contacts_addresses = [];
-        if (!empty($_entry->email1Address)) {
-            $contactAddress = $Contacts->ContactsEmails->newEmptyEntity();
-            $contactAddress->kind = 'P';
-            $contactAddress->email = $_entry->email1Address;
-            $c->contacts_emails[] = $contactAddress;
-        }
-        if (!empty($_entry->email2Address)) {
-            $contactAddress = $Contacts->ContactsEmails->newEmptyEntity();
-            $contactAddress->kind = 'W';
-            $contactAddress->email = $_entry->email2Address;
-            $c->contacts_emails[] = $contactAddress;
-        }
-        if (!empty($_entry->email3Address)) {
-            $contactAddress = $Contacts->ContactsEmails->newEmptyEntity();
-            $contactAddress->kind = null;
-            $contactAddress->email = $_entry->email3Address;
-            $c->contacts_emails[] = $contactAddress;
-        }
-
-        foreach ($this->_phoneTrans as $kind => $propName) {
-            if (isset($_entry->{$propName}) && !empty($_entry->{$propName})) {
-                $contactPhone = $Contacts->ContactsPhones->newEmptyEntity();
-                $contactPhone->no = $_entry->{$propName};
-                $contactPhone->kind = $kind;
-                $c->contacts_phones[] = $contactPhone;
-            }
-            if (!isset($_entry->{$propName})) {
-                Log::write('debug', 'ActiveSyncContacts: Trans property "' . $propName . '" does not exist.');
-            }
-        }
-
-        foreach ($this->_addressTrans as $kind => $root) {
-            if (
-                !empty($_entry->{$root . 'AddressCity'}) ||
-                !empty($_entry->{$root . 'AddressCountry'}) ||
-                !empty($_entry->{$root . 'AddressPostalCode'}) ||
-                !empty($_entry->{$root . 'AddressStreet'})
-            ) {
-                $a = $Contacts->ContactsAddresses->newEmptyEntity();
-                $a->kind = $kind;
-                if (!empty($_entry->{$root . 'AddressStreet'})) {
-                    $a->street = $_entry->{$root . 'AddressStreet'};
-                }
-                if (!empty($_entry->{$root . 'AddressCity'})) {
-                    $a->city = $_entry->{$root . 'AddressCity'};
-                }
-                if (!empty($_entry->{$root . 'AddressPostalCode'})) {
-                    $a->zip = $_entry->{$root . 'AddressPostalCode'};
-                }
-                if (!empty($_entry->{$root . 'AddressCountry'})) {
-                    $a->country = $_entry->{$root . 'AddressCountry'};
-                }
-                $c->contacts_addresses[] = $a;
-            }
-        }
-
-        if (!$Contacts->save($c)) {
-            Log::write('debug', 'ActiveSyncContacts: Failed to save contact. . ' . print_r($c->getErrors(), true));
-            throw new RuntimeException('ActiveSyncContacts: Failed to save contact.');
-        }
-
-        return (string)$c->id;
-    }
-
-    /**
-     * deleteEntry
-     *
-     * @param string $_folderId Folder id
-     * @param string $_serverId Server id
-     * @param mixed $_collectionData Collection data
-     * @return bool
-     */
-    public function deleteEntry($_folderId, $_serverId, $_collectionData): bool
-    {
-        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
-        $contact = $this->fetchContact($_serverId);
-        $result = $Contacts->delete($contact);
-
-        return (bool)$result;
-    }
-
-    /**
-     * deleteFolder
-     *
-     * @param string $_folderId Folder id
-     * @return bool
-     */
-    public function deleteFolder($_folderId): bool
-    {
-        return true;
-    }
-
-    /**
-     * emptyFolderContents
-     *
-     * @param string $folderId Folder id
-     * @param array $options Options
-     * @return bool
-     */
-    public function emptyFolderContents($folderId, $options): bool
-    {
-        return true;
-    }
-
-    /**
-     * getAllFolders
-     *
-     * @return array
-     */
-    public function getAllFolders(): array
-    {
-        $result = [
-            'contacts' => new Syncroton_Model_Folder([
-                'serverId' => 'contacts',
-                'displayName' => 'All Contacts',
-                'type' => Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT,
-                'parentId' => '0',
-            ]),
-            /*'usercontacts' => new Syncroton_Model_Folder([
-                'serverId'    => 'usercontacts',
-                'displayName' => 'User Contacts',
-                'type'        => Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT_USER_CREATED,
-                'parentId'    => '0'
-            ]),*/
-        ];
-
-        return $result;
-    }
-
-    /**
-     * Converts an UTC timestamp coming from ActiveSync into the string format
-     * used by the datetime columns of the application.
-     *
-     * The ORM writes datetimes as wall clock time of App.defaultTimezone, so
-     * timestamps from Syncroton (always UTC) have to be converted before they
-     * are compared against a column value.
-     *
-     * @param \DateTime $timeStamp UTC timestamp.
-     * @return string
-     */
-    protected function toDbTime(DateTime $timeStamp): string
-    {
-        $converted = clone $timeStamp;
-        $converted->setTimezone(
-            new DateTimeZone(Configure::read('App.defaultTimezone', date_default_timezone_get())),
-        );
-
-        return $converted->format('Y-m-d H:i:s');
-    }
-
-    /**
-     * getChangedEntries
-     *
-     * @param string $_folderId Folder id
-     * @param \DateTime $_startTimeStamp Start datetime
-     * @param \DateTime|null $_endTimeStamp End datetime
-     * @param string|null $filterType Filter type
-     * @return array
-     */
-    public function getChangedEntries(
-        $_folderId,
-        DateTime $_startTimeStamp,
-        ?DateTime $_endTimeStamp = null,
-        $filterType = null,
-    ): array {
-        //$folderId = $_folderId instanceof Syncroton_Model_IFolder ? $_folderId->id : $_folderId;
-
-        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
-        $query = $Contacts->find('list');
-
-        $query
-            ->select(['id'])
-            ->where([
-                'owner_id' => $this->_ownerId,
-                'kind' => 'T',
-                'syncable' => true,
-                'modified >' => $this->toDbTime($_startTimeStamp),
-            ]);
-
-        if ($_endTimeStamp instanceof DateTime) {
-            // Inclusive: the columns have second precision, so an exclusive
-            // upper bound drops a change made during the very second of the
-            // snapshot, which the next sync window no longer covers either.
-            $query->where(['modified <=' => $this->toDbTime($_endTimeStamp)]);
-        }
-
-        $ids = array_keys($query->toArray());
-
-        return $ids;
-    }
-
-    /**
-     * Retrieve folders which were modified since last sync
-     *
-     * @param \DateTime $startTimeStamp Start date time.
-     * @param \DateTime $endTimeStamp Ent date time.
-     * @return array list of Syncroton_Model_Folder
-     */
-    public function getChangedFolders(DateTime $startTimeStamp, DateTime $endTimeStamp): array
-    {
-        $result = [
-            'contacts' => new Syncroton_Model_Folder([
-                'serverId' => 'contacts',
-                'displayName' => 'All Contacts',
-                'type' => Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT,
-                'parentId' => '0',
-            ]),
-            /*'usercontacts' => new Syncroton_Model_Folder([
-                'serverId'    => 'usercontacts',
-                'displayName' => 'User Contacts',
-                'type'        => Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT_USER_CREATED,
-                'parentId'    => '0'
-            ])*/
-        ];
-        //$result = [];
-        return $result;
-    }
-
-    /**
-     * getServerEntries
-     *
-     * @param \Syncroton_Model_IFolder|string $_folderId Folder id.
-     * @param string $_filter Filter string
-     * @return array
-     */
-    public function getServerEntries($_folderId, $_filter): array
-    {
-        //$folderId = $_folderId instanceof Syncroton_Model_IFolder ? $_folderId->id : $_folderId;
-
-        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
-        $ids = array_keys($Contacts->find('list')
-            ->select(['id'])
-            ->where([
-                'owner_id' => $this->_ownerId,
-                'kind' => 'T',
-                'syncable' => true,
-            ])
-            ->toArray());
-
-        return $ids;
-    }
-
-    /**
-     * getCountOfChanges
-     *
-     * @param \Syncroton_Backend_IContent $contentBackend Content backend
-     * @param \Syncroton_Model_IFolder $folder Folder
-     * @param \Syncroton_Model_ISyncState $syncState Sync state
-     * @return int
-     */
-    public function getCountOfChanges(
-        Syncroton_Backend_IContent $contentBackend,
-        Syncroton_Model_IFolder $folder,
-        Syncroton_Model_ISyncState $syncState,
-    ): int {
-        $allClientEntries = $contentBackend->getFolderState($this->_device, $folder);
-        $allServerEntries = $this->getServerEntries($folder->serverId, $folder->lastfiltertype);
-
-        $addedEntries = array_diff($allServerEntries, $allClientEntries);
-        $deletedEntries = array_diff($allClientEntries, $allServerEntries);
-        $changedEntries = $this->getChangedEntries(
-            $folder->serverId,
-            $syncState->lastsync,
-            null,
-            $folder->lastfiltertype,
-        );
-
-        return count($addedEntries) + count($deletedEntries) + count($changedEntries);
-    }
-
-    /**
-     * getFileReference
-     *
-     * @param string $fileReference File reference
-     * @throws \Syncroton_Exception_NotFound
-     * @return \Syncroton_Model_FileReference
-     */
-    public function getFileReference($fileReference): Syncroton_Model_FileReference
-    {
-        throw new Syncroton_Exception_NotFound('filereference not found');
-    }
-
-    /**
-     * Fetches a contact belonging to the current owner.
-     *
-     * @param string $serverId Contact id.
-     * @param array $contain Associations to load.
-     * @throws \Syncroton_Exception_NotFound
+     * @param mixed $folder Folder or server ID.
+     * @param string $id Contact ID.
+     * @param bool $details Load the fields shared by export and update.
      * @return \Crm\Model\Entity\Contact
      */
-    protected function fetchContact(string $serverId, array $contain = []): Contact
+    private function fetchContact(mixed $folder, string $id, bool $details = false): Contact
     {
-        /** @var \Crm\Model\Table\ContactsTable $Contacts */
-        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
-        /** @var \Crm\Model\Entity\Contact|null $contact */
-        $contact = $Contacts->find()
-            ->where([
-                'Contacts.id' => $serverId,
-                'Contacts.owner_id IS' => $this->_ownerId,
-            ])
-            ->contain($contain)
-            ->first();
-
-        if ($contact === null) {
-            throw new Syncroton_Exception_NotFound(sprintf('entry %s not found', $serverId));
+        $query = $this->visibleContacts($folder)->where(['Contacts.id' => $id]);
+        if ($details) {
+            $query->contain(['Companies' => fn(SelectQuery $q) => $q->where([
+                'Companies.owner_id' => $this->ownerId,
+                'Companies.kind' => 'C',
+            ])]);
+            // Keep the same slot assignments when a value (e.g. email) is edited.
+            foreach (self::DETAILS as $alias) {
+                $query->contain([$alias => ['sort' => [
+                    "$alias.primary" => 'DESC',
+                    "$alias.created" => 'ASC',
+                    "$alias.id" => 'ASC',
+                ]]]);
+            }
+        }
+        $contact = $query->first();
+        if (!$contact instanceof Contact) {
+            throw new Syncroton_Exception_NotFound('Contact not found');
         }
 
         return $contact;
     }
 
     /**
-     * getEntry
-     *
-     * @param \Syncroton_Model_SyncCollection $collection Collection
-     * @param string $serverId Server id
-     * @throws \Syncroton_Exception_NotFound
-     * @return \Syncroton_Model_IEntry
+     * @inheritDoc
      */
-    public function getEntry(Syncroton_Model_SyncCollection $collection, $serverId): Syncroton_Model_IEntry
+    public function getEntry(Syncroton_Model_SyncCollection $collection, $serverId): Syncroton_Model_Contact
     {
-        $c = $this->fetchContact(
-            $serverId,
-            ['Companies', 'ContactsPhones', 'ContactsAddresses', 'ContactsEmails'],
-        );
-
+        $contact = $this->fetchContact($collection->collectionId, $serverId, true);
         $entry = new Syncroton_Model_Contact();
-        $entry->firstName = $c->name;
-        $entry->lastName = $c->surname;
-        if (!empty($c->company)) {
-            $entry->companyName = $c->company->title;
-            $entry->jobTitle = $c->job;
+        $entry->firstName = $contact->name;
+        $entry->lastName = $contact->surname;
+        $entry->fileAs = $contact->title;
+        $entry->companyName = $contact->company?->title;
+        $entry->jobTitle = $contact->job;
+        $notes = (string)$contact->descript;
+        if ($notes !== '') {
+            $entry->body = new Syncroton_Model_EmailBody([
+                'type' => Syncroton_Model_EmailBody::TYPE_PLAINTEXT,
+                'data' => $notes,
+                'estimatedDataSize' => (string)strlen($notes),
+            ]);
         }
 
-        foreach ($c->contacts_phones as $phone) {
-            if (isset($this->_phoneTrans[$phone->kind])) {
-                $entryProperty = $this->_phoneTrans[$phone->kind];
-                $entry->{$entryProperty} = $phone->no;
+        foreach (self::DETAILS as $alias) {
+            $rows = $this->detailRows($contact, $alias);
+            foreach ($this->slots($alias, $rows) as [$index, , $fields]) {
+                if ($index !== null) {
+                    foreach ($fields as $field => $property) {
+                        $entry->{$property} = $rows[$index]->get($field);
+                    }
+                }
             }
-        }
-
-        foreach ($c->contacts_addresses as $address) {
-            if (isset($this->_addressTrans[$address->kind])) {
-                $target = $this->_addressTrans[$address->kind];
-                $entry->{$target . 'AddressStreet'} = $address->street;
-                $entry->{$target . 'AddressCity'} = $address->city;
-                $entry->{$target . 'AddressCountry'} = $address->country;
-                $entry->{$target . 'AddressPostalCode'} = $address->zip;
-            }
-        }
-
-        foreach ($c->contacts_emails as $i => $email) {
-            if ($i > 3) {
-                break;
-            }
-            $entry->{'email' . ($i + 1) . 'Address'} = $email->email;
         }
 
         return $entry;
     }
 
     /**
-     * hasChanges
+     * @param \Crm\Model\Entity\Contact $contact Contact being synced.
+     * @param string $alias Association name.
+     * @return list<\Crm\Model\Entity\ContactsPhone|\Crm\Model\Entity\ContactsEmail|\Crm\Model\Entity\ContactsAddress>
+     */
+    private function detailRows(Contact $contact, string $alias): array
+    {
+        $property = $this->contacts->getAssociation($alias)->getProperty();
+
+        return array_values($contact->get($property) ?? []);
+    }
+
+    /**
+     * Bind each device field to at most one CRM row, using the same snapshot
+     * for the whole operation. Rows without a slot stay in the CRM.
      *
-     * @param \Syncroton_Backend_IContent $contentBackend Content backend
-     * @param \Syncroton_Model_IFolder $folder Folder
-     * @param \Syncroton_Model_ISyncState $syncState Sync state
-     * @return bool
+     * @param string $alias Association name.
+     * @param list<\Cake\ORM\Entity> $rows Existing rows, primary first.
+     * @return iterable<array{int|null, string, array<string, string>}>
+     */
+    private function slots(string $alias, array $rows): iterable
+    {
+        if ($alias === 'ContactsEmails') {
+            foreach (['P', 'W', 'W'] as $i => $kind) {
+                yield [isset($rows[$i]) ? $i : null, $kind, ['email' => 'email' . ($i + 1) . 'Address']];
+            }
+
+            return;
+        }
+
+        $byKind = [];
+        foreach ($rows as $i => $row) {
+            if ($row->kind !== null) {
+                $byKind[$row->kind][] = $i;
+            }
+        }
+        if ($alias === 'ContactsPhones') {
+            foreach (self::PHONES as $property => $kind) {
+                $index = empty($byKind[$kind]) ? null : array_shift($byKind[$kind]);
+                yield [$index, $kind, ['no' => $property]];
+            }
+
+            return;
+        }
+
+        // Preserve the legacy Other mapping. Use the same slot for a primary
+        // address when there is no Other address, without changing its kind.
+        foreach (['home' => 'H', 'business' => 'W', 'other' => 'O'] as $prefix => $kind) {
+            $index = $byKind[$kind][0] ?? null;
+            if ($kind === 'O' && $index === null) {
+                $index = $byKind['P'][0] ?? null;
+            }
+            $fields = [];
+            foreach (self::ADDRESS_FIELDS as $field => $suffix) {
+                $fields[$field] = $prefix . 'Address' . $suffix;
+            }
+            yield [$index, $kind, $fields];
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function createEntry($_folderId, Syncroton_Model_IEntry $_entry): string
+    {
+        $this->checkFolder($_folderId);
+        /** @var \Crm\Model\Entity\Contact $contact */
+        $contact = $this->contacts->newEmptyEntity();
+        $contact->owner_id = $this->ownerId;
+        $contact->syncable = true;
+
+        return $this->saveEntry($contact, $_entry);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function updateEntry($_folderId, $_serverId, Syncroton_Model_IEntry $_entry): string
+    {
+        return $this->saveEntry($this->fetchContact($_folderId, $_serverId, true), $_entry);
+    }
+
+    /**
+     * @param \Crm\Model\Entity\Contact $contact New or existing person.
+     * @param \Syncroton_Model_IEntry $entry Fields supplied by the device.
+     * @return string
+     */
+    private function saveEntry(Contact $contact, Syncroton_Model_IEntry $entry): string
+    {
+        $data = ['kind' => 'T'];
+        foreach (['firstName' => 'name', 'lastName' => 'surname', 'jobTitle' => 'job'] as $property => $field) {
+            if (isset($entry->{$property})) {
+                $data[$field] = trim($entry->{$property});
+            }
+        }
+        $name = $data['name'] ?? $contact->name;
+        $surname = $data['surname'] ?? $contact->surname;
+        if ($contact->isNew() && trim("$name $surname") === '') {
+            $name = $data['name'] = trim((string)($entry->fileAs ?? ''));
+        }
+        if (trim("$name $surname") === '' || mb_strlen(trim("$surname $name")) > 255) {
+            throw new Syncroton_Exception_UnexpectedValue('Invalid contact name');
+        }
+        if (isset($data['surname'])) {
+            $data['name'] = $name;
+        }
+        if (isset($entry->companyName)) {
+            $company = trim($entry->companyName);
+            if ($company === '') {
+                $data['company_id'] = null;
+            } elseif ($company !== $contact->company?->title) {
+                $ids = $this->contacts->find()->select(['id'])->where([
+                    'owner_id' => $this->ownerId,
+                    'kind' => 'C',
+                    'title' => $company,
+                ])->limit(2)->all()->extract('id')->toList();
+                if (count($ids) === 1) {
+                    $data['company_id'] = $ids[0];
+                }
+            }
+        }
+        if (
+            isset($entry->body) && empty($entry->body->truncated) &&
+            (int)($entry->body->type ?? Syncroton_Model_EmailBody::TYPE_PLAINTEXT) ===
+                Syncroton_Model_EmailBody::TYPE_PLAINTEXT
+        ) {
+            $data['descript'] = $entry->body->data ?? null;
+        }
+
+        $this->contacts->patchEntity($contact, $data, ['associated' => []]);
+        if ($contact->hasErrors()) {
+            throw new Syncroton_Exception_UnexpectedValue('Invalid contact');
+        }
+
+        try {
+            $this->contacts->getConnection()->transactional(function () use ($contact, $entry): void {
+                foreach (self::DETAILS as $alias) {
+                    $this->applyDetails($contact, $alias, $entry);
+                }
+                $this->contacts->saveOrFail($contact, ['associated' => self::DETAILS]);
+            });
+        } catch (PersistenceFailedException) {
+            throw new Syncroton_Exception_AccessDenied('Contact could not be saved');
+        }
+
+        return $contact->id;
+    }
+
+    /**
+     * Only an explicit empty value clears a field. Delete an address only
+     * when all of its components are empty after applying the patch.
+     *
+     * @param \Crm\Model\Entity\Contact $contact Contact being saved.
+     * @param string $alias Association name.
+     * @param \Syncroton_Model_IEntry $entry Fields supplied by the device.
+     * @return void
+     */
+    private function applyDetails(Contact $contact, string $alias, Syncroton_Model_IEntry $entry): void
+    {
+        $association = $this->contacts->getAssociation($alias);
+        $table = $association->getTarget();
+        $property = $association->getProperty();
+        $rows = $this->detailRows($contact, $alias);
+        $changed = false;
+        foreach ($this->slots($alias, $rows) as [$index, $kind, $fields]) {
+            $row = $index === null ? null : $rows[$index];
+            $patch = [];
+            $hasValue = false;
+            foreach ($fields as $field => $remote) {
+                $value = (string)$row?->get($field);
+                if (isset($entry->{$remote})) {
+                    $incoming = trim($entry->{$remote});
+                    if ($field === 'email' && preg_match('/^[^<>]*<([^<>]+)>$/u', $incoming, $matches)) {
+                        $incoming = trim($matches[1]);
+                    }
+                    if ($incoming !== $value) {
+                        $patch[$field] = $value = $incoming;
+                    }
+                }
+                $hasValue = $hasValue || $value !== '';
+            }
+            if (!$patch) {
+                continue;
+            }
+
+            $changed = true;
+            if (!$hasValue && $row !== null) {
+                $table->deleteOrFail($row, ['touchContact' => false]);
+                unset($rows[$index]);
+                continue;
+            }
+
+            if ($row === null) {
+                $row = $table->newEmptyEntity();
+                // Multiple slots can be created in the same second. Keep them in device order.
+                $row->set('id', Uuid::uuid7()->toString());
+                $patch['kind'] = $kind;
+                $rows[] = $row;
+            }
+            if (isset($patch['country'])) {
+                $patch['country_code'] = null;
+            }
+            $table->patchEntity($row, $patch, ['validate' => 'contact']);
+            if ($row->hasErrors()) {
+                throw new Syncroton_Exception_UnexpectedValue('Invalid contact detail');
+            }
+        }
+
+        if ($changed) {
+            if ($rows && !array_filter($rows, fn($row) => $row->primary)) {
+                $rows[array_key_first($rows)]->primary = true;
+            }
+            $contact->set($property, array_values($rows));
+            $contact->setDirty($property, true);
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function deleteEntry($_folderId, $_serverId, $_collectionData): bool
+    {
+        $contact = $this->fetchContact($_folderId, $_serverId);
+        if (!$this->contacts->delete($contact)) {
+            throw new Syncroton_Exception_AccessDenied('Contact could not be deleted');
+        }
+
+        return true;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getFolder(mixed $id): Syncroton_Model_Folder
+    {
+        $this->checkFolder($id);
+
+        return new Syncroton_Model_Folder([
+            'serverId' => self::FOLDER,
+            'displayName' => 'All Contacts',
+            'type' => Syncroton_Command_FolderSync::FOLDERTYPE_CONTACT,
+            'parentId' => '0',
+        ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getAllFolders(): array
+    {
+        return [self::FOLDER => $this->getFolder(self::FOLDER)];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getChangedFolders(DateTime $startTimeStamp, DateTime $endTimeStamp): array
+    {
+        return [];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function createFolder(Syncroton_Model_IFolder $folder): never
+    {
+        throw new Syncroton_Exception_AccessDenied('Only the default contacts folder is supported');
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function updateFolder(Syncroton_Model_IFolder $folder): never
+    {
+        throw new Syncroton_Exception_NotFound('No editable contacts folder');
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function deleteFolder($_folderId): never
+    {
+        throw new Syncroton_Exception_NotFound('No deletable contacts folder');
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function emptyFolderContents($folderId, $options): never
+    {
+        throw new ItemError(ItemError::RESOURCE_ACCESS_DENIED);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function moveItem(mixed $_srcFolderId, mixed $_serverId, mixed $_dstFolderId): never
+    {
+        try {
+            $this->fetchContact($_srcFolderId, $_serverId);
+        } catch (Syncroton_Exception_NotFound) {
+            throw new MoveError(MoveError::INVALID_SOURCE);
+        }
+        try {
+            $this->checkFolder($_dstFolderId);
+        } catch (Syncroton_Exception_NotFound) {
+            throw new MoveError(MoveError::INVALID_DESTINATION);
+        }
+        throw new MoveError(MoveError::SAME_FOLDER);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getServerEntries($_folderId, $_filter): array
+    {
+        return $this->visibleContacts($_folderId)->select(['id'])->all()->extract('id')->toList();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getChangedEntries(
+        mixed $_folderId,
+        DateTime $_startTimeStamp,
+        ?DateTime $_endTimeStamp = null,
+        mixed $filterType = null,
+    ): array {
+        // The ORM stores local wall time to the second. Use (start, end].
+        $query = $this->visibleContacts($_folderId)->select(['id'])->where([
+            'modified >' => (clone $_startTimeStamp)->setTimezone($this->zone)->format('Y-m-d H:i:s'),
+        ]);
+        if ($_endTimeStamp !== null) {
+            $query->where(['modified <=' => (clone $_endTimeStamp)->setTimezone($this->zone)->format('Y-m-d H:i:s')]);
+        }
+
+        return $query->all()->extract('id')->toList();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCountOfChanges(
+        Syncroton_Backend_IContent $contentBackend,
+        Syncroton_Model_IFolder $folder,
+        Syncroton_Model_ISyncState $syncState,
+    ): int {
+        $client = $contentBackend->getFolderState($this->_device, $folder);
+        $server = $this->getServerEntries($folder, $folder->lastfiltertype);
+        $changed = $this->getChangedEntries($folder, $syncState->lastsync);
+
+        return count(array_unique(array_merge(array_diff($server, $client), array_diff($client, $server), $changed)));
+    }
+
+    /**
+     * @inheritDoc
      */
     public function hasChanges(
         Syncroton_Backend_IContent $contentBackend,
         Syncroton_Model_IFolder $folder,
         Syncroton_Model_ISyncState $syncState,
     ): bool {
-        return (bool)$this->getCountOfChanges($contentBackend, $folder, $syncState);
+        return $this->getCountOfChanges($contentBackend, $folder, $syncState) > 0;
     }
 
     /**
-     * moveItem
-     *
-     * @param string $_srcFolderId Source folder id
-     * @param string $_serverId Server id
-     * @param string $_dstFolderId Destination folder id
-     * @return string
+     * @inheritDoc
      */
-    public function moveItem($_srcFolderId, $_serverId, $_dstFolderId): string
+    public function getFileReference($fileReference): Syncroton_Model_FileReference
     {
-        return $_serverId;
-    }
-
-    /**
-     * updateEntry
-     *
-     * @param string $_folderId Folder id
-     * @param string $_serverId Server id
-     * @param \Syncroton_Model_IEntry $_entry Entry
-     * @return string|bool
-     */
-    public function updateEntry($_folderId, $_serverId, Syncroton_Model_IEntry $_entry): bool|string
-    {
-        $Contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
-        $c = $this->fetchContact($_serverId, ['ContactsPhones', 'ContactsAddresses', 'ContactsEmails']);
-
-        $c->name = $_entry->firstName;
-        $c->surname = $_entry->lastName;
-
-        if (!empty($_entry->email1Address)) {
-            if (!isset($c->contacts_emails[0])) {
-                $c->contacts_emails[0] = $Contacts->ContactsEmails->newEmptyEntity();
-            }
-            $c->contacts_emails[0]->contact_id = $c->id;
-            $c->contacts_emails[0]->email = $_entry->email1Address;
-        }
-        if (!empty($_entry->email2Address)) {
-            if (!isset($c->contacts_emails[1])) {
-                $c->contacts_emails[1] = $Contacts->ContactsEmails->newEmptyEntity();
-            }
-            $c->contacts_emails[1]->contact_id = $c->id;
-            $c->contacts_emails[1]->email = $_entry->email2Address;
-        }
-        if (!empty($_entry->email3Address)) {
-            if (!isset($c->contacts_emails[2])) {
-                $c->contacts_emails[2] = $Contacts->ContactsEmails->newEmptyEntity();
-            }
-            $c->contacts_emails[2]->contact_id = $c->id;
-            $c->contacts_emails[2]->email = $_entry->email3Address;
-        }
-
-        // Sync phone numbers
-        $remotePhones = [];
-        foreach ($this->_phoneTrans as $kind => $entryProperty) {
-            if (isset($_entry->{$entryProperty}) && trim($_entry->{$entryProperty}) != '') {
-                $remotePhones[$kind] = $_entry->{$entryProperty};
-            }
-        }
-
-        if (!empty($c->contacts_phones)) {
-            foreach ($c->contacts_phones as $k => $phone) {
-                $phoneFound = false;
-                foreach ($remotePhones as $kind => $no) {
-                    if ($kind == $phone->kind) {
-                        $c->contacts_phones[$k]->no = $no;
-                        unset($remotePhones[$kind]);
-                        $phoneFound = true;
-                        break;
-                    }
-                }
-                if (!$phoneFound && !is_null($phone->kind)) {
-                    $Contacts->ContactsPhones->delete($phone);
-                    unset($c->contacts_phones[$k]);
-                }
-                $c->setDirty('contacts_phones', true);
-            }
-        }
-
-        foreach ($remotePhones as $kind => $no) {
-            $aPhone = $Contacts->ContactsPhones->newEmptyEntity();
-            $aPhone->contact_id = $c->id;
-            $aPhone->kind = $kind;
-            $aPhone->no = $no;
-            if (!isset($c->contacts_phones)) {
-                $c->contacts_phones = [];
-            }
-            $c->contacts_phones[] = $aPhone;
-            $c->setDirty('contacts_phones', true);
-        }
-
-        // Sync addresses
-        $remoteAddresses = [];
-        foreach ($this->_addressTrans as $kind => $entryProperty) {
-            if (
-                (!empty($_entry->{$entryProperty . 'AddressStreet'})) ||
-                (!empty($_entry->{$entryProperty . 'AddressCity'})) ||
-                (!empty($_entry->{$entryProperty . 'AddressCountry'})) ||
-                (!empty($_entry->{$entryProperty . 'AddressPostalCode'}))
-            ) {
-                $remoteAddresses[$kind] = [
-                    'street' => $_entry->{$entryProperty . 'AddressStreet'},
-                    'city' => $_entry->{$entryProperty . 'AddressCity'},
-                    'country' => $_entry->{$entryProperty . 'AddressCountry'},
-                    'zip' => $_entry->{$entryProperty . 'AddressPostalCode'},
-                ];
-            }
-        }
-
-        if (!empty($c->contacts_addresses)) {
-            foreach ($c->contacts_addresses as $k => $address) {
-                $addressFound = false;
-                foreach ($remoteAddresses as $kind => $raddr) {
-                    if ($kind == $address->kind) {
-                        $c->contacts_addresses[$k]->street = $raddr['street'];
-                        $c->contacts_addresses[$k]->city = $raddr['city'];
-                        $c->contacts_addresses[$k]->zip = $raddr['zip'];
-                        $c->contacts_addresses[$k]->country = $raddr['country'];
-                        unset($remoteAddresses[$kind]);
-                        $addressFound = true;
-                        break;
-                    }
-                }
-                if (!$addressFound && !is_null($address->kind)) {
-                    $Contacts->ContactsAddresses->delete($address);
-                    unset($c->contacts_addresses[$k]);
-                }
-                $c->setDirty('contacts_addresses', true);
-            }
-        }
-
-        foreach ($remoteAddresses as $kind => $raddr) {
-            $anAddress = $Contacts->ContactsAddresses->newEmptyEntity();
-            $anAddress->contact_id = $c->id;
-            $anAddress->kind = $kind;
-            $anAddress->street = $raddr['street'];
-            $anAddress->city = $raddr['city'];
-            $anAddress->zip = $raddr['zip'];
-            $anAddress->country = $raddr['country'];
-            if (!isset($c->contacts_addresses)) {
-                $c->contacts_addresses = [];
-            }
-            $c->contacts_addresses[] = $anAddress;
-            $c->setDirty('contacts_addresses', true);
-        }
-
-        //Log::write('debug', print_r($c->contacts_addresses, true));
-
-        ////////////////////////////////////////////////////////////////////////////////////////////
-        if (!$Contacts->save($c)) {
-            Log::write('debug', 'Error syncing Contact ' . $c->title);
-            Log::write('debug', print_r($c, true));
-        }
-
-        return $c->id;
-    }
-
-    /**
-     * updateFolder
-     *
-     * @param \Syncroton_Model_IFolder $folder Folder
-     * @return \Syncroton_Model_IFolder
-     */
-    public function updateFolder(Syncroton_Model_IFolder $folder): Syncroton_Model_IFolder
-    {
-        return $this->getFolder($folder->serverId);
+        throw new Syncroton_Exception_NotFound('File reference not found');
     }
 }

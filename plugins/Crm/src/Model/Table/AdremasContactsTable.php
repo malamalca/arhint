@@ -3,14 +3,9 @@ declare(strict_types=1);
 
 namespace Crm\Model\Table;
 
-use ArrayObject;
-use Cake\Datasource\EntityInterface;
-use Cake\Event\EventInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
-use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
-use Laminas\Diactoros\UploadedFile;
 
 /**
  * AdremasContacts Model
@@ -23,6 +18,11 @@ use Laminas\Diactoros\UploadedFile;
  */
 class AdremasContactsTable extends Table
 {
+    use AdremaFilesTrait;
+
+    private const DATA_COLUMN = 'descript';
+    private const FILE_MODELS = ['atch' => 'AdremasContact'];
+
     /**
      * Initialize method
      *
@@ -53,7 +53,8 @@ class AdremasContactsTable extends Table
         $this->hasMany('Attachments', [
             'foreignKey' => 'foreign_id',
             'conditions' => ['model' => 'AdremasContact'],
-            'dependant' => true,
+            'dependent' => true,
+            'cascadeCallbacks' => true,
         ]);
     }
 
@@ -88,10 +89,17 @@ class AdremasContactsTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->existsIn(['adrema_id'], 'Adremas'));
-        $rules->add($rules->existsIn(['contact_id'], 'Contacts'));
-        $rules->add($rules->existsIn(['contacts_address_id'], 'ContactsAddresses'));
-        $rules->add($rules->existsIn(['contacts_email_id'], 'ContactsEmails'));
+        $rules->add(function ($row) {
+            $parent = $this->Adremas->find()->select(['owner_id'])->where(['id' => $row->adrema_id])->first();
+
+            return $parent && $this->Contacts->isOwnedBy($row->contact_id, $parent->owner_id);
+        }, ['errorField' => 'contact_id']);
+        foreach (['contacts_address_id' => 'ContactsAddresses', 'contacts_email_id' => 'ContactsEmails'] as $field => $table) {
+            $rules->add(fn($row) => !$row->get($field) || $this->{$table}->exists([
+                'id' => $row->get($field),
+                'contact_id' => $row->contact_id,
+            ]), ['errorField' => $field]);
+        }
 
         return $rules;
     }
@@ -105,75 +113,10 @@ class AdremasContactsTable extends Table
      */
     public function isOwnedBy(string $entityId, string $ownerId): bool
     {
-        /** @var \Crm\Model\Entity\AdremasContact $entity */
-        $entity = $this->get($entityId, ['fields' => 'adrema_id']);
-
-        return $this->Adremas->isOwnedBy($entity->adrema_id, $ownerId);
+        return $this->find()->innerJoinWith('Adremas')->where([
+            'AdremasContacts.id' => $entityId,
+            'Adremas.owner_id' => $ownerId,
+        ])->count() > 0;
     }
 
-    /**
-     * beforeSave method
-     *
-     * @param \Cake\Event\EventInterface $event The beforeSave event.
-     * @param \Cake\Datasource\EntityInterface $entity The entity being saved.
-     * @param \ArrayObject<string, mixed> $options The options passed to the save method.
-     * @return bool
-     */
-    public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): bool
-    {
-        /** @var \Crm\Model\Entity\AdremasContact $entity */
-        if (isset($entity->data) && is_array($entity->data)) {
-            $entity->descript = json_encode($entity->data, JSON_THROW_ON_ERROR);
-        }
-
-        return true;
-    }
-
-    /**
-     * afterSave method
-     *
-     * @param \Cake\Event\EventInterface $event The afterSave event.
-     * @param \Cake\Datasource\EntityInterface $entity The entity being saved.
-     * @param \ArrayObject<string, mixed> $options The options passed to the save method.
-     * @return void
-     */
-    public function afterSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
-    {
-        /** @var \Crm\Model\Entity\AdremasContact $entity */
-        if (isset($entity->data) && is_array($entity->data)) {
-            /** @var \App\Model\Table\AttachmentsTable $AttachmentsTable */
-            $AttachmentsTable = TableRegistry::getTableLocator()->get('App.Attachments');
-
-            foreach ($entity->data as $fieldName => $fileData) {
-                if ($fileData instanceof UploadedFile && $fileData->getError() === UPLOAD_ERR_OK) {
-                    $existingAttachment = $AttachmentsTable->find()
-                        ->where(['model' => 'AdremasContact','foreign_id' => $entity->get('id')])
-                        ->first();
-                    if ($existingAttachment) {
-                        $AttachmentsTable->delete($existingAttachment);
-                    }
-
-                    $attachment = $AttachmentsTable->newEmptyEntity();
-                    $attachment->foreign_id = $entity->get('id');
-                    $attachment->model = 'AdremasContact';
-                    $attachment->filename = $fileData->getClientFilename();
-                    $attachment->mimetype = $fileData->getClientMediaType();
-                    $attachment->filesize = $fileData->getSize();
-
-                    $result = $AttachmentsTable->save(
-                        $attachment,
-                        ['uploadedFilename' => [(string)$fileData->getClientFilename() => $fileData]],
-                    );
-                    if ($result) {
-                        $data = $entity->data;
-                        $data[$fieldName] = $attachment->id;
-                        $this->updateAll(
-                            ['descript' => json_encode($data, JSON_THROW_ON_ERROR)],
-                            ['id' => $entity->id],
-                        );
-                    }
-                }
-            }
-        }
-    }
 }

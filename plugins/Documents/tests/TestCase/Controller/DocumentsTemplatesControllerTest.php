@@ -110,7 +110,9 @@ class DocumentsTemplatesControllerTest extends TestCase
         // Set session data
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/documents-templates/delete/a08d3c00-7443-40e0-ac62-0caca1747e24');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/documents-templates/delete/a08d3c00-7443-40e0-ac62-0caca1747e24');
         $this->assertRedirect();
     }
 }

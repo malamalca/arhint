@@ -7,6 +7,8 @@ use App\Mcp\Tool\DefinesAiBackedToolsTrait;
 use ArrayObject;
 use Cake\Event\Event;
 use Cake\Event\EventListenerInterface;
+use Projects\Lib\AuthorityType;
+use Projects\Lib\AuthorityWorkflow;
 use Projects\Mcp\KnowledgeBaseTools;
 
 /**
@@ -46,7 +48,8 @@ class ProjectsMcpEvents implements EventListenerInterface
             '- Authority procedures: get_project lists the cases (authorities.cases) with their status and events. '
             . 'To record a received opinion or conditions, link the document to the project (update_document '
             . 'with project_id), then add_authority_event with its document_ids. A wrong event is invalidated '
-            . 'with kind void and a reason, never edited.',
+            . 'with kind void and a reason, never edited. An application for a building or use permit is a case of '
+            . 'its own type; it is complete when the issued permit is final (kind final), not when it is issued.',
         );
         $instructions->append(
             '- Work hours (log_workhours) are booked for the connected user in minutes; ask for the duration '
@@ -84,8 +87,8 @@ class ProjectsMcpEvents implements EventListenerInterface
                 'Projects.get_project',
                 'Get a project',
                 'Full project: description, status, team, milestones with task counts and the authority '
-                . 'procedures (conditions and opinions per authority, status, validity, open supplement '
-                . 'requests, deadlines, history).',
+                . 'procedures (conditions and opinions per authority, building and use permits, status, validity, '
+                . 'open supplement requests and demands, deadlines, history).',
                 ['id' => $id('Project id.')],
                 ['id'],
             ),
@@ -120,14 +123,20 @@ class ProjectsMcpEvents implements EventListenerInterface
                 'Projects.add_authority_case',
                 'Add an authority case',
                 'Adds an authority case to a project: one authority (a CRM company, kind C) whose conditions or '
-                . 'opinion the project needs. Read the cases with get_project first and do not add one twice.',
+                . 'opinion the project needs, or an application for a building or use permit (type). '
+                . 'Read the cases with get_project first and do not add one twice.',
                 [
                     'project_id' => $id('Project id.'),
+                    'type' => [
+                        'type' => 'string',
+                        'enum' => array_keys(AuthorityType::labels()),
+                        'default' => AuthorityType::OPINION,
+                    ],
                     'contact_id' => $id('Authority: CRM company id (search_contacts).'),
                     'title' => $text('Title, e.g. "Občina Kranj (ceste)".'),
                     'reference' => $text('Reference number of the authority.'),
                     'descript' => $text('Note.'),
-                    'exempt_reason' => $text('Why the opinion is not required; marks the case as exempt.'),
+                    'exempt_reason' => $text('Why the procedure is not required; marks the case as exempt.'),
                 ],
                 ['project_id', 'contact_id', 'title'],
             ),
@@ -137,19 +146,21 @@ class ProjectsMcpEvents implements EventListenerInterface
                 'Record a procedure event',
                 'Records an event of an authority case: application submitted, conditions or opinion received, '
                 . 'supplement requested or submitted, other response, or void (invalidates a wrong event; events '
-                . 'are never edited). Conditions, opinion and request need the response document, linked to the '
-                . 'project first (update_document with project_id). Returns the new state of the case.',
+                . 'are never edited). Cases for a permit accept, instead of conditions and opinion, also demand '
+                . '(e.g. a payment), fulfilment (of a demand), permit (issued), final (the permit became final) and '
+                . 'rejection. Conditions, opinion, request, permit and rejection need the response document, linked '
+                . 'to the project first (update_document with project_id). Returns the new state of the case.',
                 [
                     'case_id' => $id('Case id (get_project, authorities.cases).'),
                     'kind' => [
                         'type' => 'string',
-                        'enum' => ['submission', 'conditions', 'opinion', 'request', 'supplement', 'other', 'void'],
+                        'enum' => array_keys(AuthorityWorkflow::kinds()),
                     ],
                     'event_date' => $text('Date of the event, YYYY-MM-DD; default today.'),
                     'parent_id' => $id('Related event; a response answers the open application by default, '
-                        . 'supplement needs its request, void the event it invalidates.'),
+                        . 'supplement needs its request, fulfilment its demand, void the event it invalidates.'),
                     'date_due' => $text('Deadline, YYYY-MM-DD.'),
-                    'date_valid' => $text('Validity of conditions or opinion, YYYY-MM-DD.'),
+                    'date_valid' => $text('Validity of conditions, opinion or permit, YYYY-MM-DD.'),
                     'descript' => $text('Note; the reason for void.'),
                     'document_ids' => [
                         'type' => 'array',

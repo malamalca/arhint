@@ -24,7 +24,8 @@ class ContactsAccountPolicy
         /** @var \Crm\Model\Table\ContactsTable $contactsTable */
         $contactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
 
-        return $contactsTable->isOwnedBy($entity->contact_id, $user->company_id);
+        return $user->hasRole('editor')
+            && $contactsTable->isOwnedBy($entity->contact_id, $user->company_id);
     }
 
     /**
@@ -36,9 +37,6 @@ class ContactsAccountPolicy
      */
     public function canDelete(User $user, ContactsAccount $entity): bool
     {
-        /** @var \Crm\Model\Table\ContactsTable $contactsTable */
-        $contactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
-
-        return $contactsTable->isOwnedBy($entity->contact_id, $user->company_id);
+        return $this->canEdit($user, $entity);
     }
 }

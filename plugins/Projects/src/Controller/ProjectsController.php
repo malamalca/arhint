@@ -7,6 +7,7 @@ use App\AppPluginsEnum;
 use App\Model\Entity\User;
 use Cake\Core\Plugin;
 use Cake\Http\Response;
+use Cake\I18n\Date;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Hash;
 use Cake\Utility\Text;
@@ -15,6 +16,8 @@ use Projects\Lib\AuthorityWorkflow;
 use Projects\Lib\KnowledgeBase\KbDiff;
 use Projects\Lib\KnowledgeBase\KbService;
 use Projects\Lib\KnowledgeBase\KbSources;
+use Projects\Lib\ProjectOverview;
+use Projects\Lib\ProjectsActivity;
 use Projects\Lib\ProjectsFuncs;
 use Projects\Model\Entity\Project;
 
@@ -142,83 +145,94 @@ class ProjectsController extends AppController
 
         $this->Authorization->authorize($project);
 
-        /** @var \Projects\Model\Table\ProjectsWorkhoursTable $WorkhoursTable */
-        $WorkhoursTable = TableRegistry::getTableLocator()->get('Projects.ProjectsWorkhours');
-        $workDuration = $WorkhoursTable->getTotalDuration($project->id);
-
-        $logs = TableRegistry::getTableLocator()->get('App.Logs')->find()
-            ->select()
-            ->where([
-                'Logs.model' => 'Project',
-                'Logs.foreign_id' => $id,
-                'Logs.action' => 'Comment',
-            ])
-            ->orderBy('Logs.created DESC')
-            ->limit(5)
-            ->all();
-
-        // Open milestones are shown by default; pass ms=all to show every one.
-        $milestoneStatus = $this->getRequest()->getQuery('ms', 'open');
-
-        $milestonesQuery = TableRegistry::getTableLocator()->get('Projects.ProjectsMilestones')->find()
-            ->select()
-            ->where(['project_id' => $id]);
-
-        if ($milestoneStatus === 'open') {
-            $milestonesQuery->where(['ProjectsMilestones.date_complete IS' => null]);
-        } elseif ($milestoneStatus === 'closed') {
-            $milestonesQuery->where(['ProjectsMilestones.date_complete IS NOT' => null]);
-        }
-
-        $milestones = $milestonesQuery->orderBy(['date_complete' => 'ASC', 'title' => 'ASC'])->all();
-
-        $userIds = array_unique(Hash::extract($logs->toArray(), '{n}.user_id') +
-            Hash::extract($milestones->toArray(), '{n}.user_id'));
-
-        $users = [];
-        if (!empty($userIds)) {
-            $users = TableRegistry::getTableLocator()->get('Users')->find()
-                ->select(['id', 'name'])
-                ->where(['id IN' => $userIds])
-                ->all()
-                ->combine('id', function ($entity) {
-                    return $entity;
-                })
-                ->toArray();
-        }
-
-        if ($this->getRequest()->is('ajax')) {
-            $this->viewBuilder()->setTemplate('map_popup');
-        }
-
-        $projectsStatuses = $this->Authorization->applyScope($this->Projects->ProjectsStatuses->find('list'), 'index')
-            ->orderBy(['title'])
-            ->toArray();
-
         $this->viewBuilder()
             ->setOption('rootNode', 'arhint')
             ->setOption('serialize', ['project']);
+        $this->set(compact('project'));
 
+        if ($this->getRequest()->is('ajax')) {
+            $this->viewBuilder()->setTemplate('map_popup');
+            $this->set('logs', $this->fetchTable('App.Logs')->find()
+                ->where(['Logs.model' => 'Project', 'Logs.foreign_id' => $id, 'Logs.action' => 'Comment'])
+                ->contain(['Users'])
+                ->orderBy('Logs.created DESC')
+                ->limit(5)
+                ->all());
+
+            return;
+        }
+        if (!in_array($this->getRequest()->getParam('_ext'), [null, 'html'], true)) {
+            return;
+        }
+
+        $this->setOverview($project);
+    }
+
+    /**
+     * Set everything the project page shows.
+     *
+     * @param \Projects\Model\Entity\Project $project Project with users.
+     * @return void
+     */
+    private function setOverview(Project $project): void
+    {
+        $user = $this->getCurrentUser();
+        $overview = new ProjectOverview($project, $user);
+
+        $kbDocument = null;
+        $kbPending = false;
         if ((int)$project->kb_format === 1) {
             $sources = new KbSources();
-            $doc = (new KbService())->document($project);
-            $pending = !$project->kb_synced || $sources->pending(
+            $kbDocument = (new KbService())->document($project);
+            $kbPending = !$project->kb_synced || (bool)$sources->pending(
                 $project,
-                $sources->snapshot($project, $this->getCurrentUser()),
-                $doc,
+                $sources->snapshot($project, $user),
+                $kbDocument,
             );
-            $this->set(['kbPending' => $pending, 'kbDocument' => $doc]);
         }
-        $this->set(compact('project', 'logs', 'users', 'projectsStatuses', 'workDuration', 'milestones'));
 
-        if ($this->getRequest()->getQuery('tab', 'authorities') === 'authorities') {
-            $workflow = new AuthorityWorkflow();
-            $authorityCases = $workflow->cases($project->id);
-            $authorityReviews = $this->fetchTable('Projects.ProjectsAuthorityReviews')->find()
-                ->where(['project_id' => $project->id])->contain(['Users'])->orderBy(['sequence'])->all()->toList();
-            $authoritySummary = $workflow->summary($project, $authorityCases, $authorityReviews);
-            $this->set(compact('authorityCases', 'authorityReviews', 'authoritySummary'));
-        }
+        $workflow = new AuthorityWorkflow();
+        $authorityCases = $workflow->cases($project->id);
+        $authorityReviews = $this->fetchTable('Projects.ProjectsAuthorityReviews')->find()
+            ->where(['project_id' => $project->id])->contain(['Users'])->orderBy(['sequence'])->all()->toList();
+        $authoritySummary = $workflow->summary($project, $authorityCases, $authorityReviews);
+        $deadlines = $overview->deadlines($kbDocument, $authorityCases, $authoritySummary);
+
+        $milestones = $this->fetchTable('Projects.ProjectsMilestones')->find()
+            ->where(['project_id' => $project->id])
+            ->orderBy(['date_due IS NULL', 'date_due' => 'ASC', 'title' => 'ASC'])
+            ->all()
+            ->toList();
+        $openTasks = $overview->openTasks();
+        $workhours = $overview->workhours();
+        $logs = $overview->logs();
+        $project->last_log = $logs['entries'][0] ?? null;
+
+        $names = $overview->names(array_merge(
+            Hash::extract($logs['entries'], '{n}.user_id'),
+            Hash::extract($openTasks, '{s}.{n}.assigned_user_id'),
+            Hash::extract($workhours['last'], '{n}.user_id'),
+            array_map(strval(...), array_keys($workhours['byUser'])),
+        ));
+
+        $projectsStatuses = $this->projectStatuses();
+        $weeks = ProjectsActivity::weekly([$project->id], Date::today())[$project->id];
+
+        $this->set(compact(
+            'kbDocument',
+            'kbPending',
+            'authorityCases',
+            'authorityReviews',
+            'authoritySummary',
+            'deadlines',
+            'milestones',
+            'openTasks',
+            'workhours',
+            'logs',
+            'names',
+            'projectsStatuses',
+            'weeks',
+        ));
     }
 
     /**
@@ -399,7 +413,17 @@ class ProjectsController extends AppController
                     return $this->redirect(['action' => 'view', $project->id, '?' => ['tab' => 'users']]);
                 }
             } else {
-                $projectsUser = $ProjectsUsersTable->patchEntity($projectsUser, $data);
+                $memberId = (string)($data['user_id'] ?? '');
+                if (!$userId && $memberId !== '') {
+                    $projectsUser = $ProjectsUsersTable->find()
+                        ->where(['project_id' => $projectId, 'user_id' => $memberId])->first() ?? $projectsUser;
+                }
+                $projectsUser = $ProjectsUsersTable->patchEntity($projectsUser, $data, [
+                    'fields' => ['user_id'], 'associated' => [],
+                ]);
+                if (!$UsersTable->exists(['id' => $memberId, 'company_id' => $companyId])) {
+                    $projectsUser->setError('user_id', __d('projects', 'No link found.'));
+                }
 
                 if ($ProjectsUsersTable->save($projectsUser)) {
                     $this->grantPluginAccess((string)$projectsUser->user_id, $companyId);
@@ -625,7 +649,7 @@ class ProjectsController extends AppController
      */
     public function deleteUser(string $projectId, string $userId): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $project = $this->Projects->get($projectId);
         $this->Authorization->authorize($project, 'delete');
 
@@ -659,13 +683,16 @@ class ProjectsController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $project = $this->Projects->get($id);
         $this->Authorization->authorize($project);
         if ($this->Projects->delete($project)) {
             $this->Flash->success(__d('projects', 'The project has been deleted.'));
         } else {
-            $this->Flash->error(__d('projects', 'The project could not be deleted. Please, try again.'));
+            $this->Flash->error(__d(
+                'projects',
+                'This project has related records. Archive it instead of deleting it.',
+            ));
         }
 
         return $this->redirect(['action' => 'index']);

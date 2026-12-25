@@ -183,7 +183,7 @@ $documentEdit = [
                 'parameters' => [
                     'field' => 'location', [
                         'label' => __d('documents', 'Location') . ':',
-                        'default' => $document->issuer->city,
+                        'default' => $document->issuer->city ?? '',
                     ],
                 ],
             ],

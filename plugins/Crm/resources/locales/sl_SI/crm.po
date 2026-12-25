@@ -16,6 +16,102 @@ msgstr ""
 "%100==4 ? 2 : 3);\n"
 "X-Generator: Poedit 3.0.1\n"
 
+msgid "Invalid label template."
+msgstr "Neveljavna predloga nalepk."
+
+msgid "This entry is used in a mailing list."
+msgstr "Ta podatek se uporablja v adremi."
+
+msgid "Select Remove this entry to delete a saved value."
+msgstr "Za izbris shranjene vrednosti označite »Odstrani ta podatek«."
+
+msgid "Remove this entry"
+msgstr "Odstrani ta podatek"
+
+msgid "Enter a contact name."
+msgstr "Vnesite ime ali priimek osebe oziroma naziv podjetja."
+
+msgid "Mailing lists"
+msgstr "Adreme"
+
+msgid "Contact logs"
+msgstr "Dnevnik stika"
+
+msgid "This contact is still in use and cannot be deleted."
+msgstr "Stika ni mogoče izbrisati, ker se še uporablja."
+
+msgid "Invalid mailing address."
+msgstr "Neveljaven naslov v adremi."
+
+msgid "File upload failed."
+msgstr "Nalaganje datoteke ni uspelo."
+
+msgid "Invalid email template."
+msgstr "Neveljavna predloga e-pošte."
+
+msgid "No recipients."
+msgstr "Adrema nima prejemnikov."
+
+msgid "The form attachment is missing."
+msgstr "Manjka priloga iz obrazca."
+
+msgid "The spreadsheet cannot be opened."
+msgstr "Preglednice ni mogoče odpreti."
+
+msgid "Check the contact and address in row {0}."
+msgstr "Preverite stik in naslov v vrstici {0}."
+
+msgid "Duplicate recipient in row {0}."
+msgstr "Prejemnik v vrstici {0} je podvojen."
+
+msgid "Missing or duplicate attachment: {0}"
+msgstr "Priloga »{0}« manjka ali ima podvojeno ime."
+
+msgid "Delivery failed for {0}."
+msgstr "Dostava na naslov {0} ni uspela."
+
+msgid "The mailing changed. Review it again."
+msgstr "Adrema se je spremenila. Pred pošiljanjem jo ponovno preverite."
+
+msgid "Simulation finished. No email was sent."
+msgstr "Preizkus je končan. Pošta ni bila poslana."
+
+msgid "Resolve different accounts of the same kind before merging."
+msgstr "Stika imata različna računa iste vrste. Pred združitvijo uskladite računa."
+
+msgid "Sent"
+msgstr "Poslano"
+
+msgid "Failed"
+msgstr "Neuspešno"
+
+msgid "In progress or unconfirmed. Verify delivery before resending."
+msgstr "Pošiljanje poteka ali dostava ni potrjena. Pred ponovitvijo preverite dostavo."
+
+msgid "Back to mailing"
+msgstr "Nazaj na adremo"
+
+msgid "Debug mode. No email will be sent."
+msgstr "Vklopljeno je razhroščevanje. Pošta ne bo poslana."
+
+msgid "Contact"
+msgstr "Stik"
+
+msgid "Status"
+msgstr "Stanje"
+
+msgid "Pending"
+msgstr "Čaka na pošiljanje"
+
+msgid "Prepare a new mailing to everyone"
+msgstr "Pripravi novo pošiljanje vsem"
+
+msgid "Simulate delivery"
+msgstr "Preizkusi pošiljanje"
+
+msgid "Send to unsent recipients"
+msgstr "Pošlji samo še neodposlana sporočila"
+
 #: plugins/Crm/src/Controller/AdremasController.php:41
 msgid "The adrema has been saved."
 msgstr "Adrema je shranjena."

@@ -98,6 +98,21 @@ class InvoicesExport
     public function export(string $ext, array $invoices): mixed
     {
         $result = null;
+        if ($ext === 'sepa') {
+            $invoices = array_values(array_filter(
+                $invoices,
+                static fn($invoice): bool => $invoice instanceof Invoice
+                    && (int)$invoice->pmt_kind === 0 && $invoice->outstanding() > 0,
+            ));
+            if (!$invoices) {
+                $this->lastError = 'No outstanding payments.';
+
+                return false;
+            }
+        }
+        if (count($invoices) > 1 && in_array($ext, ['xml', 'eslog', 'eslog20', 'html'], true)) {
+            return BatchExport::render($ext, $invoices, fn($invoice) => $this->export($ext, [$invoice]));
+        }
 
         switch ($ext) {
             case 'html':
@@ -218,8 +233,14 @@ class InvoicesExport
      */
     public function exportEslog20(mixed $invoice, bool $signed = true): string
     {
+        if (
+            $signed && $invoice instanceof Invoice
+            && !$invoice->isDirty('signed_eslog20') && $invoice->signed_eslog20
+        ) {
+            // Persisted signatures cover the original bytes, regardless of later template changes.
+            return (string)$invoice->signed_eslog20;
+        }
         $this->view->set('invoices', [0 => $invoice]);
-        $this->view->setTemplate('generic');
         $this->view->setTemplate('eslog20');
 
         $xml = $this->view->render();
@@ -254,6 +275,9 @@ class InvoicesExport
 
         $result = new Response();
         $result = $result->withStringBody($data);
+        if (str_starts_with($data, "PK\x03\x04")) {
+            return $result->withType('application/zip')->withDownload($options['filename'] . '.zip');
+        }
 
         switch ($ext) {
             case 'html':
@@ -329,7 +353,6 @@ class InvoicesExport
                 $result = $eventResult;
             }
         }
-        file_put_contents(TMP . 'export_debug.html', $result);
 
         return $result;
     }

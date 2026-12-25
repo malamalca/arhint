@@ -70,9 +70,10 @@ class DocumentsController extends BaseDocumentsController
             ->join([
                 'table' => 'documents_clients',
                 'alias' => 'Client',
-                'type' => 'INNER',
+                'type' => 'LEFT',
                 'conditions' => [
                     'Client.document_id = Documents.id',
+                    'Client.model' => 'Document',
                     'Client.kind' => $counter->direction == 'received' ? 'II' : 'IV',
                 ],
             ])

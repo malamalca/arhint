@@ -39,6 +39,10 @@ class ProjectsWorkhoursFilter extends Filter
         $ret = ['conditions' => []];
 
         $fields = $this->getFields();
+        foreach ($fields['terms'] as $term) {
+            $pattern = '%' . $term . '%';
+            $ret['conditions'][] = ['ProjectsWorkhours.descript LIKE' => $pattern];
+        }
 
         if (!empty($fields['fields']['project'])) {
             $ProjectsTable = TableRegistry::getTableLocator()->get('Projects.Projects');

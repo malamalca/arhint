@@ -45,8 +45,10 @@ error_reporting($errorLevel);
 
 // Backends
 $authBackend = new ArhintBasicAuth();
+$authBackend->setRealm('ArhintDAV');
+$authPlugin = new DAV\Auth\Plugin($authBackend);
 $principalBackend = new ArhintPrincipalBackend();
-$addressBookRoot = new SabreDAVSyncContacts();
+$addressBookRoot = new SabreDAVSyncContacts($authPlugin);
 $calendarBackend = new SabreDAVSyncCalendars();
 
 // Directory tree
@@ -65,8 +67,6 @@ $server = new DAV\Server($tree);
 $server->setBaseUri(Configure::read('Dav.baseUrl'));
 
 // Authentication plugin
-$authBackend->setRealm('ArhintDAV');
-$authPlugin = new DAV\Auth\Plugin($authBackend);
 $server->addPlugin($authPlugin);
 
 // CalDAV plugin
@@ -80,6 +80,7 @@ $server->addPlugin($icsPlugin);
 // CardDAV plugin
 $carddavPlugin = new CardDAV\Plugin();
 $server->addPlugin($carddavPlugin);
+$server->addPlugin(new DAV\Sync\Plugin());
 
 // ACL plugin
 $aclPlugin = new DAVACL\Plugin();

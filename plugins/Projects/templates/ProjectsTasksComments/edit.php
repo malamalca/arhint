@@ -32,16 +32,6 @@ $editForm = [
                         Router::url($redirect, true) : null,
                 ]],
             ],
-            'user' => !$this->getCurrentUser()->hasRole('admin') ? null : [
-                'method' => 'control',
-                'parameters' => [
-                    'user_id',
-                    [
-                        'label' => __d('projects', 'User') . ':',
-                        'options' => $users,
-                    ],
-                ],
-            ],
             'descript' => [
                 'method' => 'control',
                 'parameters' => [

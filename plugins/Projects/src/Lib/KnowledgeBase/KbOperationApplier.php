@@ -14,6 +14,7 @@ class KbOperationApplier
     public const MCP = 'mcp';
     public const BACKFILL = 'backfill';
     public const REVERT = 'revert';
+    public const MANUAL = 'manual';
 
     public const OPERATIONS = [
         'set_section', 'append_section', 'add_item', 'update_item', 'resolve_item', 'remove_item',

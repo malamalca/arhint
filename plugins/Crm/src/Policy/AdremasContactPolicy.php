@@ -21,10 +21,11 @@ class AdremasContactPolicy
      */
     public function canEdit(User $user, AdremasContact $entity): bool
     {
-        /** @var \Crm\Model\Table\ContactsTable $adremasTable */
+        /** @var \Crm\Model\Table\AdremasTable $adremasTable */
         $adremasTable = TableRegistry::getTableLocator()->get('Crm.Adremas');
 
-        return $adremasTable->isOwnedBy($entity->adrema_id, $user->company_id);
+        return $user->hasRole('editor')
+            && $adremasTable->isOwnedBy($entity->adrema_id, $user->company_id);
     }
 
     /**
@@ -36,9 +37,6 @@ class AdremasContactPolicy
      */
     public function canDelete(User $user, AdremasContact $entity): bool
     {
-        /** @var \Crm\Model\Table\ContactsTable $adremasTable */
-        $adremasTable = TableRegistry::getTableLocator()->get('Crm.Adremas');
-
-        return $adremasTable->isOwnedBy($entity->adrema_id, $user->company_id);
+        return $this->canEdit($user, $entity);
     }
 }

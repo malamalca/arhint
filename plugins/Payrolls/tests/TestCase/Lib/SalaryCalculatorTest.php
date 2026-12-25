@@ -26,6 +26,65 @@ class SalaryCalculatorTest extends TestCase
         return Rates::on(new Date('2026-12-15'));
     }
 
+    public function testPublishedFixedTaxAndPartialRates(): void
+    {
+        $this->assertSame(2211.44, SalaryCalculator::tax(7000.01, $this->rates()['tax_brackets']));
+        Configure::write('Payrolls.rates', [
+            '2026-01-01' => ['employee' => ['pension' => 14.0]],
+            '2026-06-01' => ['employer' => ['pension' => 9.0]],
+        ]);
+        try {
+            $rates = $this->rates();
+            $this->assertCount(5, $rates['employee']);
+            $this->assertCount(6, $rates['employer']);
+            $this->assertSame(14.0, $rates['employee']['pension']);
+            $this->assertSame(9.0, $rates['employer']['pension']);
+            $this->assertSame(6.36, $rates['employee']['health']);
+        } finally {
+            Configure::delete('Payrolls.rates');
+        }
+    }
+
+    public function testMissingAnnualRatesFailClosed(): void
+    {
+        Configure::write('Payrolls.rates', ['2027-01-01' => ['general_allowance' => 500.0]]);
+        try {
+            $this->expectException(RuntimeException::class);
+            Rates::on(new Date('2027-01-15'));
+        } finally {
+            Configure::delete('Payrolls.rates');
+        }
+    }
+
+    public function testJointTaxLimitIsSeparateFromWinterContributions(): void
+    {
+        $rates = $this->rates();
+        $rates['bonus_tax_free_cap'] = 2500.0;
+        $result = SalaryCalculator::calculateOther([], [
+            'winter_allowance' => 740.94, 'used_tax_free' => 2000, 'tax_rate' => 26,
+        ], $rates);
+        $this->assertSame(500.0, $result['tax_free']);
+        $this->assertSame(240.94, $result['winter_taxable']);
+        $this->assertSame(240.94, $result['tax_base']);
+        $this->assertSame(62.64, $result['tax']);
+        $this->assertSame(0.0, $result['employee_total']);
+        $this->assertSame(0.0, $result['employer_total']);
+    }
+
+    public function testSecondWinterPaymentOnlyUsesRemainingExemption(): void
+    {
+        $result = SalaryCalculator::calculateOther([], [
+            'winter_allowance' => 740.94,
+            'used_winter' => 740.94,
+            'used_tax_free' => 740.94,
+            'tax_rate' => 26,
+        ], $this->rates());
+        $this->assertSame(0.0, $result['winter_exempt']);
+        $this->assertSame(740.94, $result['performance_total']);
+        $this->assertGreaterThan(0, $result['employee_total']);
+        $this->assertGreaterThan(0, $result['employer_total']);
+    }
+
     /**
      * Full month, seniority 10 %, one child: matches the REK-O form.
      *
@@ -173,7 +232,10 @@ class SalaryCalculatorTest extends TestCase
         $this->assertSame(462.66, Rates::on(new Date('2026-03-01'))['general_allowance']);
         $this->assertSame(633.94, Rates::childAllowance($this->rates(), 4));
 
-        Configure::write('Payrolls.rates', ['2027-01-01' => ['general_allowance' => 500.0]]);
+        Configure::write('Payrolls.rates', [
+            '2027-01-01' => ['general_allowance' => 500.0]
+                + array_diff_key(Rates::BLOCKS['2026-01-01'], ['ozp' => true]),
+        ]);
         try {
             $this->assertSame(500.0, Rates::on(new Date('2027-02-01'))['general_allowance']);
             $this->assertSame(39.36, Rates::on(new Date('2027-02-01'))['ozp']);

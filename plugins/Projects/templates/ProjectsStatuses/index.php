@@ -29,7 +29,11 @@ foreach ($projectsStatuses as $status) {
         'descript' => $this->Html->link($status->title, ['action' => 'edit', $status->id]),
         'actions' => [
             'parameters' => ['class' => 'right-align'],
-            'html' => $this->Lil->editLink($status->id) . ' ' . $this->Lil->deleteLink($status->id),
+            'html' => $this->Lil->editLink($status->id) . ' ' . $this->Form->postLink(
+                __d('projects', 'Delete'),
+                ['action' => 'delete', $status->id],
+                ['confirm' => __('Are you sure you want to delete this item?')],
+            ),
         ],
     ];
 }

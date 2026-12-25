@@ -102,7 +102,9 @@ class ProjectsWorkhoursControllerTest extends TestCase
     {
         $this->login(USER_ADMIN);
 
-        $this->get('/projects/projects-workhours/delete/a1895b24-5809-40cb-9670-302a37aa35bf');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/projects/projects-workhours/delete/a1895b24-5809-40cb-9670-302a37aa35bf');
         $this->assertRedirect();
     }
 

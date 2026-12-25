@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Documents\Test\TestCase\Model\Table;
 
+use Cake\Database\Connection;
+use Cake\Database\Exception\QueryException;
 use Cake\I18n\Date;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
@@ -33,6 +35,10 @@ class InvoicesTableTest extends TestCase
     public function setUp(): void
     {
         parent::setUp();
+        // These unit tests run without the HTTP application and use real plugin fixtures.
+        $this->loadPlugins([
+            'Crm' => ['routes' => false, 'bootstrap' => false],
+        ]);
 
         /** @var \Documents\Model\Table\InvoicesTable $invoices */
         $invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
@@ -55,6 +61,8 @@ class InvoicesTableTest extends TestCase
         $invoice->counter_id = self::COUNTER_ISSUED;
         $invoice->dat_issue = new Date('2026-02-08');
 
+        $invoice->owner_id = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->get($invoice->counter_id)->owner_id;
         $invoice->getNextCounterNo();
 
         $this->assertSame('ISU-02', $invoice->no);
@@ -78,6 +86,8 @@ class InvoicesTableTest extends TestCase
         $invoice->pmt_module = '00';
         $invoice->pmt_ref = '1234';
 
+        $invoice->owner_id = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->get($invoice->counter_id)->owner_id;
         $invoice->getNextCounterNo();
 
         $this->assertSame('00', $invoice->pmt_module);
@@ -95,6 +105,8 @@ class InvoicesTableTest extends TestCase
         $invoice->counter_id = self::COUNTER_RECEIVED;
         $invoice->dat_issue = new Date('2026-02-08');
 
+        $invoice->owner_id = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->get($invoice->counter_id)->owner_id;
         $invoice->getNextCounterNo();
 
         $this->assertNull($invoice->pmt_type);
@@ -117,6 +129,8 @@ class InvoicesTableTest extends TestCase
         $invoice->counter_id = self::COUNTER_ISSUED;
         $invoice->dat_issue = new Date('2026-02-08');
 
+        $invoice->owner_id = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->get($invoice->counter_id)->owner_id;
         $invoice->getNextCounterNo();
 
         $this->assertSame('00', $invoice->pmt_module);
@@ -184,6 +198,8 @@ class InvoicesTableTest extends TestCase
         $invoice->counter_id = self::COUNTER_ISSUED;
         $invoice->dat_issue = new Date('2026-02-08');
 
+        $invoice->owner_id = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->get($invoice->counter_id)->owner_id;
         $invoice->getNextCounterNo();
 
         $this->assertSame('RF', $invoice->pmt_type);
@@ -368,5 +384,60 @@ class InvoicesTableTest extends TestCase
 
         $issued = $save(self::COUNTER_ISSUED, ['tax_no' => 'SI55736645']);
         $this->assertNull($issued->issuer->contact_id);
+    }
+
+    public function testAllocationLockLastsUntilOuterRollback(): void
+    {
+        $counter = $this->Counters->get(self::COUNTER_ISSUED);
+        $db = $this->Counters->getConnection();
+        $other = new Connection($db->config());
+        $db->begin();
+        try {
+            $invoice = new Invoice(['counter_id' => $counter->id, 'owner_id' => $counter->owner_id]);
+            $invoice->getNextCounterNo();
+            $this->assertSame($counter->counter + 1, $invoice->counter);
+            $other->execute('SET SESSION innodb_lock_wait_timeout = 1');
+            try {
+                $other->execute('SELECT counter FROM documents_counters WHERE id = ? FOR UPDATE', [$counter->id]);
+                $this->fail('A second connection acquired the counter before the outer transaction ended.');
+            } catch (QueryException $e) {
+                $this->assertSame(1205, (int)($e->getPrevious()->errorInfo[1] ?? 0), $e->getMessage());
+            }
+        } finally {
+            $db->rollback();
+        }
+        $this->assertSame($counter->counter, $this->Counters->get($counter->id)->counter);
+        $other->getDriver()->disconnect();
+    }
+
+    public function testStaleCounterFormCannotResetAnIssuedSequence(): void
+    {
+        $counter = $this->Counters->get(self::COUNTER_ISSUED);
+        $expected = $counter->counter;
+        $this->Counters->updateAll(['counter' => $expected + 1], ['id' => $counter->id]);
+        $counter->counter = 0;
+        $this->assertFalse($this->Counters->save($counter, ['expectedCounter' => $expected]));
+        $this->assertSame($expected + 1, $this->Counters->get($counter->id)->counter);
+    }
+
+    public function testDueDateTermsAtMonthEnd(): void
+    {
+        $counter = $this->Counters->get(self::COUNTER_ISSUED);
+        $start = new Date('2026-01-31');
+        foreach ([[null, '2026-02-08'], [0, '2026-01-31'], [7, '2026-02-07'], [30, '2026-03-02']] as [$days, $expected]) {
+            $counter->pmt_days = $days;
+            $this->assertSame($expected, $start->addDays($counter->paymentDays())->format('Y-m-d'));
+        }
+    }
+
+    public function testLegacyCounterNamesAndArchivingAreReflectedForEveryReader(): void
+    {
+        $id = '1d53bc5b-de2d-4e85-b13b-81b39a97fc91';
+        $this->Counters->updateAll(['kind' => 'travelorders'], ['id' => $id]);
+        $visible = fn($user) => $this->Counters->rememberForUser($user, $this->Counters->find(), 'TravelOrders');
+        $this->assertSame('TravelOrders', $visible(USER_COMMON)->first()->kind);
+        $this->Counters->updateAll(['active' => false], ['id' => $id]);
+        $this->assertTrue($visible(USER_ADMIN)->isEmpty());
+        $this->assertTrue($visible(USER_COMMON)->isEmpty());
     }
 }

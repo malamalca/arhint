@@ -27,6 +27,7 @@ class LogsTableTest extends TestCase
         'app.Logs',
         'app.Users',
         'plugin.Crm.Contacts',
+        'plugin.Documents.DocumentsCounters',
         'plugin.Documents.Documents',
         'plugin.Projects.Projects',
     ];

@@ -34,15 +34,11 @@ class ContactsAddressesController extends AppController
         $this->Authorization->authorize($address);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $this->ContactsAddresses->patchEntity($address, $this->getRequest()->getData());
+            $this->ContactsAddresses->patchEntity($address, array_diff_key(
+                $this->getRequest()->getData(),
+                ['id' => true, 'contact_id' => true],
+            ), ['associated' => []]);
             if (!$address->getErrors() && $this->ContactsAddresses->save($address)) {
-                /** @var \Crm\Model\Entity\Contact $contact */
-                $contact = $this->ContactsAddresses->Contacts->get($address->contact_id);
-                /** @var \Cake\ORM\Behavior\TimestampBehavior $timestamp */
-                $timestamp = $this->ContactsAddresses->Contacts->getBehavior('Timestamp');
-                $timestamp->touch($contact);
-                $this->ContactsAddresses->Contacts->save($contact);
-
                 if ($this->getRequest()->is('ajax')) {
                     $response = $this->getResponse()
                         ->withType('application/json')

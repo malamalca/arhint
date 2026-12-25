@@ -139,7 +139,12 @@ class InvoicesExportTest extends TestCase
         $this->assertTrue($parsed['invoice']['inversed_tax']);
         $this->assertEquals([22 => 180, '9.5' => 50], $parsed['reverse_charge_bases']);
         $this->assertEqualsCanonicalizing([22, 9.5], array_column($parsed['items'], 'vat_percent'));
-        $this->assertEquals([0, 0], array_column($parsed['items'], 'discount'));
+        $this->assertEqualsCanonicalizing([10, 0], array_column($parsed['items'], 'discount'));
+        $this->assertEqualsCanonicalizing([100, 50], array_column($parsed['items'], 'price'));
+        $this->assertEquals(230, array_sum(array_map(
+            static fn($line) => (new InvoicesItem($line))->net_total,
+            $parsed['items'],
+        )));
         $invoice->inversed_tax = false;
         $table->saveOrFail($invoice);
         $this->assertEquals(274.35, $invoice->total);

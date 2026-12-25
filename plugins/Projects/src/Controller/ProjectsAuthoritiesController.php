@@ -13,6 +13,7 @@ use Cake\ORM\Table;
 use Cake\Utility\Text;
 use Projects\Lib\AuthorityCalendar;
 use Projects\Lib\AuthorityRecorder;
+use Projects\Lib\AuthorityType;
 use Projects\Lib\AuthorityWorkflow;
 use Projects\Lib\StaleSnapshotException;
 
@@ -60,6 +61,12 @@ class ProjectsAuthoritiesController extends AppController
         $projectId = $id ? $case->project_id : (string)$this->getRequest()->getQuery('project');
         $project = $this->project($projectId, 'authorities');
         $case->project_id = $project->id;
+        if ($case->isNew()) {
+            $case->type = (string)$this->getRequest()->getQuery('type', AuthorityType::OPINION);
+            if (!isset(AuthorityType::labels()[$case->type])) {
+                throw new BadRequestException(__d('projects', 'Invalid type of procedure.'));
+            }
+        }
         $summary = $this->summary($project);
         $popup = $this->getRequest()->is('ajax');
         if ($this->getRequest()->is(['post', 'put', 'patch'])) {
@@ -300,9 +307,13 @@ class ProjectsAuthoritiesController extends AppController
         $table = $this->fetchTable('Projects.ProjectsAuthorityEvents');
         $event = $eventId ? $table->find()->where(['id' => $eventId, 'case_id' => $id])
             ->contain(['EventDocuments'])->firstOrFail() : $table->newEmptyEntity();
+        $type = AuthorityType::of($case);
         if ($event->isNew()) {
             $event->event_date = Date::today();
-            $event->kind = 'submission';
+            // The form opens with the step that usually comes next; the user can choose any other.
+            $next = $workflow->nextStep($case);
+            $event->kind = $next['kind'];
+            $event->parent_id = $next['parent_id'];
         } else {
             $effectiveIds = array_map(fn($item) => $item->id, $workflow->effectiveEvents($case->events));
             if (!in_array($event->id, $effectiveIds, true)) {
@@ -317,6 +328,10 @@ class ProjectsAuthoritiesController extends AppController
         $documents = $this->documentOptions($project);
         $popup = $this->getRequest()->is('ajax');
         if ($this->getRequest()->is(['post', 'put', 'patch'])) {
+            // The suggested related event belongs to the suggested kind only.
+            if ($event->isNew()) {
+                $event->parent_id = null;
+            }
             $table->patchEntity($event, $this->getRequest()->getData());
             $changes = $this->changes($event);
             $event->case_id = $case->id;
@@ -345,11 +360,12 @@ class ProjectsAuthoritiesController extends AppController
                         $event->sequence = ($last->sequence ?? 0) + 1;
                     }
                     // A response without a chosen related event answers the open application it belongs to.
-                    if (
-                        !$editing && !$event->parent_id
-                        && in_array($event->kind, ['conditions', 'opinion', 'request', 'other'], true)
-                    ) {
-                        $event->parent_id = $workflow->defaultParent($case->events, (string)$event->kind);
+                    if (!$editing && !$event->parent_id) {
+                        $event->parent_id = $workflow->defaultParent(
+                            $case->events,
+                            (string)$event->kind,
+                            AuthorityType::of($case),
+                        );
                     }
                     $this->validateEvent($event, $case, $workflow);
                     $allowed = $this->documentOptions($freshProject);
@@ -364,7 +380,7 @@ class ProjectsAuthoritiesController extends AppController
                         }
                         $links[] = [$documentId, 'primary'];
                     }
-                    if (in_array($event->kind, ['conditions', 'opinion', 'request'], true) && !$selectedDocuments) {
+                    if (in_array($event->kind, AuthorityWorkflow::DOCUMENT_KINDS, true) && !$selectedDocuments) {
                         $event->setError('document_ids', __d('projects', 'A response document is required.'));
                     }
                     $table->saveOrFail($event);
@@ -426,6 +442,10 @@ class ProjectsAuthoritiesController extends AppController
         }
         $parents = [];
         $parentEvents = [];
+        $parentKinds = [];
+        foreach (AuthorityType::kinds($type) as $kind) {
+            $parentKinds[$kind] = AuthorityWorkflow::parentKinds($kind);
+        }
         foreach ($workflow->selectableEvents($case->events) as $parent) {
             if ($eventId && $parent->sequence >= $event->sequence) {
                 continue;
@@ -442,7 +462,9 @@ class ProjectsAuthoritiesController extends AppController
             'documents',
             'parents',
             'parentEvents',
+            'parentKinds',
             'selectedDocuments',
+            'type',
         ));
 
         return null;
@@ -560,7 +582,7 @@ class ProjectsAuthoritiesController extends AppController
             $review->sequence = $table->find()->where(['project_id' => $project->id])->count() + 1;
             $review->user_id = $this->getCurrentUser()->id;
             $review->kind = $kind;
-            $review->snapshot_hash = $summary['snapshotHash'];
+            $review->snapshot_hash = $summary['readyHash'];
             $table->saveOrFail($review);
             $labels = [
                 'ready' => __d('projects', 'Ready for submission to UE'),

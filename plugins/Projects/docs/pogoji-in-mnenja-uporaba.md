@@ -1,6 +1,13 @@
-# Pogoji in mnenja — uporaba
+# Postopki na projektu — uporaba
 
-Na projektu odprite zavihek **Postopki**. Soglasodajalci so obstoječa podjetja iz Kontaktov; izbirate jih z autocomplete.
+Na projektu odprite zavihek **Postopki**. Vsaka zadeva ima vrsto postopka in je prikazana v svojem sklopu:
+
+- **Pogoji in mnenja** — pridobivanje pogojev in mnenj soglasodajalcev;
+- **Gradbeno dovoljenje** in **Uporabno dovoljenje** — ena vloga z dopolnitvami, drugimi zahtevami in odločitvijo (glejte [Postopki za dovoljenja](#postopki-za-dovoljenja)).
+
+Vrsta postopka določa, katere dogodke je mogoče vnesti. Spremenite jo z urejanjem zadeve, vendar samo, če vsi evidentirani dogodki obstajajo tudi v novi vrsti.
+
+Soglasodajalci so obstoječa podjetja iz Kontaktov; izbirate jih z autocomplete.
 
 ## Dodajanje soglasodajalca
 
@@ -32,6 +39,34 @@ Vnesite vrsto dogodka, datum oddaje oziroma prejema, po potrebi povezani dogodek
 
 Izbirnik ponuja povezane dogodke glede na njihovo vrsto. Povezave niso omejene po nekdanjih fazah DPP/DGD. Obrazec samo evidentira dejanje; vloge ne pošilja.
 
+**Predlagan naslednji korak.** Obrazec za nov dogodek se odpre z vrsto dogodka, ki običajno sledi: ob odprti zahtevi z oddano dopolnitvijo (že povezano z zahtevo, ki ji rok poteče najprej), ob čakanju z odgovorom, sicer z vlogo. Vrsto lahko vedno spremenite.
+
+## Postopki za dovoljenja
+
+Postopek dodate z **Vpis → Dodaj gradbeno dovoljenje** oziroma **Dodaj uporabno dovoljenje**. Organ (npr. upravna enota) mora biti podjetje v Kontaktih.
+
+| Dogodek | Stanje po vnosu |
+| --- | --- |
+| Vloga oddana | Čakamo odgovor |
+| Zahteva za dopolnitev (dokument obvezen) | Potrebna dopolnitev |
+| Dopolnitev oddana (povezana z zahtevo) | Čakamo odgovor |
+| Druga zahteva, npr. plačilo komunalnega prispevka | Odprta zahteva |
+| Zahteva izpolnjena (povezana z drugo zahtevo) | Čakamo odgovor |
+| Dovoljenje izdano (dokument obvezen) | Izdano, še ni pravnomočno |
+| Pravnomočnost dovoljenja (povezana z izdanim dovoljenjem) | Dovoljenje pravnomočno |
+| Vloga zavrnjena ali zavržena (dokument obvezen) | Vloga zavrnjena |
+
+- Dopolnitev in drugih zahtev je lahko poljubno mnogo in so lahko odprte hkrati. Postopek spet čaka na organ, ko so rešene vse.
+- Postopek je zaključen šele s **pravnomočnostjo**. Kot datum dogodka vpišite datum pravnomočnosti.
+- Izdano dovoljenje oziroma zavrnitev zapre vse prejšnje vloge in zahteve, tudi če njihova izpolnitev ni bila evidentirana. Nova vloga ali zahteva postopek ponovno odpre.
+- *Drug odgovor* pri dovoljenjih stanja ne spremeni.
+- Če ima dovoljenje vpisan pretečen datum *Velja do*, je stanje *Veljavnost potekla*.
+- Postopki za dovoljenja ne vplivajo na pripravljenost za UE: ne štejejo med manjkajoča mnenja in njihovi dogodki potrditve ne razveljavijo.
+
+## Koledar
+
+Rok zadeve lahko na njeni strani dodate v svoj koledar. V koledarju je **najbližji odprti rok**: rok odprte zahteve za dopolnitev ali druge zahteve oziroma rok zadnjega dogodka. Ko je zahteva rešena, se vnos premakne na naslednji odprti rok ali odstrani.
+
 ## Pregledna tabela
 
 Nad tabelo je po potrebi kratko opozorilo (odprti odgovori ali dopolnitve, nedostopen kontakt) in stanje pripravljenosti. Stanje posamezne zadeve je razvidno iz stolpca Status.
@@ -50,13 +85,13 @@ Za prejete pogoje oziroma mnenje se v ustreznem stolpcu pokaže datum izdaje prv
 
 ## Vrstni red soglasodajalcev
 
-Vrstice v tabeli povlečete z ročajem (⋮) pred nazivom na želeno mesto; vrstni red se shrani sam za cel projekt. Novi soglasodajalec se doda na konec. Urejanje vrstnega reda ne razveljavi potrditve pripravljenosti. Povleci in spusti deluje z miško; na zaslonih na dotik ni na voljo.
+Vrstice v tabeli povlečete z ročajem (⋮) pred nazivom na želeno mesto znotraj istega sklopa; vrstni red se shrani sam. Novi soglasodajalec se doda na konec. Urejanje vrstnega reda ne razveljavi potrditve pripravljenosti. Povleci in spusti deluje z miško; na zaslonih na dotik ni na voljo.
 
 ## Pripravljenost za UE
 
 Potrjevanja seznama soglasodajalcev in Opombe pregleda ni. Administrator lahko potrdi pripravljenost za UE, ko so mnenja vseh dodanih soglasodajalcev (razen tistih z razlogom *Ni potrebno*) prejeta in ni odprtih vlog oziroma dopolnitev. Šteje samo mnenje; projektni pogoji pripravljenosti ne pogojujejo. Prazen seznam ne pomeni pripravljenosti; če nobeden soglasodajalec ni potreben, dodajte zadevo z razlogom *Ni potrebno*.
 
-Ročna potrditev oziroma njen preklic ostaneta evidentirana. Vsaka sprememba zadev, dogodkov in dokumentov samodejno razveljavi potrditev; potem jo je treba ponoviti. Različice dokumentacije se ne preverjajo.
+Ročna potrditev oziroma njen preklic ostaneta evidentirana. Vsaka sprememba zadev, dogodkov in dokumentov v sklopu Pogoji in mnenja samodejno razveljavi potrditev; potem jo je treba ponoviti. Različice dokumentacije se ne preverjajo.
 
 Če se je postopek spremenil, medtem ko je bil obrazec odprt, shranjevanje ne uspe, obrazec ostane z vnesenimi podatki in prikaže se sporočilo; podatke preverite in shranite znova.
 

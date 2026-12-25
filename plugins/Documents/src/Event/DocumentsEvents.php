@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Documents\Event;
 
+use App\AppPluginsEnum;
 use App\Model\Table\AttachmentsTable;
 use ArrayObject;
 use Cake\Datasource\EntityInterface;
@@ -17,6 +18,7 @@ use Documents\Lib\TravelOrderHistory;
 use Documents\Model\Entity\Invoice;
 use Documents\Model\Entity\TravelOrder;
 use Malamalca\FiscalPHP\FiscalQr;
+use RuntimeException;
 use Throwable;
 
 class DocumentsEvents implements EventListenerInterface
@@ -34,7 +36,7 @@ class DocumentsEvents implements EventListenerInterface
             'View.beforeRender' => 'addScripts',
             'App.Sidebar.beforeRender' => 'modifySidebar',
             'App.Panels.Crm.Contacts.view' => 'showDocumentsTable',
-            'App.Panels.Projects.Projects.view' => 'showDocumentsTable',
+            'App.Dashboard.Projects.Projects.view' => 'addToProjectDashboard',
             'Model.beforeSave' => 'guardTravelEvidence',
             'Model.beforeDelete' => 'guardTravelEvidence',
             'Model.afterSave' => 'updateAttachmentsCounter',
@@ -291,6 +293,96 @@ class DocumentsEvents implements EventListenerInterface
     }
 
     /**
+     * Add documents and invoices to the page of a project: panels, figures and buttons for new ones.
+     *
+     * @param \Cake\Event\Event $event Event object, subject is the view.
+     * @param \ArrayObject $dashboard Project, entries, figures and panels of the page.
+     * @return void
+     */
+    public function addToProjectDashboard(Event $event, ArrayObject $dashboard): void
+    {
+        /** @var \App\View\AppView $view */
+        $view = $event->getSubject();
+        $user = $view->getCurrentUser();
+        if (!$user->hasAccess(AppPluginsEnum::Documents)) {
+            return;
+        }
+
+        $kinds = [
+            'documents' => [
+                'table' => 'Documents',
+                'title' => __d('documents', 'Documents'),
+                'add' => __d('documents', 'Document'),
+                'icon' => 'description',
+            ],
+            'invoices' => [
+                'table' => 'Invoices',
+                'title' => __d('documents', 'Invoices'),
+                'add' => __d('documents', 'Invoice'),
+                'icon' => 'receipt',
+            ],
+        ];
+        $locator = TableRegistry::getTableLocator();
+        $projectId = $dashboard['project']->id;
+        /** @var \Documents\Model\Table\DocumentsCountersTable $countersTable */
+        $countersTable = $locator->get('Documents.DocumentsCounters');
+        $counters = !$user->hasRole('editor') ? [] : $countersTable->rememberForUser(
+            (string)$user->id,
+            $user->applyScope('index', $countersTable->find()),
+        )->toList();
+
+        foreach ($kinds as $key => $kind) {
+            $menu = [];
+            foreach ($counters as $counter) {
+                if ($counter->kind === $kind['table']) {
+                    $menu[] = ['title' => (string)$counter, 'url' => [
+                        'plugin' => 'Documents', 'controller' => $kind['table'], 'action' => 'edit',
+                        '?' => ['counter' => $counter->id, 'project' => $projectId],
+                    ]];
+                }
+            }
+            $button = fn(string $title, string $style): string => !$menu ? '' :
+                $view->ProjectDashboard->button($title, 'add', null, ['menu' => $menu, 'kind' => $style]);
+
+            $alias = $kind['table'];
+            $rows = $user->applyScope('index', $locator->get('Documents.' . $alias)->find())
+                ->select(['id', 'no', 'title', 'dat_issue', 'direction' => 'DocumentsCounters.direction'])
+                ->select($key === 'invoices' ? ['total'] : [])
+                ->innerJoinWith('DocumentsCounters')
+                ->where([$alias . '.project_id' => $projectId])
+                ->orderBy([$alias . '.dat_issue' => 'DESC', $alias . '.counter' => 'DESC'])
+                ->all()
+                ->toList();
+
+            $dashboard['entries'] += array_filter([$key => $button($kind['add'], 'tonal')]);
+            $dashboard['panels'] += [$key => [
+                'title' => $kind['title'],
+                'icon' => $kind['icon'],
+                'actions' => $button($kind['add'], 'tonal'),
+                'body' => $rows ? $view->element('Documents.project_documents', [
+                    'documents' => $rows, 'controller' => $alias,
+                ]) : null,
+                'add' => $button($kind['title'], 'empty'),
+            ]];
+            if (!$rows) {
+                continue;
+            }
+
+            $figure = ['icon' => $kind['icon'], 'value' => (string)count($rows), 'label' => $kind['title']];
+            if ($key === 'invoices') {
+                // Issued and received invoices are never added together.
+                $issued = array_filter($rows, fn($row): bool => $row->direction === 'issued');
+                $figure['value'] = (string)$view->Number->currency(
+                    array_sum(array_map(fn($row): float => (float)$row->total, $issued ?: $rows)),
+                );
+                $figure['label'] = $issued ?
+                    __d('documents', 'Issued invoices') : __d('documents', 'Received invoices');
+            }
+            $dashboard['figures'] += [$key => $figure];
+        }
+    }
+
+    /**
      * Preserve issued evidence even if the order changes while the upload form is open.
      */
     public function guardTravelEvidence(Event $event, EntityInterface $entity, ArrayObject $options): void
@@ -365,8 +457,7 @@ class DocumentsEvents implements EventListenerInterface
                         ->where(['id' => $entity->foreign_id])
                         ->execute();
                 } catch (Throwable $e) {
-                    // silently ignore errors to avoid breaking the saved flow
-                    die;
+                    throw new RuntimeException('Unable to update the document attachment count.', 0, $e);
                 }
             }
         }

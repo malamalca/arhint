@@ -1,13 +1,13 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Test\TestCase\Model\Table;
+namespace Projects\Test\TestCase\Model;
 
-use App\Model\Table\ProjectsMilestonesTable;
+use Projects\Model\Table\ProjectsMilestonesTable;
 use Cake\TestSuite\TestCase;
 
 /**
- * App\Model\Table\ProjectsMilestonesTable Test Case
+ * Projects\Model\Table\ProjectsMilestonesTable Test Case
  */
 class ProjectsMilestonesTableTest extends TestCase
 {
@@ -20,12 +20,13 @@ class ProjectsMilestonesTableTest extends TestCase
         'plugin.Projects.Projects',
         'plugin.Projects.ProjectsMilestones',
         'plugin.Projects.ProjectsTasks',
+        'plugin.Projects.ProjectsTasksComments',
     ];
 
     /**
      * Test subject
      *
-     * @var \App\Model\Table\ProjectsMilestonesTable
+     * @var \Projects\Model\Table\ProjectsMilestonesTable
      */
     protected $ProjectsMilestones;
 

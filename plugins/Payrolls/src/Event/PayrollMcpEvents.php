@@ -213,6 +213,10 @@ class PayrollMcpEvents implements EventListenerInterface
                         'type' => 'number',
                         'description' => 'Winter allowance (run of other income).',
                     ],
+                    'performance_eligible' => [
+                        'type' => 'boolean',
+                        'description' => 'Confirm performance pay eligibility for the bonus and any excess.',
+                    ],
                     'performance_bonus' => [
                         'type' => 'number',
                         'description' => 'Performance bonus (run of other income).',
@@ -239,7 +243,7 @@ class PayrollMcpEvents implements EventListenerInterface
             $this->tool(
                 'book_payroll_run',
                 'Book a payroll run',
-                'Recalculates a draft payroll run and creates the draft payroll booking order in Expenses '
+                'Checks that the draft calculation is current and creates a draft booking in Expenses '
                 . 'from its totals (the user checks and posts it there); the run becomes booked and its '
                 . 'payslips cannot change until it is reopened. Needs the admin role and the payroll accounts '
                 . 'in the chart of accounts.',
@@ -247,6 +251,17 @@ class PayrollMcpEvents implements EventListenerInterface
                 ['id' => $runId],
                 ['id'],
                 false,
+            ),
+            $this->tool(
+                'confirm_payroll_payment',
+                'Confirm payment of other income',
+                'Confirms that a booked winter allowance or bonus was paid on its payment date. '
+                . 'Locks the payroll and counts the payment toward the annual limits. Cannot be undone.',
+                fn(array $args, User $user): array => $this->confirmPayment($args, $user),
+                ['id' => $runId],
+                ['id'],
+                false,
+                true,
             ),
             $this->tool(
                 'reopen_payroll_run',
@@ -297,6 +312,10 @@ class PayrollMcpEvents implements EventListenerInterface
                     'base_gross' => [
                         'type' => 'number',
                         'description' => 'Monthly contract gross pay for a full month.',
+                    ],
+                    'full_winter_allowance' => [
+                        'type' => 'boolean',
+                        'description' => 'Statutory exception to prorating for part-time work.',
                     ],
                     'weekly_hours' => ['type' => 'number', 'description' => 'Weekly working hours, at most 40.'],
                     'seniority_pct' => [
@@ -453,7 +472,7 @@ class PayrollMcpEvents implements EventListenerInterface
         if ($run->booking_order_id) {
             /** @var \Expenses\Model\Entity\BookingOrder|null $order */
             $order = $this->fetchTable('Expenses.BookingOrders')
-                ->find()->where(['id' => $run->booking_order_id])->first();
+                ->find()->where(['id' => $run->booking_order_id, 'owner_id' => $user->company_id])->first();
             $booking = $order === null ? null : [
                 'id' => $order->id,
                 'status' => $order->status,
@@ -505,6 +524,7 @@ class PayrollMcpEvents implements EventListenerInterface
                 'weekly_hours' => $employee->weekly_hours,
                 'date_start' => $employee->date_start?->format('Y-m-d'),
                 'date_end' => $employee->date_end?->format('Y-m-d'),
+                'full_winter_allowance' => (bool)$employee->full_winter_allowance,
                 'active' => $employee->active,
             ];
         }
@@ -569,6 +589,7 @@ class PayrollMcpEvents implements EventListenerInterface
             'meal_rate' => $employee->meal_rate,
             'commute_daily' => $employee->commute_daily,
             'commute_km' => $employee->commute_km,
+            'full_winter_allowance' => (bool)$employee->full_winter_allowance,
             'active' => $employee->active,
         ];
     }
@@ -627,8 +648,6 @@ class PayrollMcpEvents implements EventListenerInterface
         if ($error !== null) {
             return $error;
         }
-        /** @var \Payrolls\Model\Table\PayrollRunsTable $Runs */
-        $Runs = $this->fetchTable('Payrolls.PayrollRuns');
         try {
             $run = $this->service($user)->get((string)$args['id']);
         } catch (RecordNotFoundException) {
@@ -638,39 +657,30 @@ class PayrollMcpEvents implements EventListenerInterface
             return ['error' => __d('payrolls', 'The payroll is booked; reopen it to change it.')];
         }
 
-        // title and payment reference go through the validation (length, empty title) like the web form
-        $data = [];
+        $data = array_intersect_key($args, array_flip(['fund_hours', 'holiday_hours', 'kind']));
         if (array_key_exists('title', $args)) {
             $data['title'] = trim((string)$args['title']);
         }
         if (array_key_exists('payment_reference', $args)) {
             $data['payment_reference'] = trim((string)$args['payment_reference']) ?: null;
         }
-        $Runs->patchEntity($run, $data, ['fields' => ['title', 'payment_reference']]);
-        if ($run->getErrors()) {
-            return ['error' => 'The payroll run could not be saved.', 'errors' => $run->getErrors()];
-        }
         if (array_key_exists('payment_date', $args)) {
             $paymentDate = $this->date($args, 'payment_date');
             if (!$paymentDate instanceof Date) {
                 return is_array($paymentDate) ? $paymentDate : ['error' => 'payment_date must be a date YYYY-MM-DD.'];
             }
-            $run->payment_date = $paymentDate;
+            $data['payment_date'] = $paymentDate;
         }
-        foreach (['fund_hours', 'holiday_hours'] as $field) {
-            if (!isset($args[$field])) {
-                continue;
-            }
-            if (!is_numeric($args[$field]) || (float)$args[$field] < 0) {
-                return ['error' => sprintf('%s must be a number of hours, 0 or more.', $field)];
-            }
-            $run->{$field} = (float)$args[$field];
+        try {
+            $updated = $this->service($user)->updateRun($run, $data);
+        } catch (RuntimeException $e) {
+            return ['error' => $e->getMessage()];
         }
-        if (!$Runs->save($run)) {
-            return ['error' => 'The payroll run could not be saved.', 'errors' => $run->getErrors()];
+        if ($updated->hasErrors()) {
+            return ['error' => 'The payroll run could not be saved.', 'errors' => $updated->getErrors()];
         }
 
-        return $this->runSummary($run);
+        return $this->runSummary($updated);
     }
 
     /**
@@ -733,7 +743,7 @@ class PayrollMcpEvents implements EventListenerInterface
         $service = $this->service($user);
         try {
             $run = $service->get((string)$args['id']);
-            $service->recalculate($run);
+            $run = $service->recalculate($run);
         } catch (RecordNotFoundException) {
             return ['error' => 'Payroll run not found.'];
         } catch (RuntimeException $e) {
@@ -760,6 +770,7 @@ class PayrollMcpEvents implements EventListenerInterface
         try {
             $run = $service->get((string)$args['id']);
             $order = $service->book($run);
+            $run = $service->get($run->id);
         } catch (RecordNotFoundException) {
             return ['error' => 'Payroll run not found.'];
         } catch (RuntimeException $e) {
@@ -773,6 +784,29 @@ class PayrollMcpEvents implements EventListenerInterface
                 'view_url' => $this->orderUrl((string)$order->id),
             ],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $args Arguments.
+     * @return array<string, mixed>
+     */
+    protected function confirmPayment(array $args, User $user): array
+    {
+        $error = $this->access($user);
+        if ($error !== null) {
+            return $error;
+        }
+        $service = $this->service($user);
+        try {
+            $run = $service->get((string)$args['id']);
+            $service->confirmPayment($run);
+
+            return $this->runSummary($service->get($run->id));
+        } catch (RecordNotFoundException) {
+            return ['error' => 'Payroll run not found.'];
+        } catch (RuntimeException $e) {
+            return ['error' => $e->getMessage()];
+        }
     }
 
     /**
@@ -792,6 +826,7 @@ class PayrollMcpEvents implements EventListenerInterface
         try {
             $run = $service->get((string)$args['id']);
             $service->reopen($run);
+            $run = $service->get($run->id);
         } catch (RecordNotFoundException) {
             return ['error' => 'Payroll run not found.'];
         } catch (RuntimeException $e) {
@@ -814,19 +849,15 @@ class PayrollMcpEvents implements EventListenerInterface
         if ($error !== null) {
             return $error;
         }
-        /** @var \Payrolls\Model\Table\PayrollRunsTable $Runs */
-        $Runs = $this->fetchTable('Payrolls.PayrollRuns');
         try {
             $run = $this->service($user)->get((string)$args['id']);
         } catch (RecordNotFoundException) {
             return ['error' => 'Payroll run not found.'];
         }
-        if (!$Runs->delete($run)) {
-            $errors = $run->getError('id');
-
-            return [
-                'error' => (string)(reset($errors) ?: __d('payrolls', 'The payroll could not be deleted.')),
-            ];
+        try {
+            $this->service($user)->delete($run);
+        } catch (RuntimeException $e) {
+            return ['error' => $e->getMessage()];
         }
 
         return ['deleted' => true, 'id' => $run->id];
@@ -862,7 +893,7 @@ class PayrollMcpEvents implements EventListenerInterface
             'name', 'tax_no', 'emso', 'street', 'zip', 'city', 'iban', 'bic', 'service_start', 'job_title',
             'date_start', 'date_end', 'base_gross', 'weekly_hours', 'seniority_pct', 'increased_allowance',
             'children', 'children_special', 'other_dependents', 'meal_rate', 'commute_daily', 'commute_km',
-            'active',
+            'active', 'full_winter_allowance',
         ]));
         $employee = $Employees->patchEntity($employee, $data);
         if (!$Employees->save($employee)) {
@@ -957,6 +988,7 @@ class PayrollMcpEvents implements EventListenerInterface
             'period' => $run->period->format('Y-m'),
             'payment_date' => $run->payment_date->format('Y-m-d'),
             'payment_reference' => $run->payment_reference,
+            'paid' => (bool)$run->paid,
             'status' => $run->status,
             'employees' => count($run->payroll_slips ?? []),
             'total_gross' => $sum('gross'),
@@ -992,6 +1024,7 @@ class PayrollMcpEvents implements EventListenerInterface
             'deductions' => $slip->deductions,
             'winter_allowance' => $slip->winter_allowance,
             'performance_bonus' => $slip->performance_bonus,
+            'performance_eligible' => (bool)$slip->performance_eligible,
             'gross' => $slip->gross,
             'net' => $slip->net,
             'payout' => $slip->payout,

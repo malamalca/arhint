@@ -6,17 +6,17 @@ $this->set('title_for_layout', __d('crm', 'Contact List'));
 $this->set('main_menu', [
     'add' => [
         'title' => __d('crm', 'Add'),
-        'visible' => true,
+        'visible' => $this->getCurrentUser()->hasRole('editor'),
         'url' => [
             'plugin' => 'Crm',
             'controller' => 'Contacts',
             'action' => 'edit',
-            'kind' => $filter['kind'],
+            '?' => ['kind' => $filter['kind']],
         ],
     ],
     'merge' => [
         'title' => __d('crm', 'Merge'),
-        'visible' => true,
+        'visible' => $this->getCurrentUser()->hasRole('editor'),
         'url' => [
             'plugin' => 'Crm',
             'controller' => 'Contacts',
@@ -31,7 +31,7 @@ $contactsIndex = [
     'menu' => [
         'add' => [
             'title' => __d('crm', 'Add'),
-            'visible' => true,
+            'visible' => $this->getCurrentUser()->hasRole('editor'),
             'url' => [
                 'plugin' => 'Crm',
                 'controller' => 'Contacts',
@@ -41,7 +41,7 @@ $contactsIndex = [
         ],
         'merge' => [
             'title' => __d('crm', 'Merge'),
-            'visible' => true,
+            'visible' => $this->getCurrentUser()->hasRole('editor'),
             'url' => [
                 'plugin' => 'Crm',
                 'controller' => 'Contacts',
@@ -51,7 +51,7 @@ $contactsIndex = [
         ],
     ],
     'table' => [
-        'pre' => $this->Arhint->searchPanel($this->getRequest()->getQuery('search', '')),
+        'pre' => $this->Arhint->searchPanel(h($filter['search'])),
         'parameters' => [
             'cellspacing' => 0,
             'cellpadding' => 0,
@@ -124,17 +124,17 @@ foreach ($contacts as $contact) {
             ['title' => h($contact->company->title)],
         );
         $job .= '</div>';
-    } elseif (!empty($contact['Contact']['job'])) {
+    } elseif (!empty($contact->job)) {
         $job .= sprintf('<div>%s</div>', h($contact->job));
     }
 
     $address = '';
     if (!empty($contact->primary_address)) {
         $address = sprintf('<div class="primary-address-text">%s</div>', implode(', ', array_filter([
-            $contact->primary_address->street,
+            h($contact->primary_address->street),
             implode(' ', array_filter([
-                $contact->primary_address->zip,
-                $contact->primary_address->city,
+                h($contact->primary_address->zip),
+                h($contact->primary_address->city),
             ])),
             h($countries[$contact->primary_address->country_code] ?? $contact->primary_address->country_code),
         ])));
@@ -150,7 +150,7 @@ foreach ($contacts as $contact) {
         $emails .= $this->Html->link(
             $email->email,
             'mailto:' . h($email->email),
-            ['title' => Configure::read('Crm.phoneTypes.' . $email['kind'])]
+            ['title' => Configure::read('Crm.emailTypes.' . $email['kind'])]
         ) . '<br />';
     }
 
@@ -243,28 +243,32 @@ echo $this->Lil->index($contactsIndex, 'Crm.Contacts.index');
         });
     }
 
-    function searchContacts()
-    {
-        var rx_term = new RegExp("__term__", "i");
-        $.get(searchUrl.replace(rx_term, encodeURIComponent($(".search-panel input").val())), function(response) {
-            let tBody = response
-                .substring(response.indexOf("<table class=\"index"), response.indexOf("</table>")+8);
-            $("#ContactsIndexTable").html(tBody);
-            $(".toggle-syncable").click(onToggleSyncable);
-        });
-    }
-
+    var searchRequest = null;
+    var searchVersion = 0;
     $(document).ready(function() {
         $(".toggle-syncable").click(onToggleSyncable);
 
-        $(".search-panel input").on("input", function(e) {
-            if ($(this).val().length > 1) {
-                if (searchTimer) {
-                    window.clearTimeout(searchTimer);
-                    searchTimer = null;
-                }
-                searchTimer = window.setTimeout(searchContacts, 500);
+        $(".search-panel input").on("input", function() {
+            const version = ++searchVersion;
+            const term = this.value.trim();
+            window.clearTimeout(searchTimer);
+            if (searchRequest) {
+                searchRequest.abort();
             }
+            searchTimer = window.setTimeout(function() {
+                const url = searchUrl.replace("__term__", encodeURIComponent(term.length >= 2 ? term : ""));
+                searchRequest = $.get(url).done(function(response) {
+                    if (version !== searchVersion) {
+                        return;
+                    }
+                    const table = new DOMParser().parseFromString(response, "text/html").getElementById("ContactsIndexTable");
+                    if (table) {
+                        $("#ContactsIndexTable").replaceWith(table);
+                        $(".toggle-syncable").click(onToggleSyncable);
+                        window.history.replaceState(null, "", url);
+                    }
+                });
+            }, term.length >= 2 ? 300 : 0);
         }).focus();
     });
 </script>

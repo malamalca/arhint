@@ -11,6 +11,11 @@ use Crm\Model\Entity\Adrema;
  */
 class AdremaPolicy
 {
+    public function canSend(User $user, Adrema $entity): bool
+    {
+        return $user->hasRole('editor') && $this->canView($user, $entity);
+    }
+
     /**
      * Authorize view action
      *
@@ -32,7 +37,7 @@ class AdremaPolicy
      */
     public function canEdit(User $user, Adrema $entity): bool
     {
-        return $entity->owner_id == $user->company_id;
+        return $user->hasRole('editor') && $this->canView($user, $entity);
     }
 
     /**
@@ -44,6 +49,6 @@ class AdremaPolicy
      */
     public function canDelete(User $user, Adrema $entity): bool
     {
-        return $entity->owner_id == $user->company_id;
+        return $user->hasRole('editor') && $this->canView($user, $entity);
     }
 }

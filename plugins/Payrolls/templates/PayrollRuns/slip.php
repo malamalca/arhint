@@ -66,10 +66,16 @@ if ($run->isOther()) {
         'winter_allowance' => $number('winter_allowance', __d('payrolls', 'Winter allowance')),
         'winter_hint' => sprintf('<p>%s</p>', __d(
             'payrolls',
-            'The statutory amount for this employee is {0} EUR; it is exempt from contributions and tax. '
-            . 'Any excess is treated as performance bonus.',
+            'Remaining winter allowance exempt from contributions is {0} EUR. Confirm eligibility before treating any excess as performance pay.',
             $this->Number->format((float)($slip->resultData()['winter_statutory'] ?? 0), ['places' => 2]),
         )),
+        'performance_eligible' => [
+            'method' => 'control',
+            'parameters' => ['performance_eligible', [
+                'type' => 'checkbox',
+                'label' => __d('payrolls', 'The bonus and any excess qualify for reporting as performance pay.'),
+            ]],
+        ],
         'performance_bonus' => $number('performance_bonus', __d('payrolls', 'Performance bonus')),
         'tax_rate' => $number(
             'tax_rate',

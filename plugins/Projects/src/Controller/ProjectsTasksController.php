@@ -8,6 +8,7 @@ use Cake\Http\Response;
 use Cake\ORM\TableRegistry;
 use Projects\Filter\ProjectsTasksFilter;
 use Projects\Lib\ProjectsFuncs;
+use Projects\Model\Table\ProjectsTasksCommentsTable;
 
 /**
  * ProjectsTasks Controller
@@ -27,7 +28,7 @@ class ProjectsTasksController extends AppController
     {
         parent::beforeFilter($event);
 
-        $this->FormProtection->setConfig('unlockedActions', ['edit', 'bulk']);
+        $this->FormProtection->setConfig('unlockedActions', ['edit']);
     }
 
     /**
@@ -53,10 +54,20 @@ class ProjectsTasksController extends AppController
             ->where(['project_id' => $project->id])
             ->where($params['conditions']);
 
-        $projectsTasks = $this->paginate($query, [
-            'order' => $params['order'] ?? ['ProjectsTasks.created DESC'],
-            'limit' => 10,
-        ]);
+        if (isset($params['commentOrder'])) {
+            $comments = $this->ProjectsTasks->Comments->find();
+            $comments->select(['total' => $comments->func()->count('*')])
+                ->where([
+                    'Comments.task_id = ProjectsTasks.id',
+                    'Comments.kind' => ProjectsTasksCommentsTable::KIND_TASK_COMMENT,
+                ]);
+            $query->select(['comment_count' => $comments]);
+            $query->orderBy(['comment_count' => $params['commentOrder'], 'ProjectsTasks.no' => 'DESC']);
+        } else {
+            $query->orderBy($params['order'] ?? ['ProjectsTasks.created DESC'])->orderByDesc('ProjectsTasks.no');
+        }
+
+        $projectsTasks = $this->paginate($query, ['limit' => 10]);
 
         $tasksCount = $this->ProjectsTasks->find('tasksCount', $project->id, $this->getCurrentUser(), clone $filter)
             ->firstOrFail()
@@ -97,6 +108,15 @@ class ProjectsTasksController extends AppController
 
         $this->Authorization->authorize($projectsTask);
 
+        $milestoneId = $this->getRequest()->getQuery('milestone');
+        if (
+            $projectsTask->isNew() && is_string($milestoneId) && $this->ProjectsTasks->Milestones->exists([
+                'id' => $milestoneId, 'project_id' => $projectsTask->project_id,
+            ])
+        ) {
+            $projectsTask->milestone_id = $milestoneId;
+        }
+
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
             $requestData = $this->getRequest()->getData();
             // CakePHP does not auto-parse raw JSON bodies; decode manually if needed
@@ -107,7 +127,21 @@ class ProjectsTasksController extends AppController
                 $requestData = (array)json_decode((string)$this->getRequest()->getBody(), true);
             }
 
-            $projectsTask = $this->ProjectsTasks->patchEntity($projectsTask, $requestData);
+            $projectsTask = $this->ProjectsTasks->patchEntity($projectsTask, $requestData, [
+                'fields' => ['title', 'descript', 'milestone_id', 'assigned_user_id', 'status'],
+                'associated' => [],
+            ]);
+
+            $newMilestone = $requestData['new_milestone'] ?? null;
+            if (
+                $projectsTask->isNew() && !$projectsTask->getErrors() &&
+                is_string($newMilestone) && trim($newMilestone) !== ''
+            ) {
+                $projectsTask->milestone_id = $this->firstMilestone(
+                    (string)$projectsTask->project_id,
+                    trim($newMilestone),
+                );
+            }
 
             $isJson = str_contains($this->getRequest()->getHeaderLine('Content-Type'), 'application/json')
                 || str_contains($this->getRequest()->getHeaderLine('Accept'), 'application/json')
@@ -163,8 +197,8 @@ class ProjectsTasksController extends AppController
      */
     public function view(string $id): ?Response
     {
-        $task = $this->ProjectsTasks->get($id, [
-            'contain' => ['Users', 'Milestones', 'Projects', 'Comments' => ['Users']],
+        $task = $this->ProjectsTasks->get($id, contain: [
+            'Users', 'Milestones', 'Projects', 'Comments' => ['Users'],
         ]);
 
         $this->Authorization->authorize($task);
@@ -178,14 +212,12 @@ class ProjectsTasksController extends AppController
         $comment->user_id = $this->getCurrentUser()->id;
         $comment->kind = $TasksCommentsTable::KIND_TASK_COMMENT;
 
-        /** @var \Projects\Model\Table\ProjectsTable $ProjectsTable */
-        $ProjectsTable = TableRegistry::getTableLocator()->get('Projects.Projects');
-        $projectsQuery = $this->getCurrentUser()->applyScope('index', $ProjectsTable->find());
-        $projects = $ProjectsTable->findForOwner($this->getCurrentUser()->company_id, $projectsQuery);
+        $milestoneTitles = $this->ProjectsTasks->Milestones->find('list')
+            ->where(['project_id' => $task->project_id])->toArray();
 
         $users = $this->ProjectsTasks->Users->fetchForCompany($this->getCurrentUser()->get('company_id'));
 
-        $this->set(compact('task', 'comment', 'projects', 'users'));
+        $this->set(compact('task', 'comment', 'milestoneTitles', 'users'));
 
         return null;
     }
@@ -199,7 +231,7 @@ class ProjectsTasksController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
-        $this->getRequest()->allowMethod(['post', 'delete', 'get']);
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $projectsTask = $this->ProjectsTasks->get($id);
         $this->Authorization->authorize($projectsTask);
         if ($this->ProjectsTasks->delete($projectsTask)) {
@@ -209,6 +241,31 @@ class ProjectsTasksController extends AppController
         }
 
         return $this->redirect(['action' => 'index', $projectsTask->project_id]);
+    }
+
+    /**
+     * A task needs a milestone, so the first task of a project brings its own one.
+     *
+     * @param string $projectId Project id.
+     * @param string $title Title of the milestone.
+     * @return string|null Id of the milestone, of the existing one when the project already has any.
+     */
+    private function firstMilestone(string $projectId, string $title): ?string
+    {
+        $milestones = $this->fetchTable('Projects.ProjectsMilestones');
+        $milestone = $milestones->find()->where(['project_id' => $projectId])->orderBy(['created' => 'ASC'])->first();
+        if ($milestone === null) {
+            $milestone = $milestones->newEntity([
+                'project_id' => $projectId,
+                'user_id' => $this->getCurrentUser()->get('id'),
+                'title' => $title,
+            ]);
+            if (!$milestones->save($milestone)) {
+                return null;
+            }
+        }
+
+        return (string)$milestone->get('id');
     }
 
     /**
@@ -222,39 +279,31 @@ class ProjectsTasksController extends AppController
 
         $action = $this->getRequest()->getData('action');
         $ids = (array)$this->getRequest()->getData('ids');
+        $redirect = $this->getRequest()->getData('redirect') ?? ['controller' => 'Projects', 'action' => 'index'];
 
         if (!in_array($action, ['delete', 'close'], true) || empty($ids)) {
             $this->Authorization->skipAuthorization();
             $this->Flash->error(__d('projects', 'Invalid bulk action or no tasks selected.'));
 
-            return $this->redirect($this->getRequest()->getData('redirect') ?? ['action' => 'index']);
+            return $this->redirect($redirect);
         }
 
-        $tasks = $this->ProjectsTasks->find()
-            ->where(['id IN' => $ids])
-            ->all();
+        $bulkCount = $this->applyBulk(
+            $this->ProjectsTasks,
+            $ids,
+            $action === 'delete' ? 'delete' : 'edit',
+            function ($task) use ($action): ?bool {
+                if ($action === 'delete') {
+                    return $this->ProjectsTasks->delete($task);
+                }
+                if ($task->closed !== null) {
+                    return null;
+                }
+                $task->status = ProjectsFuncs::STATUS_CLOSED;
 
-        $bulkCount = 0;
-        foreach ($tasks as $task) {
-            switch ($action) {
-                case 'delete':
-                    $this->Authorization->authorize($task, 'delete');
-                    if ($this->ProjectsTasks->delete($task)) {
-                        $bulkCount++;
-                    }
-                    break;
-                case 'close':
-                    $this->Authorization->authorize($task, 'edit');
-                    if ($task->status === ProjectsFuncs::STATUS_CLOSED) {
-                        break;
-                    }
-                    $task->status = ProjectsFuncs::STATUS_CLOSED;
-                    if ($this->ProjectsTasks->save($task, ['auditUserId' => $this->getCurrentUser()->get('id')])) {
-                        $bulkCount++;
-                    }
-                    break;
-            }
-        }
+                return (bool)$this->ProjectsTasks->save($task, ['auditUserId' => $this->getCurrentUser()->id]);
+            },
+        );
 
         if ($bulkCount > 0) {
             $this->Flash->success(__d('projects', '{0} tasks have been modified or deleted.', $bulkCount));
@@ -262,6 +311,6 @@ class ProjectsTasksController extends AppController
             $this->Flash->error(__d('projects', 'No tasks have been updated. Please, try again.'));
         }
 
-        return $this->redirect($this->getRequest()->getData('redirect') ?? ['action' => 'index']);
+        return $this->redirect($redirect);
     }
 }

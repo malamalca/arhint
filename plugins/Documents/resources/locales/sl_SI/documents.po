@@ -4143,3 +4143,15 @@ msgstr "Za ta projekt ni računov."
 
 #~ msgid "paid from other source"
 #~ msgstr "plačano iz drugih virov"
+
+msgid "Issued invoices"
+msgstr "Izdani računi"
+
+msgid "Received invoices"
+msgstr "Prejeti računi"
+
+msgid "All invoices ({0})"
+msgstr "Vsi računi ({0})"
+
+msgid "All documents ({0})"
+msgstr "Vsi dokumenti ({0})"

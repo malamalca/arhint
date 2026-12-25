@@ -68,6 +68,11 @@ class DocumentsAIToolsEventsTest extends TestCase
     public function setUp(): void
     {
         parent::setUp();
+        // These unit tests run without the HTTP application and use real plugin fixtures.
+        $this->loadPlugins([
+            'Crm' => ['routes' => false, 'bootstrap' => false],
+            'Projects' => ['routes' => false, 'bootstrap' => false],
+        ]);
         Router::reload();
         Router::createRouteBuilder('/')->scope('/documents', ['plugin' => 'Documents'], function ($routes): void {
             $routes->fallbacks(DashedRoute::class);
@@ -1007,10 +1012,10 @@ class DocumentsAIToolsEventsTest extends TestCase
         );
 
         $clients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
-        $receiverQuery = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'IV']);
+        $receiverQuery = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'model' => 'Document', 'kind' => 'IV']);
         $this->assertSame(1, $receiverQuery->count(), 'The receiver is updated in place, not duplicated.');
         $receiver = $receiverQuery->firstOrFail();
-        $this->assertEquals('c628ae1b-f846-4818-a043-fb945ebbfdc1', $receiver->id);
+        $this->assertEquals('d628ae1b-f846-4818-a043-fb945ebbfdc1', $receiver->id);
         $this->assertEquals(COMPANY_FIRST, $receiver->contact_id);
         $this->assertEquals('Arhim d.o.o.', $receiver->title);
         $this->assertEquals('Slakova ulica 36', $receiver->street);
@@ -1019,7 +1024,7 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertEquals('041 891 824', $receiver->phone);
         $this->assertEquals('SI56 2420 3901 0691 883', $receiver->iban);
 
-        $issuer = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'II'])->firstOrFail();
+        $issuer = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'model' => 'Document', 'kind' => 'II'])->firstOrFail();
         $this->assertNull($issuer->contact_id, 'The issuer of an issued document stays unchanged.');
 
         $document = TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID);
@@ -1042,12 +1047,12 @@ class DocumentsAIToolsEventsTest extends TestCase
         $this->assertEquals(self::PROJECT_ID, $result['project_id']);
 
         $clients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
-        $issuer = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'II'])->firstOrFail();
+        $issuer = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'model' => 'Document', 'kind' => 'II'])->firstOrFail();
         $this->assertEquals($personId, $issuer->contact_id);
         $this->assertEquals('Person Second', $issuer->title);
         $this->assertNull($issuer->street, 'Data the contact lacks is cleared.');
 
-        $receiver = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'kind' => 'IV'])->firstOrFail();
+        $receiver = $clients->find()->where(['document_id' => self::DOCUMENT_ID, 'model' => 'Document', 'kind' => 'IV'])->firstOrFail();
         $this->assertNull($receiver->contact_id, 'The receiver of a received document stays unchanged.');
     }
 
@@ -1060,7 +1065,7 @@ class DocumentsAIToolsEventsTest extends TestCase
 
         $this->assertArrayHasKey('error', $event->getResult());
         $receiver = TableRegistry::getTableLocator()->get('Documents.DocumentsClients')
-            ->get('c628ae1b-f846-4818-a043-fb945ebbfdc1');
+            ->get('d628ae1b-f846-4818-a043-fb945ebbfdc1');
         $this->assertNull($receiver->contact_id);
         $document = TableRegistry::getTableLocator()->get('Documents.Documents')->get(self::DOCUMENT_ID);
         $this->assertEquals('This is a test', $document->descript, 'Nothing is saved.');
@@ -1202,6 +1207,9 @@ class DocumentsAIToolsEventsTest extends TestCase
         ]);
         $this->assertArrayNotHasKey('error', $allowed);
         $this->assertSame(self::PROJECT_ID, $allowed['project_id']);
+        $updated = $locator->get('Documents.Invoices')->get(self::INVOICE_ISSUED);
+        $this->assertSame('Paid in cash', $updated->internal_note);
+        $this->assertNotSame('Paid in cash', $updated->descript);
 
         $locator->get('Documents.Invoices')->updateAll(['signed' => '<sig/>'], ['id' => self::INVOICE_RECEIVED]);
         $signed = $this->updateInvoice(['id' => self::INVOICE_RECEIVED, 'title' => 'x']);
@@ -1477,5 +1485,47 @@ class DocumentsAIToolsEventsTest extends TestCase
 
             $this->assertArrayHasKey('error', $event->getResult());
         }
+    }
+
+    private function runTool(string $name, array $args): mixed
+    {
+        $event = new Event('App.AIAssistant.executeTool', null, [$name, $args, $this->user]);
+        $this->listener->aiAssistantExecuteTool($event, $name, $args);
+
+        return $event->getResult();
+    }
+
+    public function testTaxOnlyCreationSetsGross(): void
+    {
+        $result = $this->runTool('Documents.create_invoice', [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED, 'title' => 'Review', 'dat_issue' => '2026-03-15',
+            'taxes' => [['vat_id' => '3e55df84-9fba-4ea7-ba9e-3e6a3f83da0c', 'vat_percent' => 22, 'base' => 500]],
+        ]);
+        $this->assertArrayHasKey('id', $result);
+        $saved = TableRegistry::getTableLocator()->get('Documents.Invoices')->get($result['id']);
+        $this->assertEquals(500, $saved->net_total);
+        $this->assertEquals(610, $saved->total);
+    }
+
+    public function testFailedCreationDoesNotAdvanceCounter(): void
+    {
+        $counters = TableRegistry::getTableLocator()->get('Documents.DocumentsCounters');
+        $before = $counters->get(self::COUNTER_INVOICES_RECEIVED)->counter;
+        $result = $this->runTool('Documents.create_invoice', [
+            'counter_id' => self::COUNTER_INVOICES_RECEIVED, 'title' => '', 'dat_issue' => '2026-03-15',
+        ]);
+        $this->assertArrayHasKey('error', $result);
+        $this->assertSame($before, $counters->get(self::COUNTER_INVOICES_RECEIVED)->counter);
+    }
+
+    public function testRemovingLastLineClearsBalance(): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $id = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
+        $taxes = $locator->get('Documents.InvoicesTaxes');
+        $taxes->saveOrFail($taxes->newEntity(['invoice_id' => $id, 'base' => 290, 'vat_id' => '3e55df84-9fba-4ea7-ba9e-3e6a3f83da0c', 'vat_percent' => 22]));
+        $result = $this->runTool('Documents.delete_invoice_item', ['id' => 1]);
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertEquals(0, $locator->get('Documents.Invoices')->get($id)->total);
     }
 }

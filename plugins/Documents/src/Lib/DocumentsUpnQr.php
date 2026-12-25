@@ -8,6 +8,7 @@ use Documents\Model\Entity\Invoice;
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
+use LogicException;
 
 class DocumentsUpnQr
 {
@@ -24,7 +25,13 @@ class DocumentsUpnQr
             $invoice = TableRegistry::getTableLocator()->get('Documents.Invoices')
                 ->get($invoice, contain: ['Receivers', 'Issuers']);
         }
-        $amount ??= (float)($invoice->inversed_tax ? $invoice->net_total : $invoice->total);
+        if (!$invoice instanceof Invoice) {
+            throw new LogicException('Expected an invoice for the payment code.');
+        }
+        $amount ??= $invoice->outstanding();
+        if ($amount <= 0) {
+            return '';
+        }
         $qrDelim = chr(10);
         $qrData = [
             'vodilni_slog' => 'UPNQR',

@@ -75,7 +75,11 @@ if ($data->count() > 0) {
             ],
             'actions' => [
                 'parameters' => ['class' => 'center-align'],
-                'html' => !$canEdit ? ' <i class="material-icons">lock_outline</i>' : $this->Lil->deleteLink($workhour->id),
+                'html' => !$canEdit ? ' <i class="material-icons">lock_outline</i>' : $this->Form->postLink(
+                    __d('projects', 'Delete'),
+                    ['action' => 'delete', $workhour->id, '_ext' => null],
+                    ['confirm' => __('Are you sure you want to delete this item?')],
+                ),
             ],
         ];
 

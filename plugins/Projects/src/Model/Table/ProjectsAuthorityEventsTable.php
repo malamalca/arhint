@@ -8,6 +8,7 @@ use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 use DateTimeInterface;
+use Projects\Lib\AuthorityType;
 use Projects\Lib\AuthorityWorkflow;
 
 class ProjectsAuthorityEventsTable extends Table
@@ -56,8 +57,16 @@ class ProjectsAuthorityEventsTable extends Table
         $rules->add($rules->existsIn(['case_id'], 'Cases'));
         $rules->add($rules->existsIn(['user_id'], 'Users'));
         $rules->add(function ($entity) {
+            $case = $this->Cases->find()->where(['id' => $entity->case_id])->first();
+
+            return !$case || in_array($entity->kind, AuthorityType::kinds(AuthorityType::of($case)), true);
+        }, 'kindOfProcedure', ['errorField' => 'kind', 'message' => __d(
+            'projects',
+            'This event does not belong to this type of procedure.',
+        )]);
+        $rules->add(function ($entity) {
             if (!$entity->parent_id) {
-                return !in_array($entity->kind, ['supplement', 'void'], true);
+                return !in_array($entity->kind, AuthorityWorkflow::PARENT_REQUIRED_KINDS, true);
             }
             $parent = $this->Parents->find()
                 ->where(['id' => $entity->parent_id, 'case_id' => $entity->case_id])->first();

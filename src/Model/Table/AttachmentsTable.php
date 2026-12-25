@@ -13,6 +13,8 @@ use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use Crm\Model\Table\AdremasContactsTable;
+use Crm\Model\Table\AdremasTable;
 use Laminas\Diactoros\UploadedFile;
 
 /**
@@ -185,7 +187,7 @@ class AttachmentsTable extends Table
     public function afterDelete(Event $event, Entity $entity, ArrayObject $options): void
     {
         $fileName = $entity->getFilePath();
-        if ($entity->model === 'MarketingCampaign') {
+        if (in_array($entity->model, ['Invoice', 'Document', 'MarketingCampaign'], true) || $entity->isAdremaAttachment()) {
             $this->getConnection()->afterCommit(static function () use ($fileName): void {
                 if (is_file($fileName)) {
                     unlink($fileName);
@@ -210,6 +212,16 @@ class AttachmentsTable extends Table
     {
         if (empty($ownerId)) {
             return false;
+        }
+
+        if ($entity->isAdremaAttachment()) {
+            $table = $entity->model === 'AdremasContact' ? 'Crm.AdremasContacts' : 'Crm.Adremas';
+
+            $parent = TableRegistry::getTableLocator()->get($table);
+
+            return !empty($entity->foreign_id)
+                && ($parent instanceof AdremasTable || $parent instanceof AdremasContactsTable)
+                && $parent->isOwnedBy($entity->foreign_id, $ownerId);
         }
 
         switch ($entity->model) {

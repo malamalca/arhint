@@ -1,6 +1,6 @@
 <?php
 /**
- * List of payment orders (seznam plačilnih nalogov) as PDF (via the global report).
+ * List of payment orders (seznam plačilnih nalogov) as PDF.
  *
  * @var \App\View\AppView $this
  * @var \Payrolls\Model\Entity\PayrollRun $run

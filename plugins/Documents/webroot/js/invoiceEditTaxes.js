@@ -3,6 +3,8 @@ jQuery.fn.InvoiceTaxEditor = function (options) {
         popupId:    'div.popup_vats',
         vats: {}
     };
+    if (!this.length || !this[0].querySelector('tbody > tr')) return;
+    const newRow = invoiceRowFactory(this[0]);
     var $this = this;
     var clickedTaxButton = null;
 
@@ -69,14 +71,8 @@ jQuery.fn.InvoiceTaxEditor = function (options) {
     }
 
     this.addInvoiceTaxRow = function () {
-        var rowClone = $('tbody:last > tr:first', $this).clone();
+        var rowClone = $(newRow());
         $this.clearInvoiceTaxRow(rowClone);
-
-        var i = 0;
-        while ($('input#invoice-invoices-taxes-' + i + '-id').length > 0) {
-            i++;
-        }
-        $this.renumberInvoiceTaxRow(rowClone, 0, i);
 
         $('input.invoices-tax-base', rowClone).each(function () {
             $(this).blur($this.onTaxChange); });
@@ -124,14 +120,6 @@ jQuery.fn.InvoiceTaxEditor = function (options) {
         $('.error-message', row).remove();
         $('.error', row).removeClass('error');
         $('.form-error', row).removeClass('form-error');
-    }
-
-    this.renumberInvoiceTaxRow = function (row, from, to) {
-        $('input#invoice-invoices-taxes-' + from + '-id', row).prop('name', 'invoices_taxes[' + to + '][id]').prop('id', 'invoice-invoices-taxes-' + to + '-id');
-        $('select#invoice-invoices-taxes-' + from + '-vat-id', row).prop('name', 'invoices_taxes[' + to + '][vat_id]').prop('id', 'invoice-invoices-taxes-' + to + '-vat-id');
-        $('input#invoice-invoices-taxes-' + from + '-vat-percent', row).prop('name', 'invoices_taxes[' + to + '][vat_percent]').prop('id', 'invoice-invoices-taxes-' + to + '-vat-percent');
-        $('input#invoice-invoices-taxes-' + from + '-vat-title', row).prop('name', 'invoices_taxes[' + to + '][vat_title]').prop('id', 'invoice-invoices-taxes-' + to + '-vat-title');
-        $('input#invoice-invoices-taxes-' + from + '-base', row).prop('name', 'invoices_taxes[' + to + '][base]').prop('id', 'invoice-invoices-taxes-' + to + '-base');
     }
 
     // initialization

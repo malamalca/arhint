@@ -38,6 +38,7 @@ class ContactsAccount extends Entity implements EntityInterface, AISerializableI
     public function toAIArray(): array
     {
         return [
+            'id' => $this->id,
             'kind' => $this->kind,
             'iban' => $this->iban,
             'bic' => $this->bic,

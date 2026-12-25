@@ -93,6 +93,7 @@ class TravelOrdersExpensesController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $expense = $this->TravelOrdersExpenses->get($id);
         $this->Authorization->authorize($expense);
 

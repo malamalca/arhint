@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crm\Model\Entity;
 
+use App\Model\Entity\Attachment;
 use Cake\ORM\Entity;
 use JsonException;
 
@@ -10,6 +11,7 @@ use JsonException;
  * Adrema Entity.
  *
  * @property string $id
+ * @property int $mail_batch
  * @property string|null $owner_id
  * @property string|null $project_id
  * @property string|null $kind
@@ -25,6 +27,18 @@ use JsonException;
  */
 class Adrema extends Entity
 {
+    public function formFile(string $field): ?Attachment
+    {
+        $id = $this->user_data[$field] ?? null;
+        foreach ($this->form_attachments ?? [] as $file) {
+            if ($file->model === 'Adrema.' . $field && $file->id === $id && $file->foreign_id === $this->id) {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Fields that can be mass assigned using newEntity() or patchEntity().
      *
@@ -33,6 +47,7 @@ class Adrema extends Entity
     protected array $_accessible = [
         '*' => true,
         'id' => false,
+        'mail_batch' => false,
     ];
 
     /**

@@ -237,6 +237,7 @@ echo $this->Lil->form($expenseEdit, 'Documents.TravelOrdersExpenses.edit');
     };
     const updateCategory = () => {
         const isDaily = category.value === "daily";
+        fields.end_time.readOnly = isDaily;
         show(daily, isDaily);
         show(receipt, !!category.value && !isDaily);
         destination.required = isDaily;

@@ -9,6 +9,7 @@ use Cake\ORM\Entity;
 /**
  * PayrollEmployee Entity: an employee with the data the pay calculation needs.
  *
+ * @property bool $full_winter_allowance
  * @property string $id
  * @property string $owner_id
  * @property string|null $contact_id

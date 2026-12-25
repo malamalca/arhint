@@ -70,7 +70,7 @@ class ProjectsMilestonesTable extends Table
     {
         $validator
             ->uuid('project_id')
-            ->allowEmptyString('project_id');
+            ->notEmptyString('project_id');
 
         $validator
             ->scalar('title')
@@ -93,6 +93,10 @@ class ProjectsMilestonesTable extends Table
     public function buildRules(RulesChecker $rules): RulesChecker
     {
         $rules->add($rules->existsIn(['project_id'], 'Projects'), ['errorField' => 'project_id']);
+
+        $rules->addDelete(fn($milestone) => !$this->ProjectsTasks->exists([
+            'milestone_id' => $milestone->id,
+        ]), 'hasNoTasks');
 
         return $rules;
     }

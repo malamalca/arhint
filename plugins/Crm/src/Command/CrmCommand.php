@@ -11,6 +11,8 @@ use Cake\Command\Command;
 use Cake\Console\Arguments;
 use Cake\Console\ConsoleIo;
 use Cake\ORM\TableRegistry;
+use Crm\Lib\ContactsMerge;
+use RuntimeException;
 
 /**
  * Various health routines.
@@ -42,8 +44,7 @@ class CrmCommand extends Command
 
                 break;
             case 'findDuplicates':
-                $this->findDuplicates($io);
-                break;
+                return $this->findDuplicates($io);
             case 'rebuildSearchIndex':
                 /** @var \Crm\Model\Table\ContactsTable $ContactsTable */
                 $ContactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
@@ -62,129 +63,53 @@ class CrmCommand extends Command
         return null;
     }
 
-    /**
-     * Searches and resolves contact duplicates.
-     *
-     * @param \Cake\Console\ConsoleIo $io The console io
-     * @return void
-     */
-    public function findDuplicates(ConsoleIo $io): void
+    /** Merge a whole tax-number group atomically, using the same rules as the web UI. */
+    public function findDuplicates(ConsoleIo $io): int
     {
-        $ContactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
-
-        /** @var \Crm\Model\Table\ContactsAccountsTable $ContactsAccountsTable */
-        $ContactsAccountsTable = TableRegistry::getTableLocator()->get('Crm.ContactsAccounts');
-        /** @var \Crm\Model\Table\ContactsAddressesTable $ContactsAddressesTable */
-        $ContactsAddressesTable = TableRegistry::getTableLocator()->get('Crm.ContactsAddresses');
-        /** @var \Crm\Model\Table\ContactsPhonesTable $ContactsPhonesTable */
-        $ContactsPhonesTable = TableRegistry::getTableLocator()->get('Crm.ContactsPhones');
-        /** @var \Crm\Model\Table\ContactsEmailsTable $ContactsEmailsTable */
-        $ContactsEmailsTable = TableRegistry::getTableLocator()->get('Crm.ContactsEmails');
-
-        $DocumentsClients = TableRegistry::getTableLocator()->get('Documents.DocumentsClients');
-
-        $q = $ContactsTable->find();
-
-        $contacts = $q->select([
-            'id', 'owner_id', 'tax_no',
-            'count' => $q->func()->count('*'),
-        ])
-        ->where(['tax_no IS NOT' => null])
-        ->groupBy(['owner_id', 'tax_no'])
-        ->having(['count >' => 1])
-        ->all();
-
-        foreach ($contacts as $c) {
-            $sameContacts = $ContactsTable->find()
-                ->select()
-                ->where(['owner_id' => $c->owner_id, 'tax_no' => $c->tax_no])
-                ->contain(['ContactsAccounts', 'ContactsAddresses', 'ContactsEmails', 'ContactsPhones'])
-                ->all();
-
-            $io->out(sprintf('Merging same contacts with Tax-No "%s": ', $c->tax_no));
-
-            $inputOptions = ['S'];
-            foreach ($sameContacts as $i => $contact) {
-                $io->out($i . '. ' . $contact->title);
-                $inputOptions[] = (string)$i;
+        $contacts = TableRegistry::getTableLocator()->get('Crm.Contacts');
+        $merger = new ContactsMerge();
+        $query = $contacts->find();
+        $groups = $query->select(['owner_id', 'kind', 'tax_no', 'total' => $query->func()->count('*')])
+            ->where(['tax_no IS NOT' => null, 'tax_no !=' => ''])
+            ->groupBy(['owner_id', 'kind', 'tax_no'])->having(['total >' => 1])->all();
+        $exit = static::CODE_SUCCESS;
+        foreach ($groups as $group) {
+            $filter = $group->extract(['owner_id', 'kind', 'tax_no']);
+            $rows = $contacts->find()->where($filter)->orderBy(['id' => 'ASC'])->all()->toList();
+            $io->out(sprintf('Company %s, tax number %s', $group->owner_id, $group->tax_no));
+            foreach ($rows as $i => $contact) {
+                $io->out(sprintf('%d. %s (%s)', $i, $contact->title, $contact->id));
             }
-            $answer = $io->askChoice('Please enter contact number to keep or "S" to skip:', $inputOptions, 'S');
+            $options = array_map('strval', array_keys($rows));
+            $answer = $io->askChoice('Contact to keep, or S to skip', [...$options, 'S'], 'S');
+            if ($answer === 'S') {
+                continue;
+            }
 
-            if ($answer != 'S') {
-                // this is the contact we want to keep
-                $keepContact = $sameContacts->take(1, (int)$answer)->first();
-                assert($keepContact !== null);
-
-                $io->info('KEEP CONTACT DATA:');
-                $io->info('Title: ' . $keepContact->title);
-                foreach ($keepContact->contacts_accounts as $j => $account) {
-                    $io->info(' Account ' . $j . ': ' . $account->iban);
-                }
-                foreach ($keepContact->contacts_addresses as $j => $address) {
-                    $io->info(' Address ' . $j . ': ' . $address->street . ', ' . $address->zip . ' ' . $address->city);
-                }
-                foreach ($keepContact->contacts_emails as $j => $email) {
-                    $io->info(' Email ' . $j . ': ' . $email->email);
-                }
-                foreach ($keepContact->contacts_phones as $j => $phone) {
-                    $io->info(' Phone ' . $j . ': ' . $phone->no);
-                }
-                $io->out('', 1);
-
-                foreach ($sameContacts as $i => $disposeContact) {
-                    if ($i != (int)$answer) {
-                        $io->out(sprintf('DELETING "%s"', $disposeContact->title));
-
-                        foreach ($disposeContact->contacts_accounts as $j => $account) {
-                            if ($io->askChoice(sprintf('Keep account "%s"?', $account->iban), ['Y', 'N'], 'N') == 'Y') {
-                                $account->contact_id = $keepContact->id;
-                                $ContactsAccountsTable->save($account);
-                            }
+            $keep = $rows[(int)$answer];
+            unset($rows[(int)$answer]);
+            if ($io->askChoice('Merge all listed contacts into ' . $keep->title . '?', ['Y', 'N'], 'N') !== 'Y') {
+                continue;
+            }
+            try {
+                $contacts->getConnection()->transactional(function () use ($merger, $keep, $rows) {
+                    $kept = $merger->getContact($keep->id);
+                    foreach ($rows as $remove) {
+                        $other = $merger->getContact($remove->id);
+                        if ($kept->tax_no !== $keep->tax_no || $other->tax_no !== $remove->tax_no) {
+                            throw new RuntimeException('Tax numbers changed. Please review these contacts again.');
                         }
-
-                        foreach ($disposeContact->contacts_addresses as $j => $address) {
-                            if (
-                                $io->askChoice(sprintf(
-                                    'Keep address "%s"?',
-                                    $address->street . ', ' . $address->zip . ' ' . $address->city,
-                                ), ['Y', 'N'], 'N') == 'Y'
-                            ) {
-                                $address->contact_id = $keepContact->id;
-                                $ContactsAddressesTable->save($address);
-                            }
-                        }
-
-                        foreach ($disposeContact->contacts_emails as $j => $email) {
-                            if ($io->askChoice(sprintf('Keep email "%s"?', $email->email), ['Y', 'N'], 'N') == 'Y') {
-                                $email->contact_id = $keepContact->id;
-                                $ContactsEmailsTable->save($email);
-                            }
-                        }
-
-                        foreach ($disposeContact->contacts_phones as $j => $phones) {
-                            if ($io->askChoice(sprintf('Keep phone "%s"? ', $phones->no), ['Y', 'N'], 'N') == 'Y') {
-                                $phones->contact_id = $keepContact->id;
-                                $ContactsPhonesTable->save($phones);
-                            }
-                        }
-
-                        $DocumentsClients->updateAll(
-                            ['contact_id' => $keepContact->id],
-                            ['contact_id' => $disposeContact->id],
-                        );
-
-                        $ContactsTable->updateAll(
-                            ['company_id' => $keepContact->id],
-                            ['company_id' => $disposeContact->id],
-                        );
-
-                        $ContactsTable->delete($disposeContact);
+                        $kept = $merger->merge($kept, $other);
                     }
-                }
+                });
+                $io->success('Contacts merged.');
+            } catch (RuntimeException $e) {
+                $io->error('Merge rolled back: ' . $e->getMessage());
+                $exit = static::CODE_ERROR;
             }
-
-            $io->out('COMPLETED. Process next contact.', 4);
         }
+
+        return $exit;
     }
 
     /**

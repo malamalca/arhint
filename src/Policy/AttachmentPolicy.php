@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Policy;
 
+use App\AppPluginsEnum;
 use App\Model\Entity\Attachment;
 use App\Model\Entity\User;
 use Cake\ORM\TableRegistry;
@@ -22,6 +23,10 @@ class AttachmentPolicy
      */
     public function canEdit(User $authUser, Attachment $attachment): bool
     {
+        if ($attachment->isAdremaAttachment()) {
+            return $authUser->hasRole('editor') && $this->canView($authUser, $attachment);
+        }
+
         // Campaign edits must check the delivery state and the complete set of files.
         if ($attachment->model === 'MarketingCampaign') {
             return false;
@@ -50,6 +55,9 @@ class AttachmentPolicy
      */
     public function canView(User $authUser, Attachment $attachment): bool
     {
+        if ($attachment->isAdremaAttachment() && !$authUser->hasAccess(AppPluginsEnum::Crm)) {
+            return false;
+        }
         if ($attachment->model === 'MarketingCampaign' && !$authUser->hasRole('admin')) {
             return false;
         }
@@ -83,6 +91,9 @@ class AttachmentPolicy
      */
     public function canReanalyze(User $authUser, Attachment $attachment): bool
     {
+        if ($attachment->isAdremaAttachment()) {
+            return $this->canEdit($authUser, $attachment);
+        }
         if ($attachment->model === 'MarketingCampaign') {
             return false;
         }

@@ -1,6 +1,6 @@
 // Deadlines of the knowledge base in the personal calendar (templates/Projects/view.php).
 $(function () {
-    var $content = $('#ProjectKbContent');
+    var $content = $('.project-dashboard');
     if (!$content.length || !$content.data('calendar-url')) return;
 
     var url = $content.data('calendar-url');
@@ -49,7 +49,4 @@ $(function () {
     });
 
     labelAll();
-
-    // The conversation replaces the content; fill the new links when it does.
-    new MutationObserver(labelAll).observe($content[0], { childList: true });
 });

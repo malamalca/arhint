@@ -103,7 +103,9 @@ class VatsControllerTest extends TestCase
         // Set session data
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/vats/delete/3e55df84-9fba-4ea7-ba9e-3e6a3f83da0c');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/vats/delete/3e55df84-9fba-4ea7-ba9e-3e6a3f83da0c');
         $this->assertRedirect();
     }
 }

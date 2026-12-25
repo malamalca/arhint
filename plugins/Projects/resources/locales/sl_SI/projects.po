@@ -670,7 +670,7 @@ msgstr "zaključenih"
 
 #: plugins/Projects/templates/element/milestones_list.php:41
 msgid "open"
-msgstr "odprtihd"
+msgstr "odprtih"
 
 #: plugins/Projects/templates/element/milestones_list.php:49
 msgid "closed"
@@ -777,8 +777,8 @@ msgstr "{0} zaključenih {1}"
 #~ msgid "Expenses"
 #~ msgstr "Stroški"
 
-#~ msgid "Total"
-#~ msgstr "Skupaj"
+msgid "Total"
+msgstr "Skupaj"
 
 # Pogoji in mnenja
 msgid "Conditions and opinions"
@@ -1434,3 +1434,306 @@ msgstr "čez {0} dni"
 
 msgid "Review needed"
 msgstr "Potreben je pregled"
+
+msgid "This project has related records. Archive it instead of deleting it."
+msgstr "Projekt ima povezane zapise. Namesto brisanja ga arhivirajte."
+
+msgid "Move the tasks to another milestone before deleting this milestone."
+msgstr "Pred brisanjem premaknite opravila v drug mejnik."
+
+msgid "Stop the timer before editing."
+msgstr "Pred urejanjem ustavite časovnik."
+
+msgid "Reopened"
+msgstr "Ponovno odprto"
+
+msgid "Invalid"
+msgstr "Neveljavno"
+
+msgid "Approve Selected"
+msgstr "Potrdi izbrane"
+
+msgid "Delete Selected"
+msgstr "Izbriši izbrane"
+
+msgid "Are you sure you want to approve all selected workhours?"
+msgstr "Ali želite potrditi vse izbrane delovne ure?"
+
+msgid "Are you sure you want to delete the selected workhours? This action cannot be undone."
+msgstr "Ali želite izbrisati izbrane delovne ure? Tega dejanja ni mogoče razveljaviti."
+
+msgid "Are you sure you want to delete the selected milestones? This action cannot be undone."
+msgstr "Ali želite izbrisati izbrane mejnike? Tega dejanja ni mogoče razveljaviti."
+
+msgid "Invalid bulk action or no milestones selected."
+msgstr "Izberite mejnike in veljavno dejanje."
+
+msgid "Invalid bulk action or no tasks selected."
+msgstr "Izberite opravila in veljavno dejanje."
+
+msgid "Invalid bulk action or no ids selected."
+msgstr "Izberite delovne ure in veljavno dejanje."
+
+msgid "No tasks have been updated. Please, try again."
+msgstr "Spremembe opravil niso bile shranjene. Poskusite znova."
+
+msgid "No milestones have been updated. Please, try again."
+msgstr "Spremembe mejnikov niso bile shranjene. Preverite tudi, ali imajo mejniki še opravila."
+
+msgid "No workhours have been updated. Please, try again."
+msgstr "Spremembe delovnih ur niso bile shranjene. Poskusite znova."
+
+msgid "{0} tasks have been modified or deleted."
+msgstr "Število spremenjenih ali izbrisanih opravil je {0}."
+
+msgid "{0} milestones have been modified or deleted."
+msgstr "Število spremenjenih ali izbrisanih mejnikov je {0}."
+
+msgid "{0} workhours have been modified or deleted."
+msgstr "Število spremenjenih ali izbrisanih vnosov je {0}."
+
+msgid "Timer running"
+msgstr "Časovnik teče"
+
+msgid "Building permit"
+msgstr "Gradbeno dovoljenje"
+
+msgid "Use permit"
+msgstr "Uporabno dovoljenje"
+
+msgid "Add building permit"
+msgstr "Dodaj gradbeno dovoljenje"
+
+msgid "Add use permit"
+msgstr "Dodaj uporabno dovoljenje"
+
+msgid "Other demand"
+msgstr "Druga zahteva"
+
+msgid "Demand fulfilled"
+msgstr "Zahteva izpolnjena"
+
+msgid "Permit issued"
+msgstr "Dovoljenje izdano"
+
+msgid "Permit became final"
+msgstr "Pravnomočnost dovoljenja"
+
+msgid "Permit final"
+msgstr "Dovoljenje pravnomočno"
+
+msgid "Application rejected or dismissed"
+msgstr "Vloga zavrnjena ali zavržena"
+
+msgid "Application rejected"
+msgstr "Vloga zavrnjena"
+
+msgid "Open demand"
+msgstr "Odprta zahteva"
+
+msgid "Issued, not yet final"
+msgstr "Izdano, še ni pravnomočno"
+
+msgid "Final since"
+msgstr "Pravnomočno"
+
+msgid "Procedure"
+msgstr "Postopek"
+
+msgid "Application"
+msgstr "Vloga"
+
+msgid "Open requests"
+msgstr "Odprte zahteve"
+
+msgid "Decision"
+msgstr "Odločitev"
+
+msgid "Valid until (permit)"
+msgstr "Velja do (dovoljenje)"
+
+msgid "Type of procedure"
+msgstr "Vrsta postopka"
+
+msgid "Invalid type of procedure."
+msgstr "Neveljavna vrsta postopka."
+
+msgid "The recorded events do not belong to this type of procedure."
+msgstr "Evidentirani dogodki ne spadajo v to vrsto postopka."
+
+msgid "This event does not belong to this type of procedure."
+msgstr "Ta dogodek ne spada v to vrsto postopka."
+
+msgid "{0} overdue"
+msgstr "zamuja {0}"
+
+msgid "{0} of {1}"
+msgstr "{0} od {1}"
+
+msgid "Opinions received"
+msgstr "Prejeta mnenja"
+
+msgid "waiting {0}"
+msgstr "čakamo {0}"
+
+msgid "to submit {0}"
+msgstr "za oddati {0}"
+
+msgid "Open tasks"
+msgstr "Odprta opravila"
+
+msgid "unassigned {0}"
+msgstr "nedodeljena {0}"
+
+msgid "Working hours"
+msgstr "Delovne ure"
+
+msgid "My working hours"
+msgstr "Moje delovne ure"
+
+msgid "Open warnings"
+msgstr "Odprta opozorila"
+
+msgid "questions {0}"
+msgstr "vprašanja {0}"
+
+msgid "Stop (since {0})"
+msgstr "Ustavi (od {0})"
+
+msgid "Timer"
+msgstr "Štoparica"
+
+msgid "Log"
+msgstr "Zapis"
+
+msgid "Task"
+msgstr "Opravilo"
+
+msgid "Hours"
+msgstr "Ure"
+
+msgid "Permit"
+msgstr "Dovoljenje"
+
+msgid "Project description"
+msgstr "Opis projekta"
+
+msgid "Milestones and tasks"
+msgstr "Mejniki in opravila"
+
+msgid "Deadlines"
+msgstr "Roki"
+
+msgid "Start of the project"
+msgstr "Začetek projekta"
+
+msgid "The project has no data yet. Start with any of these:"
+msgstr "Projekt še nima podatkov. Začnite s katerim od teh:"
+
+msgid "The project has no data yet."
+msgstr "Projekt še nima podatkov."
+
+msgid "No data yet"
+msgstr "Še brez podatkov"
+
+msgid "Done"
+msgstr "Opravljeno"
+
+msgid "No date"
+msgstr "Brez datuma"
+
+msgid "All deadlines ({0})"
+msgstr "Vsi roki ({0})"
+
+msgid "Not set"
+msgstr "Ni določen"
+
+msgid "On the map"
+msgstr "Na zemljevidu"
+
+msgid "Automatic"
+msgstr "Samodejno"
+
+msgid "and {0} more"
+msgstr "in še {0}"
+
+msgid "Are you sure you want to delete this log?"
+msgstr "Ali res želite izbrisati ta zapis?"
+
+msgid "Older logs"
+msgstr "Starejši zapisi"
+
+msgid "Showing the last {0} of {1} logs."
+msgstr "Prikazanih je zadnjih {0} od {1} zapisov."
+
+msgid "Close the task"
+msgstr "Zaključi opravilo"
+
+msgid "Not assigned"
+msgstr "Nedodeljeno"
+
+msgid "Reopen"
+msgstr "Znova odpri"
+
+msgid "No deadline"
+msgstr "Brez roka"
+
+msgid "No tasks"
+msgstr "Brez opravil"
+
+msgid "All tasks ({0})"
+msgstr "Vsa opravila ({0})"
+
+msgid "No closed milestones."
+msgstr "Ni zaprtih mejnikov."
+
+msgid "No open milestones."
+msgstr "Ni odprtih mejnikov."
+
+msgid "Open in closed milestones"
+msgstr "Odprto v zaprtih mejnikih"
+
+msgid "High"
+msgstr "Visoko"
+
+msgid "Medium"
+msgstr "Srednje"
+
+msgid "Low"
+msgstr "Nizko"
+
+msgid "Resolved"
+msgstr "Rešeno"
+
+msgid "All users ({0})"
+msgstr "Vsi uporabniki ({0})"
+
+msgid "By user"
+msgstr "Po uporabnikih"
+
+msgid "Last entries"
+msgstr "Zadnji vnosi"
+
+msgid "Approved"
+msgstr "Potrjeno"
+
+msgid "Approve"
+msgstr "Potrdi"
+
+msgid "No description"
+msgstr "Brez opisa"
+
+msgid "All workhours"
+msgstr "Vse delovne ure"
+
+msgid "The item has been closed."
+msgstr "Postavka je zaključena."
+
+msgid "The item could not be closed. It may have been changed meanwhile."
+msgstr "Postavke ni bilo mogoče zaključiti. Morda je bila medtem spremenjena."
+
+msgid "General"
+msgstr "Splošno"
+
+msgid "Milestone (the project has none yet)"
+msgstr "Mejnik (projekt še nima nobenega)"

@@ -33,77 +33,26 @@ foreach ($projects as $project) {
     $popupProjects['items'][] = [
         'title' => h($project),
         'url' => ['?' => ['q' => $filter->buildQuery('project', (string)$project->title)]],
-        'active' => $filter->check('project ', (string)$project->title),
+        'active' => $filter->check('project', (string)$project->title),
         'params' => ['class' => 'nowrap'],
     ];
 }
 $popupProjects = $this->Lil->popup('projects', $popupProjects, true);
 
-// SORTING
-$popupSort = ['items' => [
-    [
-        'title' => __d('projects', 'Created on'),
-        'active' => $filter->checkLeft('sort', 'created') || !$filter->get('sort'),
-        'url' => ['?' => ['q' => $filter->buildQuery(
-            'sort',
-            !$filter->checkRight('sort', '-desc') ? null :
-                'created' . ($filter->checkRight('sort', '-desc') ? '-desc' : ''),
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-    [
-        'title' => __d('projects', 'Last Updated'),
-        'active' => $filter->checkLeft('sort', 'updated'),
-        'url' => ['?' => ['q' => $filter->buildQuery(
-            'sort',
-            'updated' . ($filter->checkRight('sort', '-desc') ? '-desc' : ''),
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-    '-',
-    [
-        'title' => '<i class="material-icons">arrow_upward</i>' .
-            (substr((string)$filter->get('sort'), 0, 8) == 'comments' ? __d('projects', 'Ascending') : __d('projects', 'Oldest')),
-        'active' => !$filter->checkRight('sort', '-desc'),
-        'url' => ['?' => ['q' => $filter->buildQuery(
-            'sort',
-            $filter->checkLeft('sort', 'created') ? null :
-                (strstr((string)$filter->get('sort'), '-', true) ?: $filter->get('sort')),
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-    [
-        'title' => '<i class="material-icons">arrow_downward</i>' .
-            (substr((string)$filter->get('sort'), 0, 8) == 'comments' ? __d('projects', 'Descending') : __d('projects', 'Newest')),
-        'active' => $filter->checkRight('sort', '-desc'),
-        'url' => ['?' => ['q' => $filter->buildQuery(
-            'sort',
-            (explode('-', (string)$filter->get('sort'))[0] ?: 'created') . '-desc',
-        )]],
-        'params' => ['class' => 'nowrap'],
-    ],
-]];
-$popupSort = $this->Lil->popup('sort', $popupSort, true);
+$popupSort = $this->element('Projects.sort_options', [
+    'filter' => $filter, 'route' => [], 'withComments' => false,
+]);
+$sort = strtolower((string)($filter->get('sort') ?: 'created-desc'));
+$sortLabel = str_starts_with($sort, 'comments')
+    ? (str_ends_with($sort, '-desc') ? __d('projects', 'Descending') : __d('projects', 'Ascending'))
+    : (str_ends_with($sort, '-desc') ? __d('projects', 'Newest') : __d('projects', 'Oldest'));
+
+$bulkForm = $this->Form->create(null, ['type' => 'post', 'url' => ['action' => 'bulk']]);
+$this->Form->unlockField('ids')->unlockField('action');
 
 $tableIndex = [
     'title_for_layout' => $pageTitle,
     'actions' => ['lines' => [$popupUsers, $popupProjects, $popupSort]],
-    'menu' => [
-        'add' => 1==1 ? null : [ // todo: add workhour
-            'title' => __d('projects', 'Add'),
-            'visible' => true,
-            'url' => [
-                'plugin' => 'Projects',
-                'controller' => 'ProjectsWorkhours',
-                'action' => 'edit',
-                '?' => [
-                    'project' => $filter['project'] ?: null,
-                    'redirect' => Router::url(null, true),
-                ],
-            ],
-            'params' => ['id' => 'add-workhour'],
-        ],
-    ],
     'pre' => '<div id="panel-index">',
     'post' => '</div>',
     'panels' => [
@@ -123,18 +72,18 @@ $tableIndex = [
                 ]),
             ) .
             '</div>',
-        'form_start' => $this->Form->create(null, ['type' => 'post', 'url' => ['action' => 'bulk']]),
+        'form_start' => $bulkForm,
         'from_redirect' => $this->Form->hidden('redirect', ['value' => Router::url(null, true)]),
         'filter' => '<div id="panel-filter">' .
-            '<div class="checkbox"><input type="checkbox" id="select-all-tasks" /></div>' .
+            '<div class="checkbox"><input type="checkbox" id="select-all-hours" /></div>' .
             '<div id="panel-counters">' .
                 $this->Html->link(
-                    h(__d('projects', 'Open')) . sprintf('<span class="badge">%d</span></a>', $workhourCount['open']),
+                    h(__d('projects', 'Open')) . sprintf('<span class="badge">%d</span>', $workhourCount['open']),
                     ['?' => ['q' => $filter->buildQuery('status', $filter->check('status', 'open') ? null : 'open')]],
                     ['class' => 'btn text' . ($filter->check('status', 'open') ? ' active' : ''), 'escape' => false],
                 ) .
                 $this->Html->link(
-                    h(__d('projects', 'Closed')) . sprintf('<span class="badge">%d</span></a>', $workhourCount['closed']),
+                    h(__d('projects', 'Closed')) . sprintf('<span class="badge">%d</span>', $workhourCount['closed']),
                     ['?' => ['q' => $filter->buildQuery('status', $filter->check('status', 'closed') ? null : 'closed')]],
                     ['class' => 'btn text' . ($filter->check('status', 'closed') ? ' active' : ''), 'escape' => false],
                 ) .
@@ -142,7 +91,7 @@ $tableIndex = [
             '<ul id="panel-filters">' .
             sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-users">%s &#128899;</a></li>', __d('projects', 'User')) .
             sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-projects">%s &#128899;</a></li>', __d('projects', 'Project')) .
-            sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-sort"><i class="material-icons">sort</i>%s &#128899;</a></li>', h(__d('projects', 'Newest'))) .
+            sprintf('<li><a href="#" class="btn text dropdown-trigger-costum" data-target="dropdown-sort"><i class="material-icons">sort</i>%s &#128899;</a></li>', h($sortLabel)) .
             '</ul>' .
             '<div id="panel-actions" style="display:none;">' .
                 $this->Form->button(__d('projects', 'Delete Selected'), [
@@ -151,12 +100,12 @@ $tableIndex = [
                     'value' => 'delete',
                     'confirm' => __d('projects', 'Are you sure you want to delete the selected workhours? This action cannot be undone.'),
                 ]) .
-                $this->Form->button(__d('projects', 'Approve Selected'), [
+                ($this->getCurrentUser()->hasRole('admin') ? $this->Form->button(__d('projects', 'Approve Selected'), [
                     'type' => 'submit',
                     'name' => 'action',
                     'value' => 'approve',
                     'confirm' => __d('projects', 'Are you sure you want to approve all selected workhours?'),
-                ]) .
+                ]) : '') .
             '</div>' .
             '</div>',
         'tasks' => [
@@ -214,7 +163,6 @@ if ($projectsWorkhours->items()->isEmpty()) {
 echo $this->Lil->panels($tableIndex, 'Projects.ProjectsWorkhours.index');
 ?>
 <script type="text/javascript">
-    var allTasksChecked = false;
 
     document.addEventListener("DOMContentLoaded", function() {
         const elems = document.querySelectorAll(".dropdown-trigger-costum");
@@ -225,14 +173,14 @@ echo $this->Lil->panels($tableIndex, 'Projects.ProjectsWorkhours.index');
             });
         });
 
-        $("#menu-add-task, #btn-add").modalPopup({
-            title: "<?= __d('projects', 'Add Task') ?>",
+        $("#btn-add").modalPopup({
+            title: "<?= __d('projects', 'Add Workhour') ?>",
             onOpen: function(popup) {
-                $("#title", popup).focus();
+                $("#descript", popup).focus();
             }
         });
 
-        function updateTasksActionsVisibility() {
+        function updateWorkhourActionsVisibility() {
             var anyChecked = false;
             var allChecked = true;
             $("div.panel-row div.checkbox input").each(function() {
@@ -240,11 +188,11 @@ echo $this->Lil->panels($tableIndex, 'Projects.ProjectsWorkhours.index');
                 allChecked = allChecked && $(this).prop("checked");
             });
 
-            $("#select-all-tasks").prop("checked", allChecked);
+            $("#select-all-hours").prop("checked", allChecked);
             if (!allChecked && anyChecked) {
-                $("#select-all-tasks").addClass("somechecked");
+                $("#select-all-hours").addClass("somechecked");
             } else {
-                $("#select-all-tasks").removeClass("somechecked");
+                $("#select-all-hours").removeClass("somechecked");
             }
 
             if (anyChecked) {
@@ -258,12 +206,12 @@ echo $this->Lil->panels($tableIndex, 'Projects.ProjectsWorkhours.index');
             }
         }
 
-        $("#select-all-tasks").on("change", function(e) {
+        $("#select-all-hours").on("change", function(e) {
             $("div.panel-row div.checkbox input").prop("checked", $(this).prop("checked"));
-            updateTasksActionsVisibility();
+            updateWorkhourActionsVisibility();
         });
         $("div.panel-row div.checkbox input").on("change", function(e) {
-            updateTasksActionsVisibility();
+            updateWorkhourActionsVisibility();
         });
     });
 </script>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Payrolls\Lib;
 
+use Cake\Database\Exception\QueryException;
 use Cake\I18n\Date;
 use Cake\ORM\TableRegistry;
 use DateTimeImmutable;
@@ -81,27 +82,34 @@ class PayrollService
         }
         $start = $period->startOfMonth();
         $end = $period->endOfMonth();
-        Rates::on($paymentDate);
+        $rates = Rates::on($paymentDate);
 
         if ($this->Runs->exists(['owner_id' => $this->ownerId, 'period' => $start, 'kind' => $kind])) {
             throw new RuntimeException(__d('payrolls', 'The payroll of {0} already exists.', $start->format('m/Y')));
         }
 
-        $employees = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees')->find()
+        $other = $kind === PayrollRun::KIND_OTHER;
+        $first = $other ? $start->startOfYear() : $start;
+        $last = $other ? min($start->endOfYear(), $paymentDate) : $end;
+        $query = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees')->find()
             ->where([
                 'owner_id' => $this->ownerId,
-                'active' => true,
-                'OR' => [['date_start IS' => null], ['date_start <=' => $end]],
+                'OR' => [['date_start IS' => null], ['date_start <=' => $last]],
             ])
-            ->andWhere(['OR' => [['date_end IS' => null], ['date_end >=' => $start]]])
-            ->orderBy(['name' => 'ASC'])
-            ->all();
+            ->andWhere(['OR' => [['date_end IS' => null], ['date_end >=' => $first]]]);
+        if ($other) {
+            // A former employee with a known end date can still be entitled for this year.
+            $query->andWhere(['OR' => [['active' => true], ['date_end IS NOT' => null]]]);
+        } else {
+            $query->andWhere(['active' => true]);
+        }
+        $employees = $query->orderBy(['name' => 'ASC'])->all();
         if ($employees->isEmpty()) {
             throw new RuntimeException(__d('payrolls', 'There are no active employees in {0}.', $start->format('m/Y')));
         }
 
         $month = WorkCalendar::month($start);
-        $hoursPerDay = (float)Rates::on($paymentDate)['hours_per_day'];
+        $hoursPerDay = (float)$rates['hours_per_day'];
 
         $run = $this->Runs->patchEntity($this->Runs->newEmptyEntity(), [
             'title' => $title ?: ($kind === PayrollRun::KIND_OTHER
@@ -124,6 +132,7 @@ class PayrollService
 
         $save = function () use ($run, $employees, $start, $end, $hoursPerDay) {
             $this->Runs->saveOrFail($run);
+            $history = new OtherIncomeHistory($this->Runs, $run);
             $slips = [];
             foreach ($employees as $employee) {
                 /** @var \Payrolls\Model\Entity\PayrollEmployee $employee */
@@ -135,8 +144,12 @@ class PayrollService
                 $factor = (float)$employee->weekly_hours / 40;
 
                 $slip = $this->Runs->PayrollSlips->newEntity($run->isOther()
-                    ? ['winter_allowance' => $this->winterStatutory($run, $employee)]
+                    ? ['winter_allowance' => max(0.0, round(
+                        $this->winterStatutory($run, $employee) - $history->forEmployee($employee->id)['used_winter'],
+                        2,
+                    ))]
                     : [
+                        'sick_pct' => 80,
                         'hours_worked' => round($days['working'] * $hoursPerDay * $factor, 2),
                         'hours_holiday' => round($days['holidays'] * $hoursPerDay * $factor, 2),
                         'meal_days' => $days['working'],
@@ -145,7 +158,7 @@ class PayrollService
                 $slip->payroll_run_id = $run->id;
                 $slip->employee_id = $employee->id;
                 $slip->employee = $employee;
-                $this->calculate($run, $slip);
+                $this->calculate($run, $slip, $history);
                 $slips[] = $slip;
             }
             $this->Runs->PayrollSlips->saveManyOrFail($slips);
@@ -154,118 +167,243 @@ class PayrollService
             return $run;
         };
 
-        return $this->Runs->getConnection()->transactional($save);
+        try {
+            return $this->Runs->getConnection()->transactional($save);
+        } catch (QueryException $e) {
+            if (!$this->Runs->exists(['owner_id' => $this->ownerId, 'period' => $start, 'kind' => $kind])) {
+                throw $e;
+            }
+
+            throw new RuntimeException(__d('payrolls', 'The payroll of {0} already exists.', $start->format('m/Y')));
+        }
     }
 
     /**
-     * Saves the inputs of a slip and recalculates it.
-     *
-     * @param \Payrolls\Model\Entity\PayrollRun $run Run (draft) with the slip.
-     * @param string $slipId Slip id.
-     * @param array<string, mixed> $data Inputs.
-     * @return \Payrolls\Model\Entity\PayrollSlip Slip, with errors when not saved.
-     * @throws \RuntimeException When the run is booked.
+     * Re-read after acquiring the lock. Other-income bookings share annual limits, so
+     * serialize those transitions for this company before reading any payment history.
+     */
+    private function locked(PayrollRun $run): PayrollRun
+    {
+        $scope = $run->isOther() ? ['kind' => PayrollRun::KIND_OTHER] : ['id' => $run->id];
+        $this->Runs->find()->select(['id'])
+            ->where(['owner_id' => $this->ownerId] + $scope)
+            ->orderBy(['id' => 'ASC'])->epilog('FOR UPDATE')->all();
+
+        return $this->get($run->id);
+    }
+
+    /**
+     * @param array<string, mixed> $data Editable header fields from the form or MCP.
+     */
+    public function updateRun(PayrollRun $run, array $data): PayrollRun
+    {
+        return $this->Runs->getConnection()->transactional(function () use ($run, $data) {
+            $current = $this->locked($run);
+            $this->assertEditable($current);
+            if (isset($data['kind']) && $data['kind'] !== $current->kind) {
+                throw new RuntimeException(__d('payrolls', 'The payroll kind cannot be changed.'));
+            }
+            $fields = ['title', 'payment_reference', 'payment_date', 'fund_hours', 'holiday_hours'];
+            $this->Runs->patchEntity($current, array_intersect_key($data, array_flip($fields)), [
+                'fields' => $fields,
+            ]);
+            if ((float)$current->holiday_hours > (float)$current->fund_hours) {
+                $current->setError('holiday_hours', __d('payrolls', 'Holiday hours exceed the monthly fund.'));
+            }
+            if ($current->hasErrors()) {
+                return $current;
+            }
+            $recalculate = $current->isDirty('payment_date') || $current->isDirty('fund_hours')
+                || $current->isDirty('holiday_hours');
+            $this->Runs->saveOrFail($current);
+            if ($recalculate) {
+                $this->calculateAll($current);
+            }
+
+            return $current;
+        });
+    }
+
+    /**
+     * Delete a draft together with its slips while holding the run lock.
+     */
+    public function delete(PayrollRun $run): void
+    {
+        $this->Runs->getConnection()->transactional(function () use ($run): void {
+            $current = $this->locked($run);
+            $this->assertEditable($current);
+            $this->Runs->deleteOrFail($current);
+        });
+    }
+
+    /**
+     * Confirm an actual payment separately from creating a draft booking in Expenses.
+     */
+    public function confirmPayment(PayrollRun $run): void
+    {
+        $this->Runs->getConnection()->transactional(function () use ($run): void {
+            $current = $this->locked($run);
+            if (!$current->isOther() || $current->isEditable() || $current->payment_date > Date::today()) {
+                throw new RuntimeException(__d('payrolls', 'Only booked payments due by today can be confirmed.'));
+            }
+            if ($current->paid) {
+                return;
+            }
+            $this->assertReady($current);
+            $current->paid = true;
+            $this->Runs->saveOrFail($current);
+        });
+    }
+
+    /**
+     * @param array<string, mixed> $data Payslip inputs.
      */
     public function updateSlip(PayrollRun $run, string $slipId, array $data): PayrollSlip
     {
-        $this->assertEditable($run);
-        $slip = null;
-        foreach ($run->payroll_slips as $candidate) {
-            if ($candidate->id === $slipId) {
-                $slip = $candidate;
+        return $this->Runs->getConnection()->transactional(function () use ($run, $slipId, $data) {
+            $current = $this->locked($run);
+            $this->assertEditable($current);
+            $slip = collection($current->payroll_slips)->firstMatch(['id' => $slipId]);
+            if (!$slip instanceof PayrollSlip) {
+                throw new RuntimeException(__d('payrolls', 'The payslip does not belong to this payroll.'));
             }
-        }
-        if ($slip === null) {
-            throw new RuntimeException(__d('payrolls', 'The payslip does not belong to this payroll.'));
-        }
+            $fields = $current->isOther() ? PayrollSlip::OTHER_INPUTS : PayrollSlip::INPUTS;
+            $inputs = array_intersect_key($data, array_flip($fields));
+            $slip = $this->Runs->PayrollSlips->patchEntity($slip, $inputs);
+            if (!$slip->hasErrors()) {
+                $this->calculate($current, $slip, new OtherIncomeHistory($this->Runs, $current));
+                if (!$this->Runs->PayrollSlips->save($slip)) {
+                    throw new RuntimeException(__d('payrolls', 'The payslip could not be saved. Please, try again.'));
+                }
+            }
 
-        $inputs = array_intersect_key($data, array_flip(PayrollSlip::INPUTS));
-        if ($run->isOther()) {
-            $inputs = array_intersect_key($data, array_flip(PayrollSlip::OTHER_INPUTS));
-        }
-        $slip = $this->Runs->PayrollSlips->patchEntity($slip, $inputs);
-        if (!$slip->getErrors()) {
-            $this->calculate($run, $slip);
-            $this->Runs->PayrollSlips->save($slip);
-        }
-
-        return $slip;
+            return $slip;
+        });
     }
 
     /**
-     * Recalculates all slips with the current employee data and rates.
-     *
-     * @param \Payrolls\Model\Entity\PayrollRun $run Run (draft) with slips.
-     * @return void
+     * Recalculate all slips from the latest persisted inputs.
      */
-    public function recalculate(PayrollRun $run): void
+    public function recalculate(PayrollRun $run): PayrollRun
     {
-        $this->assertEditable($run);
+        return $this->Runs->getConnection()->transactional(function () use ($run) {
+            $current = $this->locked($run);
+            $this->assertEditable($current);
+            $this->calculateAll($current);
+
+            return $current;
+        });
+    }
+
+    /**
+     * Called inside the same transaction as the header update.
+     */
+    private function calculateAll(PayrollRun $run): void
+    {
+        $history = new OtherIncomeHistory($this->Runs, $run);
         foreach ($run->payroll_slips as $slip) {
-            $this->calculate($run, $slip);
+            $this->calculate($run, $slip, $history);
         }
         $this->Runs->PayrollSlips->saveManyOrFail($run->payroll_slips);
     }
 
     /**
-     * Recalculates the run and creates the draft payroll booking order in Expenses.
-     *
-     * @param \Payrolls\Model\Entity\PayrollRun $run Run (draft) with slips.
-     * @return \Expenses\Model\Entity\BookingOrder
-     * @throws \RuntimeException When the run cannot be booked.
+     * Do not silently change a reviewed draft on booking or export. Booked runs use
+     * frozen employee data, even if an employee's salary or account later changes.
      */
-    public function book(PayrollRun $run): BookingOrder
+    public function assertReady(PayrollRun $run): void
     {
-        $this->assertEditable($run);
         if (empty($run->payroll_slips)) {
             throw new RuntimeException(__d('payrolls', 'The payroll has no payslips.'));
         }
+        $history = $run->isEditable() ? new OtherIncomeHistory($this->Runs, $run, true) : null;
+        foreach ($run->payroll_slips as $slip) {
+            $saved = $slip->resultData();
+            if ((float)$slip->payout < 0 || ($saved['payout'] ?? 0) < 0) {
+                throw new RuntimeException(__d('payrolls', 'The deductions exceed the pay.'));
+            }
+            if (
+                $run->isOther() && ($saved['performance_total'] ?? 0) > 0
+                && empty($saved['input']['performance_eligible'])
+            ) {
+                throw new RuntimeException(__d('payrolls', 'Confirm eligibility for performance pay before export.'));
+            }
+            $error = __d('payrolls', 'Inconsistent payroll totals. Recalculate the payroll.');
+            if (
+                ($saved['rates_date'] ?? null) !== $run->payment_date->format('Y-m-d')
+                || ($saved['kind'] ?? PayrollRun::KIND_SALARY) !== $run->kind
+            ) {
+                throw new RuntimeException($error);
+            }
+            foreach (['gross', 'net', 'payout', 'employer_cost'] as $field) {
+                if (!isset($saved[$field]) || (float)$saved[$field] !== (float)$slip->get($field)) {
+                    throw new RuntimeException($error);
+                }
+            }
+            if ($history !== null) {
+                $copy = clone $slip;
+                $this->calculate($run, $copy, $history);
+                $fresh = $copy->resultData();
+                unset($fresh['warnings'], $saved['warnings']);
+                if ($fresh != $saved) {
+                    throw new RuntimeException($error);
+                }
+            }
+        }
+    }
 
+    /**
+     * Create exactly one Expenses order for the reviewed draft.
+     */
+    public function book(PayrollRun $run): BookingOrder
+    {
         return $this->Runs->getConnection()->transactional(function () use ($run) {
-            $this->recalculate($run);
+            $current = $this->locked($run);
+            $this->assertEditable($current);
+            $this->assertReady($current);
             $amounts = SalaryCalculator::bookingAmounts(
-                array_map(fn(PayrollSlip $s) => $s->resultData(), $run->payroll_slips),
+                array_map(fn(PayrollSlip $s) => $s->resultData(), $current->payroll_slips),
             );
             $order = (new PayrollBooking($this->ownerId, $this->userId))
-                ->create($run->period->endOfMonth(), (string)$run->title, $amounts);
+                ->create($current->period->endOfMonth(), (string)$current->title, $amounts);
 
-            $run->status = PayrollRun::STATUS_BOOKED;
-            $run->booking_order_id = $order->id;
-            $this->Runs->saveOrFail($run);
+            $current->status = PayrollRun::STATUS_BOOKED;
+            $current->booking_order_id = $order->id;
+            $this->Runs->saveOrFail($current);
 
             return $order;
         });
     }
 
     /**
-     * Returns a booked run to draft. Its booking order is deleted when it is still a draft;
-     * a posted order must first be returned to draft or deleted in Expenses.
-     *
-     * @param \Payrolls\Model\Entity\PayrollRun $run Booked run.
-     * @return void
-     * @throws \RuntimeException When the booking order is posted.
+     * Return an unpaid run to draft only if its booking can be removed.
      */
     public function reopen(PayrollRun $run): void
     {
-        if ($run->isEditable()) {
-            return;
-        }
-        $BookingOrders = TableRegistry::getTableLocator()->get('Expenses.BookingOrders');
-        $this->Runs->getConnection()->transactional(function () use ($run, $BookingOrders): void {
+        $orders = TableRegistry::getTableLocator()->get('Expenses.BookingOrders');
+        $this->Runs->getConnection()->transactional(function () use ($run, $orders): void {
+            $current = $this->locked($run);
+            if ($current->isEditable()) {
+                return;
+            }
+            if ($current->paid) {
+                throw new RuntimeException(__d('payrolls', 'A confirmed payment cannot be reopened.'));
+            }
             /** @var \Expenses\Model\Entity\BookingOrder|null $order */
-            $order = $run->booking_order_id
-                ? $BookingOrders->find()->where(['id' => $run->booking_order_id])->first()
+            $order = $current->booking_order_id
+                ? $orders->find()->where(['id' => $current->booking_order_id, 'owner_id' => $this->ownerId])
+                    ->epilog('FOR UPDATE')->first()
                 : null;
-            if ($order !== null && !$BookingOrders->delete($order)) {
+            if ($order !== null && !$orders->delete($order)) {
                 throw new RuntimeException(__d(
                     'payrolls',
                     'The booking order {0} is posted; return it to draft or delete it first.',
                     (string)$order,
                 ));
             }
-            $run->status = PayrollRun::STATUS_DRAFT;
-            $run->booking_order_id = null;
-            $this->Runs->saveOrFail($run);
+            $current->status = PayrollRun::STATUS_DRAFT;
+            $current->booking_order_id = null;
+            $this->Runs->saveOrFail($current);
         });
     }
 
@@ -274,9 +412,10 @@ class PayrollService
      *
      * @param \Payrolls\Model\Entity\PayrollRun $run Run.
      * @param \Payrolls\Model\Entity\PayrollSlip $slip Slip with its employee.
+     * @param \Payrolls\Lib\OtherIncomeHistory $history Prior confirmed payments.
      * @return void
      */
-    private function calculate(PayrollRun $run, PayrollSlip $slip): void
+    private function calculate(PayrollRun $run, PayrollSlip $slip, OtherIncomeHistory $history): void
     {
         $employee = $slip->employee;
         if (!$employee instanceof PayrollEmployee) {
@@ -294,8 +433,8 @@ class PayrollService
                 'tax_rate' => $slip->tax_rate === null || $slip->tax_rate === '' ? null : (float)$slip->tax_rate,
                 'deductions' => (float)$slip->deductions,
                 'winter_statutory' => $this->winterStatutory($run, $employee),
-                'used_tax_free' => $this->usedTaxFree($run, $employee),
-            ];
+                'performance_eligible' => (bool)$slip->performance_eligible,
+            ] + $history->forEmployee($employee->id);
             $result = SalaryCalculator::calculateOther($data, $input, $rates);
         } else {
             $ozp = (float)Rates::on($run->period->endOfMonth())['ozp'];
@@ -304,7 +443,28 @@ class PayrollService
                     $input[$field] = (float)$slip->get($field);
                 }
             }
+            $from = max($run->period, $employee->date_start ?? $run->period);
+            $end = $run->period->endOfMonth();
+            $to = min($end, $employee->date_end ?? $end);
+            $days = WorkCalendar::range($from, $to);
+            $regular = $input['hours_worked'] + $input['hours_holiday'] + $input['hours_vacation']
+                + $input['hours_sick'];
+            $weekdays = WorkCalendar::month($run->period)['weekdays'];
+            $available = $input['fund_hours'] * $days['weekdays'] / max(1, $weekdays);
+            if (
+                $from > $to || $input['fund_hours'] <= 0 || $regular > $available + 0.011
+                || $input['hours_holiday'] > (float)$run->holiday_hours * $data['weekly_hours'] / 40 + 0.005
+                || max($input['meal_days'], $input['commute_days']) > $days['working']
+            ) {
+                throw new RuntimeException(__d(
+                    'payrolls',
+                    'Check hours and reimbursement days for {0}.',
+                    $employee->name,
+                ));
+            }
             $result = SalaryCalculator::calculate($data, $input, $rates, $ozp);
+            $result['employment_from'] = $from->format('Y-m-d');
+            $result['employment_to'] = $to->format('Y-m-d');
         }
         $result['input'] = $input;
         $result['employee'] = [
@@ -328,62 +488,28 @@ class PayrollService
         $slip->net = $result['net'];
         $slip->payout = $result['payout'];
         $slip->employer_cost = $result['employer_cost'];
-        $slip->result = (string)json_encode($result);
+        $slip->result = json_encode($result, JSON_THROW_ON_ERROR);
     }
 
     /**
-     * Statutory winter allowance of the employee: half of the minimum wage, proportional to working
-     * time and to the months of employment in the calendar year.
-     *
-     * @param \Payrolls\Model\Entity\PayrollRun $run Run.
-     * @param \Payrolls\Model\Entity\PayrollEmployee $employee Employee.
-     * @return float
+     * Full months count as twelfths. Prorate incomplete months by their actual calendar days.
      */
     public function winterStatutory(PayrollRun $run, PayrollEmployee $employee): float
     {
-        $year = (int)$run->period->format('Y');
-        $first = $employee->date_start !== null && (int)$employee->date_start->format('Y') === $year
-            ? (int)$employee->date_start->format('n') : 1;
-        $last = $employee->date_end !== null && (int)$employee->date_end->format('Y') === $year
-            ? (int)$employee->date_end->format('n') : 12;
-        $months = max(0, $last - $first + 1);
-
-        return round(
-            (float)Rates::on($run->payment_date)['winter_allowance']
-            * min(1.0, (float)$employee->weekly_hours / 40) * $months / 12,
-            2,
-        );
-    }
-
-    /**
-     * Tax-free other income already paid to the employee in the year of the run (other runs).
-     *
-     * @param \Payrolls\Model\Entity\PayrollRun $run Run.
-     * @param \Payrolls\Model\Entity\PayrollEmployee $employee Employee.
-     * @return float
-     */
-    private function usedTaxFree(PayrollRun $run, PayrollEmployee $employee): float
-    {
-        $year = (int)$run->period->format('Y');
-        $slips = $this->Runs->PayrollSlips->find()
-            ->innerJoinWith('PayrollRuns')
-            ->where([
-                'PayrollSlips.employee_id' => $employee->id,
-                'PayrollRuns.owner_id' => $this->ownerId,
-                'PayrollRuns.kind' => PayrollRun::KIND_OTHER,
-                'PayrollRuns.period >=' => new Date($year . '-01-01'),
-                'PayrollRuns.period <=' => new Date($year . '-12-31'),
-            ])
-            ->all();
-        $used = 0.0;
-        foreach ($slips as $other) {
-            /** @var \Payrolls\Model\Entity\PayrollSlip $other */
-            if ($other->payroll_run_id !== $run->id) {
-                $used += (float)($other->resultData()['tax_free'] ?? 0);
+        $year = $run->period->startOfYear();
+        $from = max($year, $employee->date_start ?? $year);
+        $to = min($year->endOfYear(), $employee->date_end ?? $year->endOfYear());
+        $months = 0.0;
+        for ($month = $from->startOfMonth(); $month <= $to; $month = $month->addMonths(1)) {
+            $first = max($from, $month);
+            $last = min($to, $month->endOfMonth());
+            if ($first <= $last) {
+                $months += ((int)$last->format('j') - (int)$first->format('j') + 1) / (int)$month->format('t');
             }
         }
+        $share = $employee->full_winter_allowance ? 1.0 : min(1.0, (float)$employee->weekly_hours / 40);
 
-        return round($used, 2);
+        return round((float)Rates::on($run->period)['winter_allowance'] * $share * $months / 12, 2);
     }
 
     /**

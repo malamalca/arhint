@@ -31,6 +31,8 @@ class ContactsControllerTest extends TestCase
         'Invoices' => 'plugin.Documents.Invoices',
         'DocumentsClients' => 'plugin.Documents.DocumentsClients',
         'ContactsLogs' => 'plugin.Crm.ContactsLogs',
+        'plugin.Crm.Adremas',
+        'plugin.Crm.AdremasContacts',
         'ContactsSearchIndex' => 'plugin.Crm.ContactsSearchIndex',
     ];
 
@@ -173,6 +175,10 @@ class ContactsControllerTest extends TestCase
         $this->login(USER_ADMIN);
 
         $this->get('/crm/Contacts/delete/49a90cfe-fda4-49ca-b7ec-ca50783b5a45');
+        $this->assertResponseCode(405);
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post('/crm/Contacts/delete/49a90cfe-fda4-49ca-b7ec-ca50783b5a45', []);
         $this->assertRedirectContains('/crm/contacts');
     }
 
@@ -448,5 +454,132 @@ class ContactsControllerTest extends TestCase
         } finally {
             $connection->execute('DROP TRIGGER IF EXISTS tmp_merge_fail');
         }
+    }
+
+    public function testPrimaryOnlyEditAndLinkedRemovalRollback(): void
+    {
+        $this->login(USER_ADMIN);
+        $url = '/crm/contacts/edit/' . COMPANY_FIRST;
+        $locator = TableRegistry::getTableLocator();
+        $emails = $locator->get('Crm.ContactsEmails');
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post($url, ['primary_email' => ['id' => '1', 'email' => 'different@example.org']]);
+        $this->assertRedirectContains('/crm/contacts/view/');
+        $this->assertSame('different@example.org', $emails->get('1')->email);
+        $index = $locator->get('Crm.ContactsSearchIndex');
+        $this->assertSame([COMPANY_FIRST], array_keys($index->search('different', COMPANY_FIRST)));
+
+        $rows = $locator->get('Crm.AdremasContacts');
+        $addressId = '49a90cfe-fda4-49ca-b7ed-ca50783b5a41';
+        $rows->saveOrFail($rows->newEntity([
+            'adrema_id' => '49a90cfe-fda4-49ca-b7ec-ca5534465431',
+            'contact_id' => COMPANY_FIRST,
+            'contacts_address_id' => $addressId,
+        ]));
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post($url, ['remove_primary_email' => '1', 'remove_primary_address' => $addressId]);
+        $this->assertResponseOk();
+        $this->assertTrue($emails->exists(['id' => '1']));
+        $this->assertTrue($locator->get('Crm.ContactsAddresses')->exists(['id' => $addressId]));
+    }
+
+    public function testExplicitRemovalAndStaleIds(): void
+    {
+        $this->login(USER_ADMIN);
+        $url = '/crm/contacts/edit/' . COMPANY_FIRST;
+        $emails = TableRegistry::getTableLocator()->get('Crm.ContactsEmails');
+        $this->get($url);
+        $this->assertResponseContains('remove_primary_email');
+        foreach (['0', 'wrong', '1'] as $remove) {
+            $this->enableCsrfToken();
+            $this->enableSecurityToken();
+            $this->post($url, [
+                'primary_email' => ['id' => '1', 'email' => ''],
+                'remove_primary_email' => $remove,
+            ]);
+            $this->assertSame($remove !== '1', $emails->exists(['id' => '1']));
+        }
+        $this->assertRedirectContains('/crm/contacts/view/');
+    }
+
+    public function testDeleteChecksDependenciesOnPost(): void
+    {
+        $this->login(USER_ADMIN);
+        $id = '49a90cfe-fda4-49ca-b7ec-ca50783b5a45';
+        $this->get('/crm/contacts/confirm-delete/' . $id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('/contacts/delete/' . $id);
+        $logs = TableRegistry::getTableLocator()->get('Crm.ContactsLogs');
+        $logs->saveOrFail($logs->newEntity(['contact_id' => $id, 'user_id' => USER_ADMIN, 'descript' => 'Keep']));
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post('/crm/contacts/delete/' . $id, []);
+        $this->assertRedirectContains('/contacts/confirm-delete/');
+        $this->get('/crm/contacts/confirm-delete/' . $id);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('/contacts/delete/' . $id);
+        $this->assertTrue(TableRegistry::getTableLocator()->get('Crm.Contacts')->exists(['id' => $id]));
+    }
+
+    public function testAutocompleteEmailByNameOrMailbox(): void
+    {
+        $this->login(USER_ADMIN);
+        $emails = TableRegistry::getTableLocator()->get('Crm.ContactsEmails');
+        $emails->updateAll(['email' => 'office@example.org'], ['id' => '1']);
+        foreach (['Arhim', 'office'] as $term) {
+            $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest']]);
+            $this->get('/crm/contacts/autocomplete-email?term=' . $term);
+            $this->assertResponseOk();
+            $this->assertResponseContains('office@example.org');
+        }
+    }
+
+    public function testLogChangesCannotReassignAuthorOrContactAndDeleteRequiresPost(): void
+    {
+        $this->login(USER_ADMIN);
+        $logs = TableRegistry::getTableLocator()->get('Crm.ContactsLogs');
+        $log = $logs->newEntity(['contact_id' => COMPANY_FIRST, 'user_id' => USER_ADMIN, 'descript' => 'Before']);
+        $logs->saveOrFail($log);
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post('/crm/contacts-logs/edit/' . $log->id, [
+            'descript' => 'After', 'user_id' => null, 'contact_id' => '49a90cfe-fda4-49ca-b7ec-ca50783b5a43',
+        ]);
+        $this->assertRedirectContains('/contacts/view/' . COMPANY_FIRST);
+        $stored = $logs->get($log->id);
+        $this->assertSame('After', $stored->descript);
+        $this->assertSame(USER_ADMIN, $stored->user_id);
+        $this->assertSame(COMPANY_FIRST, $stored->contact_id);
+        $url = '/crm/contacts-logs/delete/' . $log->id;
+        $this->get($url);
+        $this->assertResponseCode(405);
+        $this->assertTrue($logs->exists(['id' => $log->id]));
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+        $this->post($url, []);
+        $this->assertFalse($logs->exists(['id' => $log->id]));
+    }
+
+    public function testLogAuthorAndCompanyPermissions(): void
+    {
+        $user = TableRegistry::getTableLocator()->get('Users')->get(USER_ADMIN);
+        $log = TableRegistry::getTableLocator()->get('Crm.ContactsLogs')->newEmptyEntity();
+        $log->contact_id = COMPANY_FIRST;
+        $log->user_id = 'another';
+        $policy = new \Crm\Policy\ContactsLogPolicy();
+        $this->assertTrue($policy->canDelete($user, $log));
+        $contact = TableRegistry::getTableLocator()->get('Crm.Contacts')->get(COMPANY_FIRST);
+        $this->assertFalse((new \Crm\Policy\ContactPolicy())->canDelete($user, $contact));
+        $user->privileges = 10;
+        $this->assertFalse($policy->canDelete($user, $log));
+        $log->user_id = $user->id;
+        $this->assertTrue($policy->canEdit($user, $log));
+        $user->privileges = 20;
+        $this->assertFalse($policy->canEdit($user, $log));
+        $user->privileges = 2;
+        $log->contact_id = '49a90cfe-fda4-49ca-b7ec-ca50783b5a43';
+        $this->assertFalse($policy->canDelete($user, $log));
     }
 }

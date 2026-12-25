@@ -6,6 +6,7 @@ namespace Documents\Controller;
 use Cake\Core\Plugin;
 use Cake\Http\Response;
 use Cake\I18n\DateTime;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validation;
 use Documents\Filter\TravelOrdersFilter;
@@ -13,6 +14,7 @@ use Documents\Lib\TravelOrderHistory;
 use Documents\Lib\TravelOrdersExport;
 use Documents\Lib\TravelSettlement;
 use Documents\Model\Entity\TravelOrder;
+use LogicException;
 
 /**
  * TravelOrders Controller
@@ -62,7 +64,11 @@ class TravelOrdersController extends BaseDocumentsController
 
         $params = $this->TravelOrders->filter($filter);
 
-        $query = $this->Authorization->applyScope($this->TravelOrders->find())
+        $visible = $this->Authorization->applyScope($this->TravelOrders->find());
+        if (!$visible instanceof SelectQuery) {
+            throw new LogicException('Expected a scoped travel order query.');
+        }
+        $query = (clone $visible)
             ->select([
                 'id', 'owner_id', 'entered_by_id', 'signed_at', 'attachments_count', 'no', 'dat_task',
                 'title', 'descript', 'was_issued',
@@ -74,12 +80,12 @@ class TravelOrdersController extends BaseDocumentsController
 
         $data = $this->paginate($query);
 
-        $dateSpan = $this->TravelOrders->maxSpan($filter['counter']);
+        $dateSpan = $this->TravelOrders->maxSpan($filter['counter'], clone $visible);
 
         // status counts (unfiltered by status/employee for accurate badges)
         $baseFilter = ['counter' => $counter->id];
         $baseParams = $this->TravelOrders->filter($baseFilter);
-        $statusCounts = $this->TravelOrders->statusCounts($baseParams['conditions']);
+        $statusCounts = $this->TravelOrders->statusCounts($baseParams['conditions'], clone $visible);
         $openCount = 0;
         $closedCount = 0;
         $closedStatuses = [
@@ -267,6 +273,12 @@ class TravelOrdersController extends BaseDocumentsController
         $request = $this->getRequest();
         $document = $this->TravelOrders->parseRequest($request, $id);
         if ($request->is(['post', 'put', 'patch'])) {
+            if (!$document->isNew() && (string)$request->getData('revision') !== (string)$document->revision) {
+                $this->Authorization->authorize($document, 'edit');
+                $this->Flash->error(__d('documents', 'This order has changed. Reload it and review your changes.'));
+
+                return $this->redirect(['action' => 'edit', $id]);
+            }
             $data = array_intersect_key($request->getData(), array_flip([
                 'location', 'title', 'descript', 'dat_issue', 'dat_task', 'departure', 'arrival',
                 'vehicle_title', 'vehicle_registration', 'vehicle_owner', 'advance', 'dat_advance',

@@ -3,15 +3,21 @@ declare(strict_types=1);
 
 namespace Payrolls\Test\TestCase\Controller;
 
+use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
+use Cake\I18n\Date;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use DOMDocument;
 use Expenses\Lib\RekImport;
+use Payrolls\Lib\PayrollService;
+use Payrolls\Lib\Rates;
 use Payrolls\Lib\RekExport;
 use Payrolls\Lib\SalaryCalculator;
 use Payrolls\Model\Entity\PayrollRun;
+use RuntimeException;
 
 /**
  * Payroll runs: create a month, edit a payslip, book, reopen.
@@ -44,6 +50,8 @@ class PayrollRunsControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Synthetic rates for the tests that exercise employment anniversaries across years.
+        Configure::write('Payrolls.rates', ['2027-01-01' => Rates::BLOCKS['2026-01-01']]);
         Configure::write('Pdf.pdfEngine', 'TCPDF');
         Configure::write('Pdf.TCPDF', []);
         $this->session(['Auth' => TableRegistry::getTableLocator()->get('Users')->get(USER_ADMIN)]);
@@ -129,7 +137,8 @@ class PayrollRunsControllerTest extends TestCase
         $this->assertResponseContains('Janez Novak');
 
         $this->get('/payrolls/payroll-runs/payslip/' . $run->id . '/' . $slip->id);
-        $this->assertRedirectContains('/pages/report/');
+        $this->assertResponseOk();
+        $this->assertResponseContains('?pdf=inline');
     }
 
     /**
@@ -139,10 +148,7 @@ class PayrollRunsControllerTest extends TestCase
      */
     public function testBookAndReopen(): void
     {
-        $Accounts = TableRegistry::getTableLocator()->get('Expenses.Accounts');
-        foreach (['470', '471', '472', '473', '4740', '4741', '250', '251', '252', '253', '262', '269'] as $code) {
-            $Accounts->saveOrFail($Accounts->newEntity(['code' => $code, 'name' => 'Account ' . $code]));
-        }
+        $this->addAccounts();
         $run = $this->createNovember();
 
         $this->post('/payrolls/payroll-runs/book/' . $run->id);
@@ -238,18 +244,20 @@ class PayrollRunsControllerTest extends TestCase
         $slips = collection($run->payroll_slips)->indexBy('employee_id')->toArray();
         $this->assertEquals(740.94, $slips[PAYROLL_EMPLOYEE_1]->winter_allowance);
         $this->assertEquals(740.94, $slips[PAYROLL_EMPLOYEE_1]->payout);
-        // Half time, employed in November and December: 740.94 x 0.5 x 2/12
-        $this->assertEqualsWithDelta(61.75, (float)$slips[PAYROLL_EMPLOYEE_2]->winter_allowance, 0.011);
+        // Half time, half of November and all of December.
+        $this->assertEqualsWithDelta(46.31, (float)$slips[PAYROLL_EMPLOYEE_2]->winter_allowance, 0.011);
 
         // A salary run of the same month is still possible
         $this->post('/payrolls/payroll-runs/add', ['period' => '2026-12', 'payment_date' => '2027-01-15']);
         $this->assertRedirectContains('/payrolls/payroll-runs/view/');
 
         $this->get('/payrolls/payroll-runs/payslip/' . $run->id . '/' . $slips[PAYROLL_EMPLOYEE_1]->id);
-        $this->assertRedirectContains('/pages/report/');
+        $this->assertResponseOk();
+        $this->assertResponseContains('?pdf=inline');
 
         $this->get('/payrolls/payroll-runs/printpayslips/' . $run->id);
-        $this->assertRedirectContains('/pages/report/');
+        $this->assertResponseOk();
+        $this->assertResponseContains('?pdf=inline');
 
         // the properties are editable while the run is a draft
         $this->get('/payrolls/payroll-runs/edit/' . $run->id);
@@ -270,7 +278,8 @@ class PayrollRunsControllerTest extends TestCase
         $this->assertResponseContains('SI00 2510');
 
         $this->get('/payrolls/payroll-runs/payments/' . $run->id);
-        $this->assertRedirectContains('/pages/report/');
+        $this->assertResponseOk();
+        $this->assertResponseContains('?pdf=inline');
 
         $this->get('/payrolls/payroll-runs/payments/' . $run->id . '?sepa=1');
         $this->assertRedirectContains('/payrolls/payroll-runs/view/');
@@ -295,7 +304,8 @@ class PayrollRunsControllerTest extends TestCase
         $this->assertStringContainsString('<NbOfTxs>2</NbOfTxs>', $xml);
 
         $this->get('/payrolls/payroll-runs/signatures/' . $run->id);
-        $this->assertRedirectContains('/pages/report/');
+        $this->assertResponseOk();
+        $this->assertResponseContains('?pdf=inline');
 
         // a new run takes the payment reference of the last run
         $this->post('/payrolls/payroll-runs/add', ['period' => '2027-01', 'payment_date' => '2027-02-15']);
@@ -473,15 +483,15 @@ class PayrollRunsControllerTest extends TestCase
         $this->assertSame('0.00', $janez['A093']);
         $this->assertArrayNotHasKey('Contribution', $janez);
         $this->assertArrayNotHasKey('S08', $janez);
-        $this->assertEquals(802.69, RekImport::parse($xml)['amounts']['benefits']);
+        $this->assertEquals(787.25, RekImport::parse($xml)['amounts']['benefits']);
     }
 
     /**
-     * Without tax numbers the form cannot be made.
+     * Reject inconsistent results before export.
      *
      * @return void
      */
-    public function testRekMissingTaxNumber(): void
+    public function testCorruptedSnapshotCannotBeExported(): void
     {
         $run = $this->createNovember();
         TableRegistry::getTableLocator()->get('Payrolls.PayrollSlips')->updateAll(
@@ -490,7 +500,7 @@ class PayrollRunsControllerTest extends TestCase
         );
         $this->get('/payrolls/payroll-runs/rek/' . $run->id);
         $this->assertRedirectContains('/payrolls/payroll-runs/view/' . $run->id);
-        $this->assertFlashMessage(__d('payrolls', '{0}: the tax number is missing.', 'X'));
+        $this->assertFlashMessage(__d('payrolls', 'Inconsistent payroll totals. Recalculate the payroll.'));
     }
 
     /**
@@ -520,5 +530,328 @@ class PayrollRunsControllerTest extends TestCase
         $this->assertResponseNotContains('name="payment_date"');
         // In the top menu (rendered twice: desktop and its mobile copy), not in the sidebar
         $this->assertSame(2, substr_count((string)$this->_response->getBody(), 'href="/payrolls/payroll-runs/add"'));
+    }
+
+    private function addAccounts(): void
+    {
+        $accounts = TableRegistry::getTableLocator()->get('Expenses.Accounts');
+        foreach (['470', '471', '472', '473', '4740', '4741', '250', '251', '252', '253', '262', '269'] as $code) {
+            $accounts->saveOrFail($accounts->newEntity(['code' => $code, 'name' => 'Account ' . $code]));
+        }
+    }
+
+    public function testStaleRunCannotBookTwiceEditOrDelete(): void
+    {
+        $this->addAccounts();
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $run = $this->createNovember();
+        $stale = $service->get($run->id);
+        $order = $service->book($run);
+        $orders = TableRegistry::getTableLocator()->get('Expenses.BookingOrders');
+        $count = $orders->find()->count();
+        foreach (
+            [
+            fn() => $service->book($stale),
+            fn() => $service->delete($stale),
+            fn() => $service->updateRun($stale, ['title' => 'Changed']),
+            fn() => $service->updateSlip($stale, $stale->payroll_slips[0]->id, ['bonus' => 100]),
+            fn() => $service->recalculate($stale),
+            ] as $action
+        ) {
+            try {
+                $action();
+                $this->fail('A stale draft changed a booked payroll.');
+            } catch (RuntimeException $e) {
+                $this->assertSame(__d('payrolls', 'The payroll is booked; reopen it to change it.'), $e->getMessage());
+            }
+        }
+        $this->assertSame($order->id, $service->get($run->id)->booking_order_id);
+        $this->assertSame($count, $orders->find()->count());
+    }
+
+    public function testEditRecalculatesAndRollsBackInvalidChanges(): void
+    {
+        $run = $this->createNovember();
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $url = '/payrolls/payroll-runs/edit/' . $run->id;
+        $this->post($url, ['payment_date' => '2026-12-18', 'fund_hours' => '176']);
+        $this->assertRedirectContains('/view/');
+        $updated = $service->get($run->id);
+        foreach ($updated->payroll_slips as $slip) {
+            $result = $slip->resultData();
+            $this->assertSame('2026-12-18', $result['rates_date']);
+            $this->assertEquals(176 * $slip->employee->weekly_hours / 40, $result['input']['fund_hours']);
+        }
+        $service->assertReady($updated);
+        foreach (
+            [
+            ['kind' => 'other'], ['fund_hours' => '0'], ['holiday_hours' => '-1'], ['fund_hours' => '160'],
+            ['fund_hours' => '170x'], ['holiday_hours' => '200'], ['title' => str_repeat('T', 201)],
+            ] as $invalid
+        ) {
+            $this->post($url, $invalid + ['payment_date' => '2026-12-20']);
+            $this->assertRedirectContains('/view/');
+            $saved = $service->get($run->id);
+            $this->assertSame('salary', $saved->kind);
+            $this->assertSame('2026-12-18', $saved->payment_date->format('Y-m-d'));
+            $this->assertEquals(176, $saved->fund_hours);
+            $this->assertSame($updated->payroll_slips[0]->result, $saved->payroll_slips[0]->result);
+        }
+    }
+
+    public function testRekLowestBaseAndPartialEmployment(): void
+    {
+        $employees = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees');
+        $employees->updateAll(['base_gross' => 1500, 'seniority_pct' => 0], ['id' => PAYROLL_EMPLOYEE_1]);
+        $run = $this->createNovember();
+        $this->get('/payrolls/payroll-runs/rek/' . $run->id);
+        $this->assertResponseOk();
+        $xml = (string)$this->_response->getBody();
+        $doc = $this->assertValidRek($xml);
+        $this->assertStringContainsString('A061>P02<', $xml);
+        $janez = $this->rekItem($doc, '87654321');
+        $this->assertSame('21.62', $janez['M08Z']);
+        $this->assertSame(651.05, round((float)$janez['A075P'] + (float)$janez['A086P'], 2));
+        $this->assertSame('2026-11-16', $this->rekItem($doc, '12345670')['M01OD']);
+        $this->assertSame('2026-11-30', $this->rekItem($doc, '12345670')['M01DO']);
+        $tags = ['F201P', 'F202P', 'F202aP', 'F202bP', 'F203P', 'F204P',
+            'F301P', 'F302P', 'F302aP', 'F303P', 'F304P', 'F305P'];
+        $sum = 0.0;
+        foreach ($tags as $tag) {
+            $sum += (float)$doc->getElementsByTagNameNS(RekExport::NS, $tag)->item(0)->textContent;
+        }
+        $expected = 0.0;
+        foreach ($run->payroll_slips as $slip) {
+            $expected += $slip->resultData()['employee_total'] + $slip->resultData()['employer_total'];
+        }
+        $this->assertEqualsWithDelta($expected, $sum, 0.001);
+        $import = RekImport::parse($xml);
+        $this->assertSame([], $import['warnings']);
+        $this->assertEquals(SalaryCalculator::bookingAmounts(
+            collection($run->payroll_slips)->map(fn($slip) => $slip->resultData())->toList(),
+        ), $import['amounts']);
+    }
+
+    public function testRekWinterExcessNeedsConfirmationAndUsesCalculatedSplit(): void
+    {
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $run = $service->create(new Date('2026-12-01'), new Date('2026-12-15'), null, 'other');
+        $id = collection($run->payroll_slips)->firstMatch(['employee_id' => PAYROLL_EMPLOYEE_1])->id;
+        $service->updateSlip($run, $id, ['winter_allowance' => 1000]);
+        $this->get('/payrolls/payroll-runs/rek/' . $run->id);
+        $this->assertRedirectContains('/view/');
+        $service->updateSlip($run, $id, ['performance_eligible' => true]);
+        $this->get('/payrolls/payroll-runs/rek/' . $run->id);
+        $this->assertResponseOk();
+        $xml = (string)$this->_response->getBody();
+        $this->assertValidRek($xml);
+        $this->assertStringContainsString('A052>740.94<', $xml);
+        $this->assertStringContainsString('A051>1111<', $xml);
+        $this->assertStringContainsString('A052>259.06<', $xml);
+        $this->assertStringContainsString('A061>P04<', $xml);
+        $this->assertStringContainsString('A062>259.06<', $xml);
+    }
+
+    public function testFormerEmployeesAndWinterPaymentHistory(): void
+    {
+        $this->addAccounts();
+        $employees = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees');
+        $employees->updateAll(['date_end' => '2026-06-30'], ['id' => PAYROLL_EMPLOYEE_3]);
+        $employees->updateAll(['full_winter_allowance' => true], ['id' => PAYROLL_EMPLOYEE_2]);
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $later = $service->create(new Date('2026-12-01'), new Date('2026-12-15'), null, 'other');
+        $slips = collection($later->payroll_slips)->indexBy('employee_id')->toArray();
+        $this->assertEquals(370.47, $slips[PAYROLL_EMPLOYEE_3]->payout);
+        $this->assertEquals(92.62, $slips[PAYROLL_EMPLOYEE_2]->payout);
+        $prior = $service->create(new Date('2026-11-01'), new Date('2026-11-20'), null, 'other');
+        $first = collection($prior->payroll_slips)->firstMatch(['employee_id' => PAYROLL_EMPLOYEE_1]);
+        $this->assertEquals(0, $first->resultData()['input']['used_tax_free']);
+        $service->updateSlip($prior, $first->id, ['winter_allowance' => 500]);
+        $service->book($prior);
+        $later = $service->recalculate($later);
+        $second = collection($later->payroll_slips)->firstMatch(['employee_id' => PAYROLL_EMPLOYEE_1]);
+        $this->assertEquals(0, $second->resultData()['input']['used_winter']);
+        $this->get('/payrolls/payroll-runs/rek/' . $later->id);
+        $this->assertRedirectContains('/view/');
+        $this->assertFlashMessage(__d('payrolls', 'Check payment order. Confirm earlier payments or reopen later bookings first.'));
+        $now = Chronos::getTestNow();
+        try {
+            Chronos::setTestNow('2026-12-25 12:00:00');
+            $this->post('/payrolls/payroll-runs/confirm-payment/' . $prior->id);
+        } finally {
+            Chronos::setTestNow($now);
+        }
+        $this->assertRedirectContains('/view/');
+        $this->assertTrue($service->get($prior->id)->paid);
+        $later = $service->recalculate($later);
+        $second = collection($later->payroll_slips)->firstMatch(['employee_id' => PAYROLL_EMPLOYEE_1]);
+        $this->assertEquals(500, $second->resultData()['input']['used_tax_free']);
+        $this->assertEquals(240.94, $second->resultData()['winter_exempt']);
+        $this->assertEquals(500, $second->resultData()['performance_total']);
+        $this->expectException(RuntimeException::class);
+        $service->reopen($prior);
+    }
+
+    public function testMissingTaxNumberStillPreventsRek(): void
+    {
+        TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees')
+            ->updateAll(['tax_no' => null], ['id' => PAYROLL_EMPLOYEE_1]);
+        $run = $this->createNovember();
+        $this->get('/payrolls/payroll-runs/rek/' . $run->id);
+        $this->assertRedirectContains('/view/');
+        $this->assertFlashMessage(__d('payrolls', '{0}: the tax number is missing.', 'Janez Novak'));
+    }
+
+    public function testPdfAuthorizationAndDownload(): void
+    {
+        $run = $this->createNovember();
+        $url = '/payrolls/payroll-runs/payslip/' . $run->id . '/' . $run->payroll_slips[0]->id;
+        $this->get($url . '?pdf=inline');
+        $this->assertResponseOk();
+        $this->assertContentType('application/pdf');
+        $this->assertHeaderContains('Cache-Control', 'no-store');
+        $this->assertStringStartsWith('%PDF-', (string)$this->_response->getBody());
+        foreach (['printpayslips', 'signatures', 'payments'] as $action) {
+            $this->get('/payrolls/payroll-runs/' . $action . '/' . $run->id . '?pdf=download');
+            $this->assertResponseOk();
+            $this->assertHeaderContains('Content-Disposition', 'attachment');
+            $this->assertStringStartsWith('%PDF-', (string)$this->_response->getBody());
+        }
+        $users = TableRegistry::getTableLocator()->get('Users');
+        $this->session(['Auth' => $users->get(USER_COMMON)]);
+        $this->get($url . '?pdf=inline');
+        $this->assertResponseCode(403);
+        $admin = $users->get(USER_ADMIN);
+        $admin->company_id = '00000000-0000-0000-0000-000000000099';
+        $this->session(['Auth' => $admin]);
+        $this->get($url . '?pdf=download');
+        $this->assertResponseCode(404);
+    }
+
+    public function testGetCannotDeleteAndPostStillWorks(): void
+    {
+        $run = $this->createNovember();
+        $employeeUrl = '/payrolls/payroll-employees/delete/' . PAYROLL_EMPLOYEE_3;
+        $runUrl = '/payrolls/payroll-runs/delete/' . $run->id;
+        $this->get($employeeUrl);
+        $this->assertResponseCode(405);
+        $this->get($runUrl);
+        $this->assertResponseCode(405);
+        $employees = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees');
+        $runs = TableRegistry::getTableLocator()->get('Payrolls.PayrollRuns');
+        $this->assertTrue($employees->exists(['id' => PAYROLL_EMPLOYEE_3]));
+        $this->assertTrue($runs->exists(['id' => $run->id]));
+        $this->post($employeeUrl);
+        $this->assertFalse($employees->exists(['id' => PAYROLL_EMPLOYEE_3]));
+        $this->post($runUrl);
+        $this->assertFalse($runs->exists(['id' => $run->id]));
+    }
+
+    public function testInvalidDatesHoursAndReimbursements(): void
+    {
+        $employees = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees');
+        $employee = $employees->get(PAYROLL_EMPLOYEE_2);
+        $employee->date_end = new Date('2026-11-15');
+        $this->assertFalse($employees->save($employee));
+        $this->assertNotEmpty($employee->getError('date_end'));
+        $run = $this->createNovember();
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $slip = collection($run->payroll_slips)->firstMatch(['employee_id' => PAYROLL_EMPLOYEE_2]);
+        foreach (['hours_vacation' => 1, 'meal_days' => 12, 'commute_days' => 12] as $field => $value) {
+            try {
+                $service->updateSlip($run, $slip->id, [$field => $value]);
+                $this->fail('Invalid partial-month input accepted.');
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('Ana Kranjc', $e->getMessage());
+            }
+        }
+        $this->assertEquals(11, $service->get($run->id)->payroll_slips[0]->meal_days);
+    }
+
+    public function testNegativePaymentBlocksSepaAndBooking(): void
+    {
+        $run = $this->createNovember();
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $slip = collection($run->payroll_slips)->firstMatch(['employee_id' => PAYROLL_EMPLOYEE_2]);
+        $service->updateSlip($run, $slip->id, ['deductions' => 1000]);
+        $this->get('/payrolls/payroll-runs/payments/' . $run->id . '?sepa=1');
+        $this->assertRedirectContains('/view/');
+        $this->assertFlashMessage(__d('payrolls', 'The deductions exceed the pay.'));
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(__d('payrolls', 'The deductions exceed the pay.'));
+        $service->book($run);
+    }
+
+    public function testCancelledSaveReportsFailure(): void
+    {
+        $run = $this->createNovember();
+        $table = TableRegistry::getTableLocator()->get('Payrolls.PayrollSlips');
+        $cancel = static function (EventInterface $event): void {
+            $event->setResult(false);
+            $event->stopPropagation();
+        };
+        $table->getEventManager()->on('Model.beforeSave', $cancel);
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage(__d('payrolls', 'The payslip could not be saved. Please, try again.'));
+            (new PayrollService(COMPANY_FIRST, USER_ADMIN))->updateSlip($run, $run->payroll_slips[0]->id, ['bonus' => 20]);
+        } finally {
+            $table->getEventManager()->off('Model.beforeSave', $cancel);
+        }
+    }
+
+    public function testStaleDraftIsRefusedAndBookedSnapshotStaysFrozen(): void
+    {
+        $this->addAccounts();
+        $run = $this->createNovember();
+        $employees = TableRegistry::getTableLocator()->get('Payrolls.PayrollEmployees');
+        $employees->updateAll(['base_gross' => 2100], ['id' => PAYROLL_EMPLOYEE_1]);
+        $this->get('/payrolls/payroll-runs/rek/' . $run->id);
+        $this->assertRedirectContains('/view/');
+        $this->post('/payrolls/payroll-runs/book/' . $run->id);
+        $this->assertRedirectContains('/view/');
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $this->assertTrue($service->get($run->id)->isEditable());
+        $updated = $service->recalculate($run);
+        $service->book($updated);
+        $employees->updateAll(['base_gross' => 3000], ['id' => PAYROLL_EMPLOYEE_1]);
+        $this->get('/payrolls/payroll-runs/rek/' . $run->id);
+        $this->assertResponseOk();
+        $doc = $this->assertValidRek((string)$this->_response->getBody());
+        $this->assertSame('2310.00', $this->rekItem($doc, '87654321')['A052']);
+    }
+
+    public function testEmptySepaIsNotDownloaded(): void
+    {
+        $service = new PayrollService(COMPANY_FIRST, USER_ADMIN);
+        $run = $service->create(new Date('2026-12-01'), new Date('2026-12-15'), null, 'other');
+        foreach ($run->payroll_slips as $slip) {
+            $service->updateSlip($run, $slip->id, ['winter_allowance' => 0]);
+        }
+        $this->get('/payrolls/payroll-runs/payments/' . $run->id . '?sepa=1');
+        $this->assertRedirectContains('/view/');
+        $this->assertFlashMessage(__d('payrolls', 'There are no positive payments.'));
+    }
+
+    public function testOlderRunsCanBeFoundByPageOrYear(): void
+    {
+        $runs = TableRegistry::getTableLocator()->get('Payrolls.PayrollRuns');
+        for ($i = 0; $i < 37; $i++) {
+            $date = (new Date('2023-01-01'))->addMonths($i);
+            $runs->saveOrFail(new PayrollRun([
+                'owner_id' => COMPANY_FIRST,
+                'period' => $date,
+                'payment_date' => $date,
+                'kind' => 'salary',
+                'title' => 'Archive' . $date->format('Ym'),
+            ]));
+        }
+        $this->get('/payrolls/payroll-runs?page=2');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Archive202301');
+        $this->get('/payrolls/payroll-runs?year=2023');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Archive202301');
+        $this->assertResponseNotContains('Archive202401');
     }
 }

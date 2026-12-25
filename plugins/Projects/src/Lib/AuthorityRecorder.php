@@ -31,7 +31,8 @@ class AuthorityRecorder
      * Add a case (one authority of the project) and log it.
      *
      * @param \Cake\Datasource\EntityInterface $project Authorized project.
-     * @param array<string, mixed> $data Fields: contact_id, title, reference, descript, exempt_reason, user_id.
+     * @param array<string, mixed> $data Fields: type, contact_id, title, reference, descript,
+     *   exempt_reason, user_id.
      * @param string $userId Acting user.
      * @return \Cake\Datasource\EntityInterface
      * @throws \Cake\ORM\Exception\PersistenceFailedException When the data is invalid.
@@ -40,9 +41,12 @@ class AuthorityRecorder
     {
         $table = TableRegistry::getTableLocator()->get('Projects.ProjectsAuthorityCases');
         $case = $table->newEntity(array_intersect_key($data, array_flip([
-            'contact_id', 'title', 'reference', 'descript', 'exempt_reason', 'user_id',
+            'type', 'contact_id', 'title', 'reference', 'descript', 'exempt_reason', 'user_id',
         ])));
         $case->project_id = $project->id;
+        if (!$case->hasErrors()) {
+            $case->type = AuthorityType::of($case);
+        }
         if (trim((string)$case->exempt_reason) === '') {
             $case->exempt_reason = null;
         }
@@ -67,8 +71,8 @@ class AuthorityRecorder
     /**
      * Add an event to a case: an application, a response, a supplement request or an invalidation.
      *
-     * A response without a parent answers the open application it belongs to. Conditions, opinions and
-     * supplement requests need a response document of the project.
+     * A response without a parent answers the open application it belongs to. Conditions, opinions, supplement
+     * requests, permits and rejections need a response document of the project.
      *
      * @param \Cake\Datasource\EntityInterface $project Authorized project.
      * @param string $caseId Case of the project.
@@ -118,9 +122,8 @@ class AuthorityRecorder
 
             $last = $table->find()->where(['case_id' => $caseId])->orderBy(['sequence' => 'DESC'])->first();
             $event->sequence = ($last->sequence ?? 0) + 1;
-            if (!$event->parent_id && in_array($event->kind, ['conditions', 'opinion', 'request', 'other'], true)) {
-                $event->parent_id = $this->workflow->defaultParent($case->events, (string)$event->kind);
-            }
+            $event->parent_id = $event->parent_id ?:
+                $this->workflow->defaultParent($case->events, (string)$event->kind, AuthorityType::of($case));
             $this->validateEvent($event, $case);
 
             $documentIds = array_values(array_unique($documentIds));
@@ -129,7 +132,7 @@ class AuthorityRecorder
                     $event->setError('document_ids', __d('projects', 'Select accessible documents from this project.'));
                 }
             }
-            if (in_array($event->kind, ['conditions', 'opinion', 'request'], true) && !$documentIds) {
+            if (in_array($event->kind, AuthorityWorkflow::DOCUMENT_KINDS, true) && !$documentIds) {
                 $event->setError('document_ids', __d('projects', 'A response document is required.'));
             }
 
@@ -174,7 +177,7 @@ class AuthorityRecorder
         if ($parent && !AuthorityWorkflow::canFollow((string)$event->kind, (string)$parent->kind)) {
             $event->setError('parent_id', __d('projects', 'The related event must match the event type.'));
         }
-        if (!$event->parent_id && in_array($event->kind, ['supplement', 'void'], true)) {
+        if (!$event->parent_id && in_array($event->kind, AuthorityWorkflow::PARENT_REQUIRED_KINDS, true)) {
             $event->setError('parent_id', __d('projects', 'Select a valid event from this case.'));
         }
         if ($event->kind === 'void' && trim((string)$event->descript) === '') {

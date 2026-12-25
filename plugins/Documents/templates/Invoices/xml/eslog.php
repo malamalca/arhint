@@ -134,10 +134,17 @@
             $dodatniTextIndex = 7;
         }
 
-        foreach ((array)$invoice->documents_links as $link) {
+        $links = !empty($invoice->id)
+            ? \Cake\ORM\TableRegistry::getTableLocator()->get('Documents.DocumentsLinks')->forDocument($invoice->id, 'Invoices')
+            : [];
+        foreach ($links as $link) {
+            $linked = $link->linkedDocument()['document'] ?? null;
+            if (!$linked || empty($linked->no) || empty($linked->doc_type)) {
+                continue;
+            }
             $transformed['IzdaniRacunEnostavni']['Racun'][$i]['ReferencniDokumenti'][] = [
-                '@VrstaDokumenta' => $link->invoice->doc_type,
-                'StevilkaDokumenta' => $link->invoice->no,
+                '@VrstaDokumenta' => $linked->doc_type,
+                'StevilkaDokumenta' => $linked->no,
             ];
         }
 
@@ -147,8 +154,8 @@
                 'NazivNaslovPodjetja' => [
                     // VrstaPartnerja :: II - izdajatelj, BY - kupec, IV - prejemnik
                     'VrstaPartnerja' => $client->kind,
-                    'NazivPartnerja' => $this->Lil->mbWordWrap($client->title, ['maxlines' => 4, 'width' => 35, 'result' => 'array', 'startwith' => 1, 'prefix' => 'NazivPartnerja']),
-                    'Ulica' => $this->Lil->mbWordWrap($client->street, ['maxlines' => 4, 'width' => 35, 'result' => 'array', 'startwith' => 1, 'prefix' => 'Ulica']),
+                    'NazivPartnerja' => $this->Lil->mbWordWrap((string)$client->title, ['maxlines' => 4, 'width' => 35, 'result' => 'array', 'startwith' => 1, 'prefix' => 'NazivPartnerja']),
+                    'Ulica' => $this->Lil->mbWordWrap((string)$client->street, ['maxlines' => 4, 'width' => 35, 'result' => 'array', 'startwith' => 1, 'prefix' => 'Ulica']),
                     'Kraj' => $client->city,
                     'NazivDrzave' => empty($client->country) ? 'Slovenija' : $client->country,
                     'PostnaStevilka' => $client->zip,
@@ -397,6 +404,12 @@
             }
         }
 
+        if ($invoice->documents_counter->direction === 'received' && !$invoice->inversed_tax) {
+            $total_base = (float)($invoice->net_total ?? $total_base);
+            $total_tax = $invoice->total === null ? $total_tax : round((float)$invoice->total - $total_base, 2);
+            $total_wo_discount = $total_base;
+        }
+
     // povzetek zneskov računa
         $transformed['IzdaniRacunEnostavni']['Racun'][$i]['PovzetekZneskovRacuna'] = [
         0 => [
@@ -453,7 +466,7 @@
         'ZneskiRacuna' => [
             'VrstaZneska' => '9',
             // VrstaZneska = 9 :: znesek za plačilo
-            'ZnesekRacuna' => $this->Number->format($total_base + $total_tax, ['pattern' => '##0.00', 'locale' => 'en-US']),
+            'ZnesekRacuna' => $this->Number->format($invoice->outstanding($total_base + $total_tax), ['pattern' => '##0.00', 'locale' => 'en-US']),
         ],
         'SklicZaPlacilo' => [
             'SklicPlacila' => 'PQ',
@@ -462,7 +475,7 @@
         ],
         ];
 
-        $descript = explode("\n", $this->Lil->mbWordWrap($invoice->descript, 70));
+        $descript = explode("\n", $this->Lil->mbWordWrap((string)$invoice->descript, 70));
 
         foreach ($descript as $k => $d_line) {
             if ($k % 4 == 0) {
@@ -482,7 +495,7 @@
         }
 
         // upnqr
-        $imageData = DocumentsUpnQr::generateUpnQr($invoice, $invoice->inversed_tax ? $total_base : null);
+        $imageData = DocumentsUpnQr::generateUpnQr($invoice);
         if ($imageData) {
             $base64String = 'data:image/gif;base64,' . base64_encode($imageData);
             $transformed['IzdaniRacunEnostavni']['Racun'][$i]['PoljubnoBesediloRazsirjeno'][] = [

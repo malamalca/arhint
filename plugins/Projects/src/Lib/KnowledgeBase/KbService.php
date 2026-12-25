@@ -94,6 +94,44 @@ class KbService
     }
 
     /**
+     * Close an open warning, deadline or question by hand.
+     *
+     * The fingerprints of the reviewed sources are kept, so the project does not become unreviewed.
+     *
+     * @param \Projects\Model\Entity\Project $project Project.
+     * @param string $itemId Id of the item.
+     * @param string $userId User who closes it.
+     * @return void
+     * @throws \InvalidArgumentException When there is no such open item.
+     * @throws \Projects\Lib\KnowledgeBase\StaleKnowledgeBaseException When the knowledge base was changed meanwhile.
+     */
+    public function resolve(Project $project, string $itemId, string $userId): void
+    {
+        $item = $this->document($project)->findItem($itemId);
+        if ($item === null || !$item->isOpen()) {
+            throw new InvalidArgumentException('There is no such open item.');
+        }
+
+        $version = (int)$project->kb_version;
+        /** @var \Projects\Model\Entity\ProjectsKbRevision|null $last */
+        $last = $this->revisions()->find()
+            ->select(['operations'])
+            ->where(['project_id' => $project->id, 'version' => $version])
+            ->first();
+        $sources = json_decode((string)$last?->operations, true)['sources'] ?? [];
+
+        $this->apply(
+            (string)$project->id,
+            [['op' => 'resolve_item', 'id' => $itemId]],
+            KbOperationApplier::MANUAL,
+            $userId,
+            $version,
+            null,
+            $sources,
+        );
+    }
+
+    /**
      * Restore the content of an earlier revision as a new revision.
      *
      * @param string $projectId Project id.
@@ -210,7 +248,12 @@ class KbService
                 'descript' => $markdown,
                 'kb_version' => $version + 1,
                 'kb_format' => 1,
-                'kb_synced' => $source === KbOperationApplier::MCP ? DateTime::now() : null,
+                'kb_synced' => match ($source) {
+                    KbOperationApplier::MCP => DateTime::now(),
+                    // Closing an item by hand is not a review; the last one stays valid.
+                    KbOperationApplier::MANUAL => $project->kb_synced,
+                    default => null,
+                },
                 'modified' => DateTime::now(),
             ],
             ['id' => $project->id, 'kb_version' => $version],

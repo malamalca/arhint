@@ -155,18 +155,14 @@ class BaseDocumentsController extends AppController
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
             // patch document and existing sub elements
             $document = $this->{$this->documentsScope}->patchEntity($document, $this->getRequest()->getData(), [
+                'accessibleFields' => array_fill_keys([
+                    'owner_id', 'counter_id', 'counter', 'allocation_year', 'prepaid',
+                    'signed', 'signed_eslog20', 'dat_sign',
+                ], false),
                 'associated' => $containTables,
             ]);
 
             if (!$document->getErrors()) {
-                // commit/rollback session
-                $conn = $this->{$this->documentsScope}->getConnection();
-                $conn->begin();
-
-                if ($document->isNew()) {
-                    $document->getNextCounterNo();
-                }
-
                 // Pass uploaded attachment files so AttachmentsTable::afterSave() persists them
                 // to disk (the association marshals the rows, but the file move needs this option).
                 $saveOptions = ['associated' => $containTables];
@@ -175,10 +171,7 @@ class BaseDocumentsController extends AppController
                     $saveOptions['uploadedFilename'] = $attachmentUploads;
                 }
 
-                if (
-                    $this->{$this->documentsScope}->save($document, $saveOptions)
-                ) {
-                    $conn->commit();
+                if ($this->{$this->documentsScope}->saveNumbered($document, $saveOptions)) {
                     if ($this->getRequest()->is('ajax') || $this->getRequest()->is('lilScan')) {
                         $response = $this->getResponse()
                             ->withType('application/json')
@@ -197,7 +190,7 @@ class BaseDocumentsController extends AppController
                     }
                 }
 
-                $conn->rollback();
+                $this->Flash->error(__d('documents', 'The document could not be saved. Please, try again.'));
             } else {
                 if ($this->getRequest()->is('ajax')) {
                     $response = $this->getResponse()
@@ -247,6 +240,7 @@ class BaseDocumentsController extends AppController
      */
     public function delete(?string $id = null): ?Response
     {
+        $this->getRequest()->allowMethod(['post', 'delete']);
         $invoice = $this->{$this->documentsScope}->get($id);
         $this->Authorization->authorize($invoice);
 
@@ -312,14 +306,16 @@ class BaseDocumentsController extends AppController
             } else {
                 $signer->setSignature($signature);
 
-                $invoice = $this->{$this->documentsScope}->patchEntity($invoice, $this->getRequest()->getData());
+                $invoice = $this->{$this->documentsScope}->patchEntity($invoice, $this->getRequest()->getData(), [
+                    'fields' => ['dat_sign'], 'associated' => [],
+                ]);
                 $invoice->signed = $signer->getXml();
                 if ($signer20 !== null) {
                     $signer20->setSignature((string)$signature20);
                     $invoice->signed_eslog20 = $signer20->getXml();
                 }
 
-                if ($this->{$this->documentsScope}->save($invoice)) {
+                if ($this->{$this->documentsScope}->save($invoice, ['signDocument' => true])) {
                     $this->Flash->success(__d('documents', 'The document has been signed.'));
 
                     $redirectUrl = $this->getRequest()->getQuery('redirect');
@@ -499,11 +495,11 @@ class BaseDocumentsController extends AppController
 
             return $Exporter->response($ext, $data, $options);
         } else {
-            $this->Flash->error(__d('documents', 'Error exporting to specified format.'));
+            $this->Flash->error($Exporter->lastError ?? __d('documents', 'Error exporting to specified format.'));
             if (empty($id) || $id == 'invoices') {
-                $this->redirect(['action' => 'index', '?' => $filter]);
+                return $this->redirect(['action' => 'index', '?' => $filter]);
             } else {
-                $this->redirect(['action' => 'view', $id]);
+                return $this->redirect(['action' => 'view', $id]);
             }
         }
     }

@@ -21,6 +21,9 @@ use Cake\ORM\Entity;
  * @property string|null $company_id
  * @property string|null $job
  * @property bool $syncable
+ * @property string|null $dav_uri
+ * @property string|null $dav_uid
+ * @property string|null $dav_extra
  * @property \Cake\I18n\DateTime|null $created
  * @property \Cake\I18n\DateTime|null $modified
  *
@@ -45,7 +48,12 @@ class Contact extends Entity implements AISerializableInterface
     protected array $_accessible = [
         '*' => true,
         'id' => false,
+        'dav_uri' => false,
+        'dav_uid' => false,
+        'dav_extra' => false,
     ];
+
+    protected array $_hidden = ['dav_uri', 'dav_uid', 'dav_extra'];
 
     /**
      * String representation of the contact, used in dropdowns and similar places.
@@ -72,10 +80,10 @@ class Contact extends Entity implements AISerializableInterface
             'tax_no' => $this->tax_no,
             'job' => $this->job,
             'company_id' => $this->company_id,
-            'emails' => array_map(fn($e) => $e->toAIArray(), $this->contacts_emails ?? []),
-            'phones' => array_map(fn($e) => $e->toAIArray(), $this->contacts_phones ?? []),
-            'addresses' => array_map(fn($e) => $e->toAIArray(), $this->contacts_addresses ?? []),
-            'accounts' => array_map(fn($e) => $e->toAIArray(), $this->contacts_accounts ?? []),
+            'emails' => array_map(fn($e) => $e->toAIArray(), $this->contacts_emails ?? array_filter([$this->primary_email])),
+            'phones' => array_map(fn($e) => $e->toAIArray(), $this->contacts_phones ?? array_filter([$this->primary_phone])),
+            'addresses' => array_map(fn($e) => $e->toAIArray(), $this->contacts_addresses ?? array_filter([$this->primary_address])),
+            'accounts' => array_map(fn($e) => $e->toAIArray(), $this->contacts_accounts ?? array_filter([$this->primary_account])),
         ];
     }
 }

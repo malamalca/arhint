@@ -4,6 +4,8 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
         itemsAutocompleteUrl: '',
         vats: {}
     };
+    if (!this.length || !this[0].querySelector('tbody > tr')) return;
+    const newRow = invoiceRowFactory(this[0]);
     var $this = this;
     var clickedTaxButton = null;
     var options = {};
@@ -71,14 +73,8 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
     }
 
     this.addRow = function () {
-        var rowClone = $('tbody:last > tr:first', $this).clone();
+        var rowClone = $(newRow());
         $this.clearRow(rowClone);
-
-        var i = 0;
-        while ($('input#invoice-invoices-items-' + i + '-id').length > 0) {
-            i++;
-        }
-        $this.renumberRow(rowClone, 0, i);
 
         $('input.invoices-item-qty', rowClone).each(function () {
             $(this).blur($this.onInputsChange); });
@@ -106,7 +102,7 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
             return;
         }
 
-        var autocomplete = M.Autocomplete.init(elem, $this.InvoicesItemAutocomplete);
+        var autocomplete = M.Autocomplete.init(elem, $this.InvoicesItemAutocomplete(elem));
 
         elem.addEventListener('keydown', function (e) {
             if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) {
@@ -144,7 +140,7 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
     this.clearRow = function (row) {
         // hidden fields
         $('input.invoices-item-id', row).val('');
-        $('input.invoices-item-vat_id', row).val('');
+        $('select.invoices-item-vat_id', row).val('');
         $('input.invoices-item-vat_percent', row).val('');
         $('input.invoices-item-vat_title', row).val('');
         $('input.invoices-item-item_id', row).val('');
@@ -170,61 +166,46 @@ jQuery.fn.InvoiceItemEditor = function (pOptions) {
         $('.form-error', row).removeClass('form-error');
     }
 
-    this.renumberRow = function (row, from, to) {
-        $('input#invoice-invoices-items-' + from + '-id', row).prop('name', 'invoices_items[' + to + '][id]').prop('id', 'invoice-invoices-items-' + to + '-id');
-        $('input#invoice-invoices-items-' + from + '-item-id', row).prop('name', 'invoices_items[' + to + '][item_id]').prop('id', 'invoice-invoices-items-' + to + '-item-id');
-        $('input#invoice-invoices-items-' + from + '-invoice-id', row).prop('name', 'invoices_items[' + to + '][invoice_id]').prop('id', 'invoice-invoices-items-' + to + '-invoice-id');
-
-        $('select#invoice-invoices-items-' + from + '-vat-id', row).prop('name', 'invoices_items[' + to + '][vat_id]').prop('id', 'invoice-invoices-items-' + to + '-vat-id');
-        $('input#invoice-invoices-items-' + from + '-vat-percent', row).prop('name', 'invoices_items[' + to + '][vat_percent]').prop('id', 'invoice-invoices-items-' + to + '-vat-percent');
-        $('input#invoice-invoices-items-' + from + '-vat-title', row).prop('name', 'invoices_items[' + to + '][vat_title]').prop('id', 'invoice-invoices-items-' + to + '-vat-title');
-
-        $('input#invoice-invoices-items-' + from + '-descript', row).prop('name', 'invoices_items[' + to + '][descript]').prop('id', 'invoice-invoices-items-' + to + '-descript');
-        $('input#invoice-invoices-items-' + from + '-qty', row).prop('name', 'invoices_items[' + to + '][qty]').prop('id', 'invoice-invoices-items-' + to + '-qty');
-        $('input#invoice-invoices-items-' + from + '-unit', row).prop('name', 'invoices_items[' + to + '][unit]').prop('id', 'invoice-invoices-items-' + to + '-unit');
-        $('input#invoice-invoices-items-' + from + '-price', row).prop('name', 'invoices_items[' + to + '][price]').prop('id', 'invoice-invoices-items-' + to + '-price');
-        $('input#invoice-invoices-items-' + from + '-discount', row).prop('name', 'invoices_items[' + to + '][discount]').prop('id', 'invoice-invoices-items-' + to + '-discount');
-    }
-
     // initialization
     options = jQuery().extend(true, {}, default_options, pOptions);
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
     // AUTOCOMPLETE FUNCTIONALITY FOR ITEM DESCRIPTION
-    this.InvoicesItemAutocomplete = {
-        onSearch: (text, autocomplete) => {
-            $.get(options.itemsAutocompleteUrl + "?term=" + text).done(function(data) {
-                if (data.length > 1 || (data.length == 1 && text != data[0].value)) {
-                    autocomplete.setMenuItems(data);
+    this.InvoicesItemAutocomplete = function (elem) {
+        const row = $(elem).closest("tr");
+        return {
+            onSearch: (text, autocomplete) => {
+                $.get(options.itemsAutocompleteUrl + "?term=" + encodeURIComponent(text)).done(function(data) {
+                    if (data.length > 1 || (data.length == 1 && text != data[0].value)) {
+                        autocomplete.setMenuItems(data);
 
-                    var row = $(this).closest('tr');
-                    $('.invoices-item-item_id', row).val('');
-                    $('.image-item-check', row).hide();
-                } else {
-                    autocomplete.setMenuItems([]);
+                        $('.invoices-item-item_id', row).val('');
+                        $('.image-item-check', row).hide();
+                    } else {
+                        autocomplete.setMenuItems([]);
+                    }
+                });
+            },
+            onAutocomplete: (entries) => {
+                if (entries.length == 1) {
+                    let item = entries[0];
+
+                    $('.invoices-item-item_id', row).val(item.id);
+                    $('.image-item-check', row).show();
+
+                    $('.invoices-item-qty', row).val(parseFloat(item.qty));
+                    $('.invoices-item-unit', row).val(item.unit);
+                    $('.invoices-item-price', row).val(parseFloat(item.price));
+                    $('.invoices-item-discount', row).val(parseFloat(item.discount));
+
+                    $('.invoices-item-vat_id', row).val(item.vat.id);
+                    $('.invoices-item-vat_title', row).val(item.vat.descript);
+                    $('.invoices-item-vat_percent', row).val(parseFloat(item.vat.percent));
+
+                    $this.recalculateRow(row);
                 }
-            });
-        },
-        onAutocomplete: (entries) => {
-            if (entries.length == 1) {
-                let item = entries[0];
-                let  row = $(this).closest('tr');
-
-                $('.td-invoices-item-descript > input:first', row).val(item.id);
-                $('.image-item-check', row).show();
-
-                $('.invoices-item-qty', row).val(parseFloat(item.qty));
-                $('.invoices-item-unit', row).val(item.unit);
-                $('.invoices-item-price', row).val(parseFloat(item.price));
-                $('.invoices-item-discount', row).val(parseFloat(item.discount));
-
-                $('.invoices-item-vat_id', row).val(item.vat.id);
-                $('.invoices-item-vat_title', row).val(item.vat.descript);
-                $('.invoices-item-vat_percent', row).val(parseFloat(item.vat.percent));
-
-                $this.recalculateRow(row);
             }
-        }
+        };
     };
 
 

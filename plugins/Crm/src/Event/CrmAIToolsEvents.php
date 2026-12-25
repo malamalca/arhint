@@ -71,6 +71,11 @@ class CrmAIToolsEvents implements EventListenerInterface
         $toolsList->append(new AITool(
             name: 'Crm.search_contacts',
             arguments: [
+                'kind' => [
+                    'type' => 'string',
+                    'description' => 'Optional contact type, T for people or C for companies.',
+                    'enum' => ['T', 'C'],
+                ],
                 'search' => [
                     'type' => 'string',
                     'description' => 'Search term to filter contacts by name or phone number.',
@@ -415,11 +420,12 @@ class CrmAIToolsEvents implements EventListenerInterface
         $contactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
 
         $filter = ['kind' => $arguments['kind'] ?? 'C', 'search' => $search];
-        $params = $contactsTable->filter($filter);
+        $params = $contactsTable->filter($filter, $currentUser->get('company_id'));
 
         $contact = $currentUser->applyScope('index', $contactsTable->find())
             ->select(['Contacts.id', 'Contacts.title', 'Contacts.kind'])
             ->where($params['conditions'])
+            ->orderBy($params['order'])
             ->first();
 
         if (!$contact) {
@@ -456,21 +462,22 @@ class CrmAIToolsEvents implements EventListenerInterface
         /** @var \Crm\Model\Table\ContactsTable $contactsTable */
         $contactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
 
-        $filter = [];
-
-        if (!empty($arguments['search'])) {
-            /** @var \Crm\Model\Table\ContactsSearchIndexTable $searchIndexTable */
-            $searchIndexTable = TableRegistry::getTableLocator()->get('Crm.ContactsSearchIndex');
-            $ft = $searchIndexTable->search($arguments['search'], $currentUser->get('company_id'));
-            $filter['id'] = array_keys($ft);
-        }
-
-        $params = $contactsTable->filter($filter);
+        $params = $contactsTable->filter([
+            'kind' => $arguments['kind'] ?? null,
+            'search' => $arguments['search'] ?? '',
+        ], $currentUser->get('company_id'));
 
         $contacts = $currentUser->applyScope('index', $contactsTable->find())
-            ->select(['Contacts.id', 'Contacts.title', 'Contacts.kind', 'Contacts.tax_no', 'Contacts.mat_no'])
+            ->select([
+                'Contacts.id', 'Contacts.title', 'Contacts.kind', 'Contacts.name', 'Contacts.surname',
+                'Contacts.tax_no', 'Contacts.mat_no', 'Contacts.job',
+            ])
+            ->select($contactsTable->getAssociation('PrimaryEmails'))
+            ->select($contactsTable->getAssociation('PrimaryPhones'))
+            ->select($contactsTable->getAssociation('PrimaryAddresses'))
             ->contain(['PrimaryEmails', 'PrimaryPhones', 'PrimaryAddresses'])
             ->where($params['conditions'])
+            ->orderBy($params['order'])
             ->limit(20)
             ->all()
             ->toArray();
@@ -496,7 +503,7 @@ class CrmAIToolsEvents implements EventListenerInterface
             ->where(['Contacts.id' => $arguments['id'] ?? ''])
             ->first();
 
-        $event->setResult($contact);
+        $event->setResult($contact ?? ['error' => 'Contact not found or access denied.']);
     }
 
     /**
@@ -661,9 +668,11 @@ class CrmAIToolsEvents implements EventListenerInterface
         /** @var \Crm\Model\Table\ContactsTable $contactsTable */
         $contactsTable = TableRegistry::getTableLocator()->get('Crm.Contacts');
 
-        $kind = strtoupper($arguments['kind'] ?? 'C');
+        $kind = strtoupper($arguments['kind'] ?? '');
         if (!in_array($kind, ['T', 'C'])) {
-            $kind = 'C';
+            $event->setResult(['error' => 'Expected contact kind T or C.']);
+
+            return;
         }
 
         $contactData = ['kind' => $kind, 'owner_id' => $currentUser->get('company_id')];
@@ -783,7 +792,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         ]);
 
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $contact->id);
             $event->setResult(['id' => $entry->id, 'no' => $entry->get('no')]);
         } else {
             $event->setResult(['error' => 'Failed to save phone.', 'errors' => $entry->getErrors()]);
@@ -817,7 +825,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         }
         $table->patchEntity($entry, array_intersect_key($arguments, array_flip(['no', 'kind', 'primary'])));
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['id' => $entry->id, 'no' => $entry->get('no')]);
         } else {
             $event->setResult(['error' => 'Failed to update phone.', 'errors' => $entry->getErrors()]);
@@ -851,7 +858,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         }
 
         if ($table->delete($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['success' => true]);
         } else {
             $event->setResult(['error' => 'Failed to delete phone.']);
@@ -886,7 +892,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         ]);
 
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $contact->id);
             $event->setResult(['id' => $entry->id, 'email' => $entry->get('email')]);
         } else {
             $event->setResult(['error' => 'Failed to save email.', 'errors' => $entry->getErrors()]);
@@ -920,7 +925,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         }
         $table->patchEntity($entry, array_intersect_key($arguments, array_flip(['email', 'kind', 'primary'])));
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['id' => $entry->id, 'email' => $entry->get('email')]);
         } else {
             $event->setResult(['error' => 'Failed to update email.', 'errors' => $entry->getErrors()]);
@@ -954,7 +958,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         }
 
         if ($table->delete($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['success' => true]);
         } else {
             $event->setResult(['error' => 'Failed to delete email.']);
@@ -993,7 +996,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         ]);
 
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $contact->id);
             $event->setResult(['id' => $entry->id, 'street' => $entry->get('street')]);
         } else {
             $event->setResult(['error' => 'Failed to save address.', 'errors' => $entry->getErrors()]);
@@ -1033,7 +1035,6 @@ class CrmAIToolsEvents implements EventListenerInterface
             ),
         );
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['id' => $entry->id, 'street' => $entry->get('street')]);
         } else {
             $event->setResult(['error' => 'Failed to update address.', 'errors' => $entry->getErrors()]);
@@ -1067,7 +1068,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         }
 
         if ($table->delete($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['success' => true]);
         } else {
             $event->setResult(['error' => 'Failed to delete address.']);
@@ -1104,7 +1104,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         ]);
 
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $contact->id);
             $event->setResult(['id' => $entry->id, 'iban' => $entry->get('iban')]);
         } else {
             $event->setResult(['error' => 'Failed to save account.', 'errors' => $entry->getErrors()]);
@@ -1141,7 +1140,6 @@ class CrmAIToolsEvents implements EventListenerInterface
             array_intersect_key($arguments, array_flip(['iban', 'bic', 'bank', 'kind', 'primary'])),
         );
         if (!$entry->getErrors() && $table->save($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['id' => $entry->id, 'iban' => $entry->get('iban')]);
         } else {
             $event->setResult(['error' => 'Failed to update account.', 'errors' => $entry->getErrors()]);
@@ -1175,7 +1173,6 @@ class CrmAIToolsEvents implements EventListenerInterface
         }
 
         if ($table->delete($entry)) {
-            $this->touchContact($table, $entry->contact_id);
             $event->setResult(['success' => true]);
         } else {
             $event->setResult(['error' => 'Failed to delete account.']);
@@ -1197,24 +1194,5 @@ class CrmAIToolsEvents implements EventListenerInterface
         return $currentUser->applyScope('index', $contactsTable->find())
             ->where(['Contacts.id' => $contactId])
             ->first();
-    }
-
-    /**
-     * Touch the parent contact's modified timestamp.
-     *
-     * @param \Cake\ORM\Table $subTable Sub-entity table that belongs to Contacts.
-     * @param string $contactId Contact UUID.
-     * @return void
-     */
-    private function touchContact(mixed $subTable, string $contactId): void
-    {
-        // @phpstan-ignore-next-line
-        $contact = $subTable->Contacts->get($contactId);
-        /** @var \Cake\ORM\Behavior\TimestampBehavior $timestamp */
-        // @phpstan-ignore-next-line
-        $timestamp = $subTable->Contacts->getBehavior('Timestamp');
-        $timestamp->touch($contact);
-        // @phpstan-ignore-next-line
-        $subTable->Contacts->save($contact);
     }
 }

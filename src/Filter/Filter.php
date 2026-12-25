@@ -227,10 +227,8 @@ abstract class Filter implements ValidatorAwareInterface
             }
         }
 
-        if (isset($fields['term'])) {
-            if (!empty($fields['term'])) {
-                $q .= ($q == '' ? '' : ' ') . implode(' ', (array)$fields['term']);
-            }
+        if (!empty($fields['terms'])) {
+            $q .= ($q === '' ? '' : ' ') . implode(' ', $fields['terms']);
         }
 
         return $q;

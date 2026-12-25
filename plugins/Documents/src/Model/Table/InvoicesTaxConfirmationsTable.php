@@ -9,7 +9,9 @@ use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Documents\Lib\FursClient;
 use Documents\Lib\FursXml;
+use Documents\Lib\InvoiceHistory;
 use Documents\Model\Entity\InvoicesTaxConfirmation;
+use LogicException;
 use Malamalca\FiscalPHP\FiscalQr;
 use Throwable;
 
@@ -68,6 +70,22 @@ class InvoicesTaxConfirmationsTable extends Table
      */
     public function signAndSend(string $invoiceId, ?string $userId): InvoicesTaxConfirmation
     {
+        $db = $this->getConnection();
+        $prepared = $db->transactional(function () use ($invoiceId, $userId) {
+            TableRegistry::getTableLocator()->get('Documents.Invoices')->find()
+                ->where(['id' => $invoiceId])->epilog('FOR UPDATE')->firstOrFail();
+
+            return $this->prepare($invoiceId, $userId);
+        });
+
+        return $prepared->last_request && !$prepared->isConfirmed() && !$prepared->error_code
+            ? $this->dispatchPrepared($invoiceId)
+            : $prepared;
+    }
+
+    /** Persist the signed submission with the invoice, without making a network request. */
+    public function prepare(string $invoiceId, ?string $userId): InvoicesTaxConfirmation
+    {
         /** @var \Documents\Model\Table\InvoicesTable $Invoices */
         $Invoices = TableRegistry::getTableLocator()->get('Documents.Invoices');
         /** @var \Documents\Model\Entity\Invoice $invoice */
@@ -78,6 +96,28 @@ class InvoicesTaxConfirmationsTable extends Table
             return $confirmation;
         }
 
+        if ($confirmation && $confirmation->last_request && $confirmation->error_code) {
+            InvoiceHistory::record(
+                $this->getConnection(),
+                $invoiceId,
+                'confirmation-retry',
+                $confirmation->extract(['user_id', 'last_request', 'last_response', 'error_code', 'error_message']),
+                $userId,
+            );
+        }
+        if ($confirmation && $confirmation->last_request && $confirmation->error_code !== self::ERROR_XML) {
+            // An uncertain outcome must retry the exact request, including the original operator and ZOI.
+            $confirmation->error_code = null;
+            $confirmation->error_message = null;
+
+            return $this->saveOrFail($confirmation);
+        }
+
+        if ($confirmation && $confirmation->error_code === self::ERROR_XML) {
+            // The rejected bytes are archived above. They must never become a pending
+            // request again if local preparation fails before a new signature exists.
+            $confirmation->last_request = null;
+        }
         $isRetry = $confirmation !== null;
         if (!$confirmation) {
             $confirmation = $this->newEmptyEntity();
@@ -93,8 +133,10 @@ class InvoicesTaxConfirmationsTable extends Table
         if (!$premise) {
             return $this->fail($confirmation, self::ERROR_NO_PREMISE, __d('documents', 'Business premise is not set.'));
         }
-        $confirmation->bp_no = $premise->no;
-        $confirmation->device_no = $invoice->documents_counter->device_no;
+        if (!$confirmation->zoi) {
+            $confirmation->bp_no = $premise->no;
+            $confirmation->device_no = $invoice->documents_counter->device_no;
+        }
 
         $issuerTaxNo = FursXml::normalizeTaxNo($invoice->issuer->tax_no ?? null);
         if ($issuerTaxNo === null) {
@@ -132,9 +174,43 @@ class InvoicesTaxConfirmationsTable extends Table
             return $this->fail($confirmation, self::ERROR_SIGN, __d('documents', 'Request could not be signed.'));
         }
         $confirmation->last_request = $signed;
-        // persist ZOI before hitting the network
-        $this->saveOrFail($confirmation);
+        $confirmation->last_response = null;
+        $confirmation->error_code = null;
+        $confirmation->error_message = null;
 
+        return $this->saveOrFail($confirmation);
+    }
+
+    /** The pending record is already durable. Serialize concurrent senders on that record only. */
+    public function dispatchPrepared(string $invoiceId): InvoicesTaxConfirmation
+    {
+        return $this->getConnection()->transactional(function () use ($invoiceId) {
+            $confirmation = $this->find()->where(['invoice_id' => $invoiceId])->epilog('FOR UPDATE')->firstOrFail();
+            if (!$confirmation instanceof InvoicesTaxConfirmation) {
+                throw new LogicException('Expected an invoice confirmation.');
+            }
+            if ($confirmation->isConfirmed() || $confirmation->error_code || !$confirmation->last_request) {
+                return $confirmation;
+            }
+
+            return $this->sendPrepared($confirmation);
+        });
+    }
+
+    /** Dispatch the stored XML and persist either the response or the transport error. */
+    private function sendPrepared(InvoicesTaxConfirmation $confirmation): InvoicesTaxConfirmation
+    {
+        /** @var \Documents\Model\Table\TaxCertificatesTable $certificates */
+        $certificates = TableRegistry::getTableLocator()->get('Documents.TaxCertificates');
+        $client = $certificates->clientForUser((string)$confirmation->user_id);
+        if (!$client) {
+            return $this->fail(
+                $confirmation,
+                self::ERROR_NO_CERTIFICATE,
+                __d('documents', 'Certificate for tax confirmation is not available.'),
+            );
+        }
+        $signed = (string)$confirmation->last_request;
         try {
             $response = $client->sendInvoice($signed);
         } catch (Throwable $e) {
@@ -145,14 +221,14 @@ class InvoicesTaxConfirmationsTable extends Table
 
         $confirmation->last_response = FursClient::toUtf8($response);
         $result = FursClient::parseResponse($response);
-        if ($result['ok']) {
+        if ($result['ok'] && !empty($result['eor'])) {
             $confirmation->eor = $result['eor'];
             $confirmation->error_code = null;
             $confirmation->error_message = null;
         } else {
             Log::error('FURS error: ' . $result['error'], 'furs');
-            $confirmation->error_code = self::ERROR_XML;
-            $confirmation->error_message = $result['error'];
+            $confirmation->error_code = !empty($result['rejected']) ? self::ERROR_XML : self::ERROR_REQUEST;
+            $confirmation->error_message = $result['error'] ?: 'Missing EOR';
         }
 
         return $this->saveOrFail($confirmation);

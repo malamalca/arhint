@@ -1,17 +1,21 @@
 <?php
+use Projects\Lib\AuthorityType;
+
+$addItems = [];
+foreach (AuthorityType::addLabels() as $type => $label) {
+    $addItems[$type] = [
+        'title' => $label,
+        'url' => ['action' => 'editCase', '?' => ['project' => $project->id, 'type' => $type]],
+    ];
+}
 echo $this->Lil->panels([
     'title_for_layout' => '<div class="small">' . h($project->getName()) . '</div>' .
-        h(__d('projects', 'Conditions and opinions')),
+        h(__d('projects', 'Procedures')),
     'menu' => [
         'add' => [
             'title' => __d('projects', 'Add'),
             'visible' => $this->getCurrentUser()->hasRole('editor'),
-            'submenu' => [
-                'authority' => [
-                    'title' => __d('projects', 'Add authority'),
-                    'url' => ['action' => 'editCase', '?' => ['project' => $project->id]],
-                ],
-            ],
+            'submenu' => $addItems,
         ],
     ],
     'panels' => [

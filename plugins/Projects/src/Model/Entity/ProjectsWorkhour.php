@@ -14,6 +14,7 @@ use Cake\ORM\Entity;
  * @property string $user_id
  * @property \Cake\I18n\DateTime $started
  * @property int $duration
+ * @property bool|null $is_running
  * @property \Cake\I18n\Date $dat_confirmed
  * @property string $descript
  * @property \Cake\I18n\DateTime $created

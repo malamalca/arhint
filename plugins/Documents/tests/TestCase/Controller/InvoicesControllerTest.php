@@ -9,6 +9,7 @@ use Cake\Event\EventManager;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Cake\Utility\Text;
 use Documents\Lib\EslogImport;
 use Documents\Model\Entity\InvoicesItem;
 use Laminas\Diactoros\UploadedFile;
@@ -32,6 +33,7 @@ class InvoicesControllerTest extends TestCase
         'Contacts' => 'plugin.Crm.Contacts',
         'ContactsAddresses' => 'plugin.Crm.ContactsAddresses',
         'ContactsAccounts' => 'plugin.Crm.ContactsAccounts',
+        'Documents' => 'plugin.Documents.Documents',
         'Invoices' => 'plugin.Documents.Invoices',
         'DocumentsCounters' => 'plugin.Documents.DocumentsCounters',
         'DocumentsLinks' => 'plugin.Documents.DocumentsLinks',
@@ -56,6 +58,8 @@ class InvoicesControllerTest extends TestCase
             ],
         ]);
 
+        TableRegistry::getTableLocator()->get('Documents.DocumentsCounters')
+            ->updateAll(['owner_id' => COMPANY_FIRST], ['id' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc89']);
         EventManager::instance()->setEventList(new EventList());
     }
 
@@ -739,7 +743,9 @@ class InvoicesControllerTest extends TestCase
         // Set session data
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/invoices/delete/d0d59a31-6de7-4eb4-8230-ca09113a7fe5');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/invoices/delete/d0d59a31-6de7-4eb4-8230-ca09113a7fe5');
         $this->assertRedirect(['action' => 'index', '?' => ['counter' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc88']]);
     }
 
@@ -815,7 +821,7 @@ class InvoicesControllerTest extends TestCase
         $this->enableSecurityToken();
         $this->enableCsrfToken();
 
-        $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90', $data);
+        $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89', $data);
 
         $this->assertResponseOk();
         $this->assertResponseContains(h(__d('documents', 'New Client Required')));
@@ -858,12 +864,9 @@ class InvoicesControllerTest extends TestCase
         $this->enableSecurityToken();
         $this->enableCsrfToken();
 
-        $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90', $data);
+        $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89', $data);
 
-        $this->assertRedirect([
-            'action' => 'edit',
-            '?' => ['counter' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc90', 'importFromEslog' => '1'],
-        ]);
+        $this->assertRedirectContains('fc89&importFromEslog=');
     }
 
     /**
@@ -881,12 +884,9 @@ class InvoicesControllerTest extends TestCase
         $this->assertNotFalse($xmlContent);
         $parsed = (new EslogImport())->parse($xmlContent);
         $this->assertNotNull($parsed);
-        $this->session([
-            'ImportEslogData' => $parsed,
-            'ImportPdfAttachment' => ['path' => dirname(__FILE__) . DS . 'data' . DS . 'Racun1.pdf', 'name' => 'Racun1.pdf'],
-        ]);
+        $this->seedImport($parsed, ['name' => 'Racun1.pdf']);
 
-        $this->get('/documents/invoices/edit?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90&importFromEslog=1');
+        $this->get('/documents/invoices/edit?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89&importFromEslog=' . self::IMPORT_TOKEN);
         $this->assertResponseOk();
 
         // The pending PDF is shown by name with a remove option, not as an empty file input.
@@ -941,9 +941,9 @@ class InvoicesControllerTest extends TestCase
         $this->assertNotFalse($xmlContent);
         $parsed = (new EslogImport())->parse($xmlContent);
         $this->assertNotNull($parsed);
-        $this->session(['ImportEslogData' => $parsed]);
+        $this->seedImport($parsed);
 
-        $this->get('/documents/invoices/edit?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90&importFromEslog=1');
+        $this->get('/documents/invoices/edit?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89&importFromEslog=' . self::IMPORT_TOKEN);
         $this->assertResponseOk();
 
         /** @var \Documents\Model\Entity\Invoice $document */
@@ -984,7 +984,7 @@ class InvoicesControllerTest extends TestCase
             $this->enableSecurityToken();
             $this->enableCsrfToken();
 
-            $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90', $data);
+            $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89', $data);
 
             $this->assertResponseSuccess();
             $this->assertResponseContains(h(__d('documents', 'The uploaded XML is not a valid eSlog 2.0 invoice.')));
@@ -1021,7 +1021,7 @@ class InvoicesControllerTest extends TestCase
             $this->enableSecurityToken();
             $this->enableCsrfToken();
 
-            $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc90', $data);
+            $this->post('/documents/invoices/import?counter=1d53bc5b-de2d-4e85-b13b-81b39a97fc89', $data);
 
             $this->assertResponseSuccess();
             $this->assertResponseContains(h(__d('documents', 'Please upload an eSlog XML or a PDF file.')));
@@ -1049,9 +1049,10 @@ class InvoicesControllerTest extends TestCase
         }
         $pdfPath = $importDir . 'ctrl_' . uniqid() . '.pdf';
         file_put_contents($pdfPath, '%PDF-1.4 imported invoice');
-        $this->session(['ImportPdfAttachment' => ['path' => $pdfPath, 'name' => 'racun.pdf']]);
+        $this->seedImport([], ['path' => $pdfPath, 'name' => 'racun.pdf']);
 
         $data = [
+            'import_token' => self::IMPORT_TOKEN,
             'counter_id' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc89',
             'title' => 'Imported via PDF',
             'dat_issue' => '2026-06-28',
@@ -1107,9 +1108,10 @@ class InvoicesControllerTest extends TestCase
         }
         $pdfPath = $importDir . 'remove_' . uniqid() . '.pdf';
         file_put_contents($pdfPath, '%PDF-1.4 to be removed');
-        $this->session(['ImportPdfAttachment' => ['path' => $pdfPath, 'name' => 'racun.pdf']]);
+        $this->seedImport([], ['path' => $pdfPath, 'name' => 'racun.pdf']);
 
         $data = [
+            'import_token' => self::IMPORT_TOKEN,
             'counter_id' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc89',
             'title' => 'Imported but PDF removed',
             'dat_issue' => '2026-06-28',
@@ -1227,7 +1229,7 @@ class InvoicesControllerTest extends TestCase
         $id = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe5';
         $this->assertNotFalse(
             TableRegistry::getTableLocator()->get('Documents.DocumentsLinks')
-                ->two('Invoice', $id, 'Document', '11111111-2222-4333-8444-555555555555'),
+                ->two('Invoice', $id, 'Document', 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6'),
         );
 
         $this->get('/documents/invoices/view/' . $id);
@@ -1314,5 +1316,75 @@ class InvoicesControllerTest extends TestCase
         $this->assertSame($id, $result[0]['id']);
         $this->assertSame('ZZ-777-2026', $result[0]['no']);
         $this->assertSame('Invoice', $result[0]['model']);
+    }
+
+    private const IMPORT_TOKEN = '324a3b8c-5660-4583-b353-313da599285f';
+
+    private function seedImport(array $data, ?array $pdf = null): void
+    {
+        $this->session(['InvoiceImports' => [self::IMPORT_TOKEN => [
+            'counter' => '1d53bc5b-de2d-4e85-b13b-81b39a97fc89',
+            'user' => USER_ADMIN, 'expires' => time() + 60, 'data' => $data, 'pdf' => $pdf,
+        ]]]);
+    }
+
+    public function testDeleteRejectsNavigation(): void
+    {
+        $this->login(USER_ADMIN);
+        $id = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
+        $this->get('/documents/invoices/delete/' . $id);
+        $this->assertResponseCode(405);
+        $this->assertTrue(TableRegistry::getTableLocator()->get('Documents.Invoices')->exists(['id' => $id]));
+    }
+
+    public function testFailedImportedInvoicePreservesPdfForRetry(): void
+    {
+        $this->login(USER_ADMIN);
+        $dir = TMP . 'import_pdf' . DS;
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $path = $dir . Text::uuid() . '.pdf';
+        file_put_contents($path, '%PDF-1.4 pending');
+        $this->seedImport([], ['path' => $path, 'name' => 'retry.pdf']);
+        $counter = '1d53bc5b-de2d-4e85-b13b-81b39a97fc89';
+        try {
+            $this->enableSecurityToken();
+            $this->enableCsrfToken();
+            $this->post('/documents/invoices/edit?counter=' . $counter, [
+                'counter_id' => $counter, 'title' => '', 'dat_issue' => '2026-02-02',
+                'import_token' => self::IMPORT_TOKEN,
+            ]);
+            $this->assertResponseOk();
+            $this->assertResponseContains(self::IMPORT_TOKEN);
+            $this->assertFileExists($path);
+            $this->assertSession($path, 'InvoiceImports.' . self::IMPORT_TOKEN . '.pdf.path');
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
+    public function testLockedEditorAcceptsPrivateNotesOnly(): void
+    {
+        $this->login(USER_ADMIN);
+        $id = 'd0d59a31-6de7-4eb4-8230-ca09113a7fe6';
+        $table = TableRegistry::getTableLocator()->get('Documents.Invoices');
+        $table->updateAll(['signed_eslog20' => '<signed/>'], ['id' => $id]);
+        $before = $table->get($id);
+        $url = '/documents/invoices/edit/' . $id;
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseContains('name="internal_note"');
+        $this->assertResponseNotContains('name="descript"');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post($url, ['internal_note' => 'Call before filing', 'descript' => 'Changed']);
+        $this->assertRedirect(['action' => 'view', $id]);
+        $after = $table->get($id);
+        $this->assertSame($before->descript, $after->descript);
+        $this->assertSame('Call before filing', $after->internal_note);
+        $this->assertArrayNotHasKey('internal_note', $after->toArray());
     }
 }

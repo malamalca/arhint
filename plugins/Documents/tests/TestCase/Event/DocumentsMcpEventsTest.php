@@ -58,6 +58,11 @@ class DocumentsMcpEventsTest extends TestCase
     public function setUp(): void
     {
         parent::setUp();
+        // These unit tests run without the HTTP application and use real plugin fixtures.
+        $this->loadPlugins([
+            'Crm' => ['routes' => false, 'bootstrap' => false],
+            'Projects' => ['routes' => false, 'bootstrap' => false],
+        ]);
         // The plugin registers its listeners when the HTTP application runs; here they are attached by hand.
         $this->previousEvents = EventManager::instance();
         $events = new EventManager();

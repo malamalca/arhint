@@ -46,6 +46,10 @@ class DocumentsLink extends Entity
             return ['controller' => 'Documents', 'document' => $this->document];
         }
 
+        if ($this->model === 'TravelOrder' && $this->travel_order !== null) {
+            return ['controller' => 'TravelOrders', 'document' => $this->travel_order];
+        }
+
         return null;
     }
 }

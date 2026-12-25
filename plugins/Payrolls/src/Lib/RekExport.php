@@ -17,7 +17,7 @@ use RuntimeException;
  *  - Other income runs: income type 1151, winter allowance A051 1112, performance bonus A051 1111.
  *
  * Payment accounts and references (SI19 tax number - type of duty) follow the FURS accounts for
- * contributions and withholding tax; they can be overridden in Configure `Payroll.rek.accounts`.
+ * contributions and withholding tax; they can be overridden in Configure `Payrolls.rek.accounts`.
  */
 class RekExport
 {
@@ -218,11 +218,18 @@ class RekExport
 
         $taxableExtra = (float)($pay['meal_taxable'] ?? 0) + (float)($pay['commute_taxable'] ?? 0);
         if ($other) {
+            $pay = ['winter' => $r['winter_exempt'], 'performance' => $r['performance_total']];
+            if ($pay['performance'] > 0 && empty($r['input']['performance_eligible'])) {
+                throw new RuntimeException(__d('payrolls', 'Confirm eligibility for performance pay before export.'));
+            }
             foreach (['1112' => 'winter', '1111' => 'performance'] as $type => $key) {
                 if (!empty($pay[$key])) {
                     $income = self::podo($item, 'IncomeTax');
                     self::podo($income, 'A051', (string)$type);
                     self::podo($income, 'A052', self::money($pay[$key]));
+                    if ($key === 'performance' || !empty($r['winter_taxable'])) {
+                        self::podo($income, 'A052a', self::money($r[$key . '_taxable'] ?? $r['taxable_income']));
+                    }
                 }
             }
         } else {
@@ -247,11 +254,11 @@ class RekExport
         $paidHours = (int)round(
             ($hours['worked'] ?? 0) + ($hours['holiday'] ?? 0) + ($hours['vacation'] ?? 0) + ($hours['sick'] ?? 0),
         );
-        $base = (float)($r['contribution_base'] ?? 0);
+        $base = (float)($other ? $r['performance_total'] : ($r['contribution_base'] ?? 0));
         if ($base > 0) {
             $contribution = self::podo($item, 'Contribution');
-            self::podo($contribution, 'A061', 'P01');
-            self::podo($contribution, 'A062', self::money($r['gross']));
+            self::podo($contribution, 'A061', $other ? 'P04' : 'P01');
+            self::podo($contribution, 'A062', self::money($other ? $base : $r['gross']));
             if (!$other) {
                 $contribution = self::podo($item, 'Contribution');
                 self::podo($contribution, 'A061', 'P01a');
@@ -259,18 +266,26 @@ class RekExport
                 self::podo($contribution, 'A062a', (string)$paidHours);
             }
         }
-        if ((float)($r['employer_top_up'] ?? 0) > 0) {
-            $warnings[] = __d(
-                'payrolls',
-                '{0}: contributions are paid from the lowest contribution base; check the base in eDavki.',
-                $name,
-            );
+        $topUp = (array)($r['top_up_by_type'] ?? []);
+        if (!$other && $base > (float)$r['gross']) {
+            $contribution = self::podo($item, 'Contribution');
+            self::podo($contribution, 'A061', 'P02');
+            self::podo($contribution, 'A062', self::money($base - (float)$r['gross']));
+            // Older booked slips contain only the total, but include the original rates.
+            if (!$topUp) {
+                foreach ($r['rates']['employee'] ?? [] as $key => $rate) {
+                    $topUp[$key] = round(($base - (float)$r['gross']) * $rate / 100, 2);
+                }
+            }
+        }
+        if (round(array_sum($topUp), 2) !== (float)($r['employer_top_up'] ?? 0)) {
+            throw new RuntimeException(__d('payrolls', 'Inconsistent payroll totals. Recalculate the payroll.'));
         }
 
         $employeeTotal = 0.0;
         $values = ['A072a' => (float)($r['ozp'] ?? 0)];
         foreach (self::EMPLOYEE as $key => $field) {
-            $values[$field] = (float)($r['employee_contributions'][$key] ?? 0);
+            $values[$field] = (float)($r['employee_contributions'][$key] ?? 0) + (float)($topUp[$key] ?? 0);
         }
         foreach (['A071', 'A072', 'A072a', 'A072b', 'A073', 'A074'] as $field) {
             if ($field === 'A072a' && $other) {
@@ -304,7 +319,10 @@ class RekExport
         self::podo($item, 'B04', self::money($r['meal'] ?? 0));
         self::podo($item, 'B05', self::money($r['commute'] ?? 0));
 
-        $period = [$run->period->format('Y-m-d'), $run->period->endOfMonth()->format('Y-m-d')];
+        $period = [
+            $r['employment_from'] ?? $run->period->format('Y-m-d'),
+            $r['employment_to'] ?? $run->period->endOfMonth()->format('Y-m-d'),
+        ];
         $overtime = (float)($pay['overtime'] ?? 0);
         $m01 = self::podo($item, 'M01');
         self::podo($m01, 'M01U', (string)$paidHours);
@@ -324,7 +342,7 @@ class RekExport
             self::podo($m05, 'M05OD', $period[0]);
             self::podo($m05, 'M05DO', $period[1]);
         }
-        if ((float)($r['employer_top_up'] ?? 0) > 0) {
+        if ($base > (float)$r['gross']) {
             $m08 = self::podo($item, 'M08');
             self::podo($m08, 'M08Z', self::money($base - (float)$r['gross']));
             self::podo($m08, 'M08OD', $period[0]);

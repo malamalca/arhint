@@ -182,7 +182,9 @@ class TravelOrdersMileagesControllerTest extends TestCase
     {
         $this->login(USER_ADMIN);
 
-        $this->get('/documents/travel-orders-mileages/delete/' . self::MILEAGE_ID);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/documents/travel-orders-mileages/delete/' . self::MILEAGE_ID);
         $this->assertRedirect();
     }
 }
