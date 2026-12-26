@@ -248,7 +248,19 @@ class DocumentsExport
             }
         }
 
-        return $result;
+        return is_string($result) ? self::renderPageBreaks($result) : $result;
+    }
+
+    /**
+     * Convert editor comments after XSLT so the original XML stays intact.
+     *
+     * @param string $html Printable document or invoice.
+     * @return string
+     */
+    public static function renderPageBreaks(string $html): string
+    {
+        return preg_replace('/<!--\s*pagebreak\s*-->/i', '<div style="page-break-before:always"></div>', $html)
+            ?? $html;
     }
 
     /**

@@ -354,7 +354,7 @@ class InvoicesExport
             }
         }
 
-        return $result;
+        return is_string($result) ? DocumentsExport::renderPageBreaks($result) : $result;
     }
 
     /**

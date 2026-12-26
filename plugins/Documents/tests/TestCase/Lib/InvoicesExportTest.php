@@ -207,6 +207,18 @@ class InvoicesExportTest extends TestCase
     }
 
     /**
+     * @return void
+     */
+    public function testEditorPageBreakInInvoiceDescription(): void
+    {
+        $invoice = $this->invoice(self::INVOICE_ISSUED);
+        $invoice->descript = '<p>Prva</p><!-- pagebreak --><p>Druga</p>';
+
+        $html = (new InvoicesExport())->export('html', [$invoice]);
+        $this->assertStringContainsString('page-break-before:always', $html);
+    }
+
+    /**
      * The printed invoice carries the payment reference, so the payer can use it.
      *
      * @return void
