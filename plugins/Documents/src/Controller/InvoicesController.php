@@ -365,7 +365,12 @@ class InvoicesController extends BaseDocumentsController
         return $result;
     }
 
-    /** Render an invoice preview from the submitted form. */
+    /**
+     * Render an invoice preview from the submitted form.
+     *
+     * @param array<mixed> $args Arguments
+     * @return \Cake\Http\Response|null
+     */
     public function editPreview(array ...$args): ?Response
     {
         $invoice = $this->Invoices->parseRequest($this->getRequest(), $this->getRequest()->getData('id'));

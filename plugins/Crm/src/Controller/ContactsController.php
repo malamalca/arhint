@@ -7,7 +7,6 @@ use Cake\Core\Configure;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\Log\Log;
-use Cake\ORM\TableRegistry;
 use Crm\Lib\ContactsMerge;
 use Crm\Model\Entity\Contact;
 use RuntimeException;
@@ -163,6 +162,7 @@ class ContactsController extends AppController
             if (trim((string)($data[$property][$field] ?? '')) === '') {
                 if ($id !== '') {
                     $this->Flash->error(__d('crm', 'Select Remove this entry to delete a saved value.'));
+
                     return false;
                 }
                 unset($data[$property]);
@@ -192,6 +192,7 @@ class ContactsController extends AppController
                 $relation = $this->Contacts->getAssociation($alias);
                 if (!$relation->getTarget()->delete($entry, ['_primary' => false])) {
                     $this->Flash->error(__d('crm', 'This entry is used in a mailing list.'));
+
                     return false;
                 }
             }
@@ -207,6 +208,12 @@ class ContactsController extends AppController
         return $saved;
     }
 
+    /**
+     * Shows what will be deleted together with the contact.
+     *
+     * @param string $id Contact id.
+     * @return void
+     */
     public function confirmDelete(string $id): void
     {
         $contact = $this->Contacts->get($id);
@@ -315,6 +322,7 @@ class ContactsController extends AppController
             }
             [$keep, $remove] = $keepId === $contactA->id ? [$contactA, $contactB] : [$contactB, $contactA];
 
+            /** @var array<string, string> $sources */
             $sources = array_filter(
                 (array)$request->getData('fields'),
                 fn($source) => in_array($source, [$contactA->id, $contactB->id], true),

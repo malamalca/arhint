@@ -6,6 +6,7 @@ namespace Crm\Lib;
 use Cake\Database\Connection;
 use Cake\Log\Log;
 use Crm\Model\Entity\Adrema;
+use LogicException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Throwable;
 
@@ -13,6 +14,11 @@ final class AdremaDelivery
 {
     private const ACTIONS = ['dopis' => 'dopis', 'slo_pogoji' => 'sloPogoji', 'slo_mnenja' => 'sloMnenja'];
 
+    /**
+     * Constructor
+     *
+     * @param \Cake\Database\Connection $db Database connection.
+     */
     public function __construct(private Connection $db)
     {
     }
@@ -60,7 +66,11 @@ final class AdremaDelivery
             $seen[$email] = true;
             $names = [];
             foreach (array_merge($files, $application ? ($row->attachments ?? []) : []) as $file) {
-                if (isset($names[$file->filename]) || !is_file($file->getFilePath()) || !is_readable($file->getFilePath())) {
+                if (
+                    isset($names[$file->filename]) ||
+                    !is_file($file->getFilePath()) ||
+                    !is_readable($file->getFilePath())
+                ) {
                     $errors[] = __d('crm', 'Missing or duplicate attachment: {0}', $file->filename);
                 }
                 $names[$file->filename] = true;
@@ -110,7 +120,7 @@ final class AdremaDelivery
         if ($errors) {
             return $errors;
         }
-        $action = self::ACTIONS[$adrema->kind_type] ?? throw new \LogicException('Unknown template.');
+        $action = self::ACTIONS[$adrema->kind_type] ?? throw new LogicException('Unknown template.');
         foreach ($addresses as $row) {
             $email = $row->deliveryAddress();
             $key = ['adrema_id' => $adrema->id, 'batch' => $adrema->mail_batch, 'recipient' => $email];

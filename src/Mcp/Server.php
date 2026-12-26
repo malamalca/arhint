@@ -60,7 +60,7 @@ class Server
         try {
             $result = $this->dispatch($method, $params, $context);
         } catch (RpcException $e) {
-            return $isNotification ? null : $this->error($id, (int)$e->getCode(), $e->getMessage());
+            return $isNotification ? null : $this->error($id, $e->getCode(), $e->getMessage());
         } catch (Throwable $e) {
             Log::error(sprintf('MCP %s failed: %s', $method, $e->getMessage()));
 
@@ -143,6 +143,7 @@ class Server
      */
     protected function instructions(): string
     {
+        /** @var \ArrayObject<array-key, string> $modules */
         $modules = new ArrayObject();
         EventManager::instance()->dispatch(new Event('App.Mcp.instructions', $this, [$modules]));
 

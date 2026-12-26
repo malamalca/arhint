@@ -15,7 +15,7 @@ use Cake\Validation\Validator;
  * @method \Crm\Model\Entity\ContactsSearchIndex newEntity(array $data, array $options = [])
  * @method array<\Crm\Model\Entity\ContactsSearchIndex> newEntities(array $data, array $options = [])
  * @method \Crm\Model\Entity\ContactsSearchIndex get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
- * @method \Crm\Model\Entity\ContactsSearchIndex findOrCreate($search, ?callable $callback = null, array $options = [])
+ * @method \Crm\Model\Entity\ContactsSearchIndex findOrCreate($search, callable|array|null $callback = null, array $options = [])
  * @method \Crm\Model\Entity\ContactsSearchIndex patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
  * @method array<\Crm\Model\Entity\ContactsSearchIndex> patchEntities(iterable $entities, array $data, array $options = [])
  * @method \Crm\Model\Entity\ContactsSearchIndex|false save(\Cake\Datasource\EntityInterface $entity, array $options = [])

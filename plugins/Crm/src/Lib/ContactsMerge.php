@@ -327,7 +327,9 @@ class ContactsMerge
             if ($table === 'contacts_accounts') {
                 $kind = (string)$row['kind'];
                 if (isset($accountKinds[$kind])) {
-                    throw new RuntimeException(__d('crm', 'Resolve different accounts of the same kind before merging.'));
+                    throw new RuntimeException(
+                        __d('crm', 'Resolve different accounts of the same kind before merging.'),
+                    );
                 }
                 $accountKinds[$kind] = true;
             }
@@ -420,8 +422,10 @@ class ContactsMerge
     {
         $dependencies = [];
         foreach ([...$this->references(), ['users', 'company_id']] as [$table, $column]) {
-            if ($this->tableExists($table) && $this->connection->selectQuery([$column], $table)
-                ->where([$column => $id])->limit(1)->execute()->fetch()) {
+            if (
+                $this->tableExists($table) && $this->connection->selectQuery([$column], $table)
+                ->where([$column => $id])->limit(1)->execute()->fetch()
+            ) {
                 $dependencies[$table] = $table;
             }
         }
@@ -430,9 +434,11 @@ class ContactsMerge
         foreach (self::SUBITEM_REFERENCES as $detail => $references) {
             $ids = $this->connection->selectQuery(['id'], $detail)->where(['contact_id' => $id]);
             foreach ($references as [$table, $column]) {
-                if (!isset($dependencies[$table]) && $this->tableExists($table)
+                if (
+                    !isset($dependencies[$table]) && $this->tableExists($table)
                     && $this->connection->selectQuery([$column], $table)
-                        ->where([$column . ' IN' => $ids])->limit(1)->execute()->fetch()) {
+                        ->where([$column . ' IN' => $ids])->limit(1)->execute()->fetch()
+                ) {
                     $dependencies[$table] = $table;
                 }
             }

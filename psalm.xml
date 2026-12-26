@@ -2,6 +2,11 @@
 <psalm
     errorLevel="4"
     resolveFromConfigFile="true"
+    allConstantsGlobal="true"
+    findUnusedCode="false"
+    ensureOverrideAttribute="false"
+    strictBinaryOperands="false"
+    runTaintAnalysis="false"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns="https://getpsalm.org/schema/config"
     xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
@@ -14,6 +19,7 @@
         <directory name="plugins/Projects/src" />
         <ignoreFiles>
             <directory name="vendor" />
+            <file name="src/Console/Installer.php" />
             <file name="plugins/Crm/src/Lib/ActiveSyncContacts.php" />
             <file name="src/Lib/ActiveSyncTasks.php" />
             <file name="src/Lib/ActiveSyncCalendar.php" />
@@ -21,11 +27,18 @@
     </projectFiles>
     <stubs>
         <file name="config/paths.php" />
+        <file name="config/phpstan/ZendImap.stub" />
 		<file name="vendor/cakephp/cakephp/src/functions.php" />
     </stubs>
 
     <issueHandlers>
         <MissingTemplateParam errorLevel="suppress" />
         <ImplementedReturnTypeMismatch errorLevel="suppress" />
+
+        <!-- CakePHP entities and tables use magic properties (same policy as property.notFound in phpstan.neon). -->
+        <NoInterfaceProperties errorLevel="suppress" />
+        <UndefinedMagicPropertyFetch errorLevel="suppress" />
+        <UndefinedMagicPropertyAssignment errorLevel="suppress" />
+        <UndefinedThisPropertyFetch errorLevel="suppress" />
     </issueHandlers>
 </psalm>

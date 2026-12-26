@@ -265,7 +265,7 @@ class ExpensesMcpEvents implements EventListenerInterface
         $start = $this->date($args, 'start');
         $end = $this->date($args, 'end');
         if (is_array($start) || is_array($end)) {
-            return is_array($start) ? $start : (array)$end;
+            return is_array($start) ? $start : $end;
         }
         if ($start !== null) {
             $query->where(['BankStatements.dat_issue >=' => $start]);
@@ -382,7 +382,7 @@ class ExpensesMcpEvents implements EventListenerInterface
         $start = $this->date($args, 'start');
         $end = $this->date($args, 'end');
         if (is_array($start) || is_array($end)) {
-            return is_array($start) ? $start : (array)$end;
+            return is_array($start) ? $start : $end;
         }
         if ($start !== null) {
             $query->where(['BankStatementEntries.dat_issue >=' => $start]);
@@ -540,7 +540,7 @@ class ExpensesMcpEvents implements EventListenerInterface
         $start = $this->date($args, 'start');
         $end = $this->date($args, 'end');
         if (is_array($start) || is_array($end)) {
-            return is_array($start) ? $start : (array)$end;
+            return is_array($start) ? $start : $end;
         }
         if ($start !== null) {
             $query->where(['Expenses.dat_happened >=' => $start]);

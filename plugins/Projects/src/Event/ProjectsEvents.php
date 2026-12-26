@@ -184,11 +184,8 @@ class ProjectsEvents implements EventListenerInterface
     {
         /** @var \App\View\AppView $view */
         $view = $event->getSubject();
-        $view->append('script');
-        echo $view->Html->css('Projects.projects');
-        $view->end();
-
-        if ($view->getRequest()->getParam('plugin') == 'Projects') {
+        if ($view->getRequest()->getParam('plugin') === 'Projects') {
+            $view->Html->css('Projects.projects', ['block' => true]);
             $view->set('admin_title', __d('projects', 'Projects'));
         }
     }
@@ -314,6 +311,7 @@ class ProjectsEvents implements EventListenerInterface
             ->orderBy(['title'])
             ->toArray();
 
+        $projectIds = array_map(fn($project): string => (string)$project->id, $projects->toList());
         $panels['panels']['projects'] = [
             'params' => ['class' => 'dashboard-panel'],
             'lines' => [
@@ -322,10 +320,7 @@ class ProjectsEvents implements EventListenerInterface
                     $projects,
                     $statuses,
                     null,
-                    ProjectsActivity::weekly(
-                        array_map(fn($project): string => (string)$project->id, $projects->toList()),
-                        Date::today(),
-                    ),
+                    ProjectsActivity::weekly($projectIds, Date::today()),
                 ),
                 ProjectsDashboard::script(),
             ],

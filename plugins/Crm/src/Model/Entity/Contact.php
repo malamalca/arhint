@@ -80,10 +80,22 @@ class Contact extends Entity implements AISerializableInterface
             'tax_no' => $this->tax_no,
             'job' => $this->job,
             'company_id' => $this->company_id,
-            'emails' => array_map(fn($e) => $e->toAIArray(), $this->contacts_emails ?? array_filter([$this->primary_email])),
-            'phones' => array_map(fn($e) => $e->toAIArray(), $this->contacts_phones ?? array_filter([$this->primary_phone])),
-            'addresses' => array_map(fn($e) => $e->toAIArray(), $this->contacts_addresses ?? array_filter([$this->primary_address])),
-            'accounts' => array_map(fn($e) => $e->toAIArray(), $this->contacts_accounts ?? array_filter([$this->primary_account])),
+            'emails' => array_map(
+                fn($e) => $e->toAIArray(),
+                $this->contacts_emails ?? array_filter([$this->primary_email]),
+            ),
+            'phones' => array_map(
+                fn($e) => $e->toAIArray(),
+                $this->contacts_phones ?? array_filter([$this->primary_phone]),
+            ),
+            'addresses' => array_map(
+                fn($e) => $e->toAIArray(),
+                $this->contacts_addresses ?? array_filter([$this->primary_address]),
+            ),
+            'accounts' => array_map(
+                fn($e) => $e->toAIArray(),
+                $this->contacts_accounts ?? array_filter([$this->primary_account]),
+            ),
         ];
     }
 }

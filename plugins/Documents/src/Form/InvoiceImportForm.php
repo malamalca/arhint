@@ -275,7 +275,7 @@ class InvoiceImportForm extends Form
     /**
      * Execute the import: detect XML vs PDF, obtain eSlog XML, then run the shared pipeline.
      *
-     * @param array<string, mixed> $data Form data including uploaded file.
+     * @param array<mixed> $data Form data including uploaded file.
      * @return bool True on success (parsed and stored), false on failure (see {@see $aiError}).
      */
     protected function process(array $data): bool

@@ -575,7 +575,7 @@ class AccountingMcpEvents extends ExpensesMcpEvents
         $start = $this->date($args, 'start');
         $end = $this->date($args, 'end');
         if (is_array($start) || is_array($end)) {
-            return is_array($start) ? $start : (array)$end;
+            return is_array($start) ? $start : $end;
         }
         if ($start !== null) {
             $query->where(['BookingOrders.date_created >=' => $start]);
@@ -1408,7 +1408,7 @@ class AccountingMcpEvents extends ExpensesMcpEvents
                     'date' => $item['date']?->format('Y-m-d'),
                     'date_due' => $item['date_due']?->format('Y-m-d'),
                     'days_overdue' => $item['date_due'] !== null && $item['date_due']->lessThan($until)
-                        ? (int)$item['date_due']->diffInDays($until) : null,
+                        ? $item['date_due']->diffInDays($until) : null,
                     'amount' => $item['amount'],
                     'open' => $item['open'],
                 ], $group['items']),

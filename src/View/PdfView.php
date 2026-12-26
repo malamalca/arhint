@@ -95,7 +95,7 @@ class PdfView extends AppView
         $pdfEngineSettings = $event->getData('settings');
         $pdfOptions = $event->getData('options');
 
-        $this->viewOptions = array_merge($pdfOptions, (array)$viewOptions);
+        $this->viewOptions = array_merge($pdfOptions, $viewOptions);
 
         $this->pdf = LilPdfFactory::create($pdfEngine, $pdfEngineSettings);
     }
@@ -121,7 +121,7 @@ class PdfView extends AppView
      * Render a PDF view.
      *
      * @param string|null $template The view being rendered.
-     * @param string|null $layout The layout being rendered.
+     * @param string|false|null $layout The layout being rendered.
      * @return string The rendered view.
      */
     public function render(?string $template = null, string|false|null $layout = null): string

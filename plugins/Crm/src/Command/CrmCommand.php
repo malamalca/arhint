@@ -92,7 +92,7 @@ class CrmCommand extends Command
                 continue;
             }
             try {
-                $contacts->getConnection()->transactional(function () use ($merger, $keep, $rows) {
+                $contacts->getConnection()->transactional(function () use ($merger, $keep, $rows): void {
                     $kept = $merger->getContact($keep->id);
                     foreach ($rows as $remove) {
                         $other = $merger->getContact($remove->id);

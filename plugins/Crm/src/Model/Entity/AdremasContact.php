@@ -27,6 +27,11 @@ use JsonException;
  */
 class AdremasContact extends Entity
 {
+    /**
+     * Returns normalized email address of the recipient.
+     *
+     * @return string
+     */
     public function deliveryAddress(): string
     {
         return strtolower(trim((string)($this->contacts_email->email ?? '')));

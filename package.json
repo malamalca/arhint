@@ -1,0 +1,14 @@
+{
+  "name": "arhint",
+  "private": true,
+  "scripts": {
+    "lint:css": "stylelint \"webroot/{css,sass}/**/*.{css,scss}\" \"plugins/*/webroot/{css,sass}/**/*.{css,scss}\"",
+    "build:css": "sass --style=compressed --no-error-css webroot/sass/main.scss webroot/css/main.css",
+    "check:css": "npm run lint:css && npm run build:css"
+  },
+  "devDependencies": {
+    "postcss-scss": "4.0.9",
+    "sass": "1.101.7",
+    "stylelint": "18.3.0"
+  }
+}

@@ -70,16 +70,14 @@ class DocumentsSidebar
         }
 
         ////////////////////////////////////////////////////////////////////////////////////////
-        if (empty($documents['items']['reports'])) {
-            $documents['items']['reports'] = [
-                'visible' => $currentUser->hasRole('admin'),
-                'title' => __d('documents', 'Reports'),
-                'url' => false,
-                'params' => [],
-                'active' => $request->getParam('controller') == 'Invoices' && $request->getParam('action') == 'report',
-                'submenu' => [],
-            ];
-        }
+        $documents['items']['reports'] = [
+            'visible' => $currentUser->hasRole('admin'),
+            'title' => __d('documents', 'Reports'),
+            'url' => false,
+            'params' => [],
+            'active' => $request->getParam('controller') == 'Invoices' && $request->getParam('action') == 'report',
+            'submenu' => [],
+        ];
 
         $documents['items']['reports']['submenu']['documents_report'] = [
             'visible' => true,

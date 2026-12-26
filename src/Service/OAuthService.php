@@ -368,7 +368,7 @@ class OAuthService
         $client = $clients->newEmptyEntity();
         $client->patch([
             'name' => $name !== '' ? $name : 'MCP',
-            'redirect_uris' => array_values(array_map('strval', $uris)),
+            'redirect_uris' => array_map('strval', $uris),
         ], ['guard' => false]);
         $clients->saveOrFail($client);
 

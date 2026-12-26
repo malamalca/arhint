@@ -14,15 +14,6 @@ div#project-logo img {
     background-color: #f0f0f0;
 }
 
-.project-avatar {
-    border-radius: 50%;
-    background-color: #f0f0f0;
-}
-
-textarea#projects-logs-descript {
-    width: 600px;
-}
-
 #ProjectsWorkhoursList {
     width: 750px;
 }
@@ -214,12 +205,9 @@ textarea#project-descript {
 
 .authority-status-supplement,
 .authority-status-demand,
-.authority-status-rejected {
-    color: #b3261e;
-    font-weight: bold;
-}
-
-.authority-status-expired {
+.authority-status-rejected,
+.authority-status-expired,
+.authority-validity.expired {
     color: #b3261e;
     font-weight: bold;
 }
@@ -227,11 +215,6 @@ textarea#project-descript {
 .authority-validity {
     margin-top: 0.25em;
     font-size: 0.85em;
-}
-
-.authority-validity.expired {
-    color: #b3261e;
-    font-weight: bold;
 }
 
 .authority-status-exempt {

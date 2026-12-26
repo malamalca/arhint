@@ -229,7 +229,7 @@ class YearEndClosing
      * Balances of class 4 and 7 accounts in the year, per account and partner, without the closing order.
      *
      * @param int $year Year.
-     * @return array<array{account_id: int, partner_id: string|null, debit: float, credit: float, class: string}>
+     * @return array<array{account_id: int, partner_id: string|null, debit: float, credit: float, class: string, doc_no?: string|null, date_due?: \Cake\I18n\Date|null}>
      */
     private function closedBalances(int $year): array
     {

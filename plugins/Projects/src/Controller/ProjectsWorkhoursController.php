@@ -16,7 +16,7 @@ use Projects\Filter\ProjectsWorkhoursFilter;
  * ProjectsWorkhours Controller
  *
  * @property \Projects\Model\Table\ProjectsWorkhoursTable $ProjectsWorkhours
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class ProjectsWorkhoursController extends AppController
 {

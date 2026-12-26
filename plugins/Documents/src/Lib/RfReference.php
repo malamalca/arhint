@@ -75,7 +75,7 @@ class RfReference
      */
     public static function visual(string $reference): string
     {
-        return trim((string)chunk_split(self::electronic($reference), self::GROUP_LENGTH, ' '));
+        return trim(chunk_split(self::electronic($reference), self::GROUP_LENGTH, ' '));
     }
 
     /**

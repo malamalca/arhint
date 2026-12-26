@@ -23,7 +23,7 @@ class McpGrantsController extends AppController
     /**
      * The page exists only while the MCP server is on.
      *
-     * @param \Cake\Event\EventInterface<\App\Controller\AppController> $event Event.
+     * @param \Cake\Event\EventInterface $event Event.
      * @return void
      * @throws \Cake\Http\Exception\NotFoundException When the MCP server is off.
      */

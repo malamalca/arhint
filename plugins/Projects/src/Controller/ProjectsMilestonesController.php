@@ -11,7 +11,7 @@ use Cake\ORM\TableRegistry;
  * ProjectsMilestones Controller
  *
  * @property \Projects\Model\Table\ProjectsMilestonesTable $ProjectsMilestones
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class ProjectsMilestonesController extends AppController
 {

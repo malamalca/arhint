@@ -23,6 +23,7 @@ class InvoicesTaxConfirmationsTableTest extends TestCase
         'plugin.Documents.DocumentsCounters',
         'plugin.Documents.Invoices',
         'plugin.Documents.InvoicesItems',
+        'plugin.Documents.InvoicesTaxes',
         'plugin.Documents.DocumentsClients',
         'plugin.Documents.Vats',
         'plugin.Documents.TaxPremises',

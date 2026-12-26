@@ -55,7 +55,10 @@ class CrmEvents implements EventListenerInterface
             UserImap::run($imap->url, $imap->username, $imap->password, function (
                 Zend_Mail_Protocol_Imap $protocol,
                 string $folder,
-            ) use ($user, $imap): void {
+            ) use (
+                $user,
+                $imap,
+): void {
                 $this->importMailbox($user, $protocol, $folder, $imap->url, $imap->username);
             });
         } catch (Throwable $e) {
@@ -128,6 +131,16 @@ class CrmEvents implements EventListenerInterface
         }
     }
 
+    /**
+     * Logs a received message to the contact with a matching email address.
+     *
+     * @param \App\Model\Entity\User $user Mailbox owner.
+     * @param string $mailbox Mailbox key.
+     * @param string $folder Mail folder.
+     * @param int $uid Message uid.
+     * @param string $header Raw message header.
+     * @return void
+     */
     private function logHeader(User $user, string $mailbox, string $folder, int $uid, string $header): void
     {
         $headers = array_change_key_case(iconv_mime_decode_headers(
@@ -165,7 +178,8 @@ class CrmEvents implements EventListenerInterface
             'Subject: ' . h($this->headerValue($headers['subject'] ?? '')) . '<br />' . PHP_EOL .
             sprintf(
                 '<a href="%1$s" target="_blank">%1$s</a>',
-                'https://webmail.arhim.si/?_task=mail&_uid=' . $uid . '&_mbox=' . rawurlencode($folder) . '&_action=show',
+                'https://webmail.arhim.si/?_task=mail&_uid=' . $uid .
+                    '&_mbox=' . rawurlencode($folder) . '&_action=show',
             ) . '<br />';
         $logs->saveOrFail($log);
     }
@@ -205,7 +219,8 @@ class CrmEvents implements EventListenerInterface
         $form->form['post'] .= '<script type="text/javascript">' . PHP_EOL .
             sprintf('M.Autocomplete.init($("#to").get(0), {' .
                 'onSearch: (text, autocomplete) => {$.get("%s", {term: text})' .
-                '.done(function(data) {if ($("#to").val() === text) { autocomplete.setMenuItems(data); }})}});', $link) . PHP_EOL .
+                '.done(function(data) {if ($("#to").val() === text) ' .
+                '{ autocomplete.setMenuItems(data); }})}});', $link) . PHP_EOL .
             '</script>' . PHP_EOL;
     }
 
@@ -219,11 +234,8 @@ class CrmEvents implements EventListenerInterface
     {
         /** @var \App\View\AppView $view */
         $view = $event->getSubject();
-        $view->append('script');
-        echo $view->Html->css('Crm.crm');
-        $view->end();
-
-        if ($view->getRequest()->getParam('plugin') == 'Crm') {
+        if ($view->getRequest()->getParam('plugin') === 'Crm') {
+            $view->Html->css('Crm.crm', ['block' => true]);
             $view->set('admin_title', __d('crm', 'Costumers'));
         }
     }

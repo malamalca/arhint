@@ -187,7 +187,10 @@ class AttachmentsTable extends Table
     public function afterDelete(Event $event, Entity $entity, ArrayObject $options): void
     {
         $fileName = $entity->getFilePath();
-        if (in_array($entity->model, ['Invoice', 'Document', 'MarketingCampaign'], true) || $entity->isAdremaAttachment()) {
+        if (
+            in_array($entity->model, ['Invoice', 'Document', 'MarketingCampaign'], true) ||
+            $entity->isAdremaAttachment()
+        ) {
             $this->getConnection()->afterCommit(static function () use ($fileName): void {
                 if (is_file($fileName)) {
                     unlink($fileName);

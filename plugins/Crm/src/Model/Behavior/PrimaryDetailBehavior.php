@@ -12,6 +12,14 @@ use Cake\ORM\TableRegistry;
 /** Keep exactly one preferred value per contact for ordinary CRM edits. */
 class PrimaryDetailBehavior extends Behavior
 {
+    /**
+     * Makes the entry primary when the contact has no other primary entry.
+     *
+     * @param \Cake\Event\EventInterface $event Event object.
+     * @param \Cake\Datasource\EntityInterface $entity Entity object.
+     * @param \ArrayObject $options Options array.
+     * @return void
+     */
     public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
         if (!($options['touchContact'] ?? true) || !$entity->contact_id) {
@@ -27,6 +35,14 @@ class PrimaryDetailBehavior extends Behavior
         }
     }
 
+    /**
+     * Prevents deleting an entry used in a mailing list.
+     *
+     * @param \Cake\Event\EventInterface $event Event object.
+     * @param \Cake\Datasource\EntityInterface $entity Entity object.
+     * @param \ArrayObject $options Options array.
+     * @return void
+     */
     public function beforeDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
         if (!($options['touchContact'] ?? true)) {
@@ -44,6 +60,14 @@ class PrimaryDetailBehavior extends Behavior
         }
     }
 
+    /**
+     * Promotes the next entry when the primary one was deleted.
+     *
+     * @param \Cake\Event\EventInterface $event Event object.
+     * @param \Cake\Datasource\EntityInterface $entity Entity object.
+     * @param \ArrayObject $options Options array.
+     * @return void
+     */
     public function afterDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
         if (!($options['touchContact'] ?? true) || !$entity->contact_id) {

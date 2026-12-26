@@ -76,7 +76,6 @@ div.calendar-day ul.dropdown-more-events li {
 }
 div.calendar-day a.event span.bullet {
     color: blue;
-    font-size: bolder;
 }
 
 div.calendar-day a.event.allday {

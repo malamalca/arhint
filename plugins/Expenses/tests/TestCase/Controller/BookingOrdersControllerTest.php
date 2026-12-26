@@ -456,6 +456,41 @@ class BookingOrdersControllerTest extends TestCase
     }
 
     /**
+     * Test links POST – an entry removed after the form was opened must not crash or change anything.
+     *
+     * @return void
+     */
+    public function testLinksPostRemovedEntry(): void
+    {
+        $this->login(USER_ADMIN);
+
+        $this->enableSecurityToken();
+        $this->setUnlockedFields(['entries']);
+        $this->enableCsrfToken();
+
+        $Boe = TableRegistry::getTableLocator()->get('Expenses.BookingOrderEntries');
+        $before = $Boe->find()->count();
+
+        $this->post('/expenses/booking-orders/links?model=BankStatementEntry&foreignid=' . BANK_STATEMENT_ENTRY_1, [
+            'bookingid' => BOOKING_ORDER_1,
+            'partner_id' => PARTNER_1,
+            'entries' => [
+                [
+                    'id' => '00000099-0000-0001-0000-000000000099',
+                    'no' => '3',
+                    'account_id' => '2',
+                    'debit' => '50.00',
+                    'credit' => '0.00',
+                ],
+            ],
+        ]);
+
+        $this->assertRedirectContains('booking-orders/links');
+        $this->assertFlashMessage(__d('expenses', 'Some booking entries could not be saved.'));
+        $this->assertSame($before, $Boe->find()->count());
+    }
+
+    /**
      * Test links POST – selecting a non-existent booking_order_id when using
      * submit_action=existing redirects back with an error.
      *

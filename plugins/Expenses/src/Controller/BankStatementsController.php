@@ -137,7 +137,7 @@ class BankStatementsController extends AppController
 
         $importer = new BankStatementImport();
         try {
-            $files = $importer->xmlFiles((string)$uploadedFile->getStream()->getContents(), $fileName);
+            $files = $importer->xmlFiles($uploadedFile->getStream()->getContents(), $fileName);
         } catch (RuntimeException $e) {
             $this->Flash->error($e->getMessage());
 

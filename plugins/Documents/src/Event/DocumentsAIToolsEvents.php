@@ -1512,13 +1512,13 @@ class DocumentsAIToolsEvents implements EventListenerInterface
      */
     private function executeSearchDocuments(Event $event, array $arguments, mixed $currentUser): void
     {
+        /** @var \Documents\Model\Table\DocumentsTable $documentsTable */
         $documentsTable = TableRegistry::getTableLocator()->get('Documents.Documents');
 
         $filter = array_intersect_key($arguments, array_flip(['search', 'start', 'end', 'month', 'contact_id']));
         if (!empty($arguments['counter_id'])) {
             $filter['counter'] = $arguments['counter_id'];
         }
-        // @phpstan-ignore-next-line
         $params = $documentsTable->filter($filter);
 
         $documents = $currentUser->applyScope('index', $documentsTable->find())
@@ -2466,6 +2466,7 @@ class DocumentsAIToolsEvents implements EventListenerInterface
      */
     private function executeCreateTravelOrder(Event $event, array $arguments, mixed $currentUser): void
     {
+        /** @var \Documents\Model\Table\TravelOrdersTable $travelOrdersTable */
         $travelOrdersTable = TableRegistry::getTableLocator()->get('Documents.TravelOrders');
 
         $data = array_intersect_key(
@@ -2498,7 +2499,6 @@ class DocumentsAIToolsEvents implements EventListenerInterface
             return;
         }
 
-        // @phpstan-ignore-next-line
         if ($travelOrdersTable->saveNumbered($travelOrder, ['actor' => $currentUser->id])) {
             $event->setResult([
                 'id' => $travelOrder->id,
@@ -2819,27 +2819,24 @@ class DocumentsAIToolsEvents implements EventListenerInterface
 
         $email->setAttachments($attachments);
 
-        $result = $email->deliver((string)($arguments['body'] ?? ''));
+        // A failed delivery throws an exception.
+        $email->deliver((string)($arguments['body'] ?? ''));
 
-        if ($result) {
-            /** @var \App\Model\Table\LogsTable $LogsTable */
-            $LogsTable = TableRegistry::getTableLocator()->get('App.Logs');
-            $LogsTable::log(
-                model: $modelAlias,
-                foreignId: $id,
-                userId: $currentUser->id,
-                action: 'DocumentEmail',
-                details: json_encode([
-                    'to' => $to,
-                    'cc' => $cc,
-                    'subject' => $subject,
-                ], JSON_THROW_ON_ERROR),
-            );
+        /** @var \App\Model\Table\LogsTable $LogsTable */
+        $LogsTable = TableRegistry::getTableLocator()->get('App.Logs');
+        $LogsTable::log(
+            model: $modelAlias,
+            foreignId: $id,
+            userId: $currentUser->id,
+            action: 'DocumentEmail',
+            details: json_encode([
+                'to' => $to,
+                'cc' => $cc,
+                'subject' => $subject,
+            ], JSON_THROW_ON_ERROR),
+        );
 
-            $event->setResult(['success' => true, 'to' => $to]);
-        } else {
-            $event->setResult(['error' => 'Failed to send email.']);
-        }
+        $event->setResult(['success' => true, 'to' => $to]);
     }
 
     /**

@@ -10,7 +10,7 @@ use Cake\Http\Response;
  * ProjectsStatuses Controller
  *
  * @property \Projects\Model\Table\ProjectsStatusesTable $ProjectsStatuses
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class ProjectsStatusesController extends AppController
 {

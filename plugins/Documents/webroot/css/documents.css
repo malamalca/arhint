@@ -32,10 +32,7 @@ table#InvoicesPayment {
 #InvoicePayment td,
 #invoice-dates-table td {
     vertical-align: baseline;
-    padding: 0 !important;
-    padding-top: 7px !important;
-    padding-left: 3px !important;
-    padding-right: 3px !important;
+    padding: 7px 3px 0 !important;
 }
 
 #invoice-items-table td input,
@@ -87,19 +84,7 @@ td.td-invoices-item-vat select {
     color: #606060;
 }
 
-.autocomplete-content {
-    min-width: 400px !important;
-}
-
 /* VIEW INVOICE */
-h3 {
-    font-size: 20px;
-    font-weight: bold;
-    margin-top: 2rem;
-    margin-bottom: 0.5rem;
-    border-bottom: solid 1px #404040;
-    max-width: 700px;
-}
 #invoice-view-items-table, #invoice-view-tax-table {
     margin-left: 0px;
     font-weight: normal;
@@ -158,11 +143,6 @@ h3 {
 }
 
 iframe#invoice-view {
-    width: 100%;
-    height: 99%;
-    border: none;
-}
-iframe#attachment-view {
     width: 100%;
     height: 99%;
     border: none;

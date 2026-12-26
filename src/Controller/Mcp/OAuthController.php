@@ -35,7 +35,7 @@ class OAuthController extends AppController
      * Access is checked by the OAuth requests and by `McpGrantService`
      * (only the user's own projects).
      *
-     * @param \Cake\Event\EventInterface<\App\Controller\AppController> $event Event.
+     * @param \Cake\Event\EventInterface $event Event.
      * @return void
      * @throws \Cake\Http\Exception\NotFoundException When the MCP server or OAuth is off.
      */
@@ -117,7 +117,7 @@ class OAuthController extends AppController
         if ($limit <= 0) {
             return true;
         }
-        $key = 'mcp_register_' . sha1((string)$this->request->clientIp()) . '_' . intdiv(time(), 3600);
+        $key = 'mcp_register_' . sha1($this->request->clientIp()) . '_' . intdiv(time(), 3600);
         $count = (int)Cache::read($key);
         if ($count >= $limit) {
             return false;

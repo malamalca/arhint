@@ -30,7 +30,9 @@ class FursSoap extends FiscalSoap
     {
         $this->serviceUrl = (string)$url;
 
-        return parent::setUrl($url);
+        parent::setUrl($url);
+
+        return $this;
     }
 
     /**
@@ -43,7 +45,9 @@ class FursSoap extends FiscalSoap
     {
         $this->timeout = max(1, (int)$milliseconds);
 
-        return parent::setTimeout($milliseconds);
+        parent::setTimeout($milliseconds);
+
+        return $this;
     }
 
     /**
@@ -56,7 +60,9 @@ class FursSoap extends FiscalSoap
     {
         $this->caFile = (string)$fileName;
 
-        return parent::setCert($fileName);
+        parent::setCert($fileName);
+
+        return $this;
     }
 
     /**
@@ -69,7 +75,9 @@ class FursSoap extends FiscalSoap
     {
         $this->p12File = (string)$fileName;
 
-        return parent::setP12($fileName);
+        parent::setP12($fileName);
+
+        return $this;
     }
 
     /**
@@ -82,7 +90,9 @@ class FursSoap extends FiscalSoap
     {
         $this->keyPassword = (string)$password;
 
-        return parent::setPassword($password);
+        parent::setPassword($password);
+
+        return $this;
     }
 
     /**
@@ -98,7 +108,7 @@ class FursSoap extends FiscalSoap
             '<soapenv:Body><fu:EchoRequest>' . htmlspecialchars($message, ENT_XML1 | ENT_QUOTES, 'UTF-8') .
             '</fu:EchoRequest></soapenv:Body></soapenv:Envelope>';
 
-        return (string)$this->doRequest('echo', $xml);
+        return $this->doRequest('echo', $xml);
     }
 
     /**
@@ -159,7 +169,7 @@ class FursSoap extends FiscalSoap
 
             $status = curl_getinfo($conn, CURLINFO_HTTP_CODE);
             if ($status < 200 || $status >= 300) {
-                $body = trim((string)preg_replace('/\s+/', ' ', FursClient::toUtf8((string)$response)));
+                $body = trim((string)preg_replace('/\s+/', ' ', FursClient::toUtf8($response)));
 
                 throw new Exception('HTTP error: ' . $status . ($body !== '' ? ': ' . mb_substr($body, 0, 800) : ''));
             }

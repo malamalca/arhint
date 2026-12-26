@@ -271,7 +271,7 @@ $this->Lil->insertIntoArray($documentEdit['form']['lines'], clientFields('receiv
 $this->Lil->insertIntoArray($documentEdit['form']['lines'], clientFields('issuer', 'Document'), ['after' => 'client_error']);
 
 echo $this->Html->script('/Documents/js/invoiceEditClient');
-echo $this->Html->css('/Crm/css/crm');
+$this->Html->css('Crm.crm', ['block' => true]);
 
 echo $this->Lil->form($documentEdit, 'Documents.Documents.edit');
 echo $this->element('richtext_editor', ['fieldId' => 'invoice-descript']);

@@ -413,10 +413,12 @@ class SabreDAVSyncCalendars extends AbstractBackend implements SyncSupport
         $event->all_day = !$vEvent->DTSTART->hasTime();
         $start = $vEvent->DTSTART->getDateTime($zone);
         if (isset($vEvent->DTEND)) {
-            if ($vEvent->DTEND->hasTime() === $event->all_day || isset($vEvent->DURATION)) {
+            /** @var \Sabre\VObject\Property\ICalendar\DateTime $dtEnd */
+            $dtEnd = $vEvent->DTEND;
+            if ($dtEnd->hasTime() === $event->all_day || isset($vEvent->DURATION)) {
                 throw new BadRequest('Inconsistent event dates');
             }
-            $end = $vEvent->DTEND->getDateTime($zone);
+            $end = $dtEnd->getDateTime($zone);
         } elseif (isset($vEvent->DURATION)) {
             $end = $start->add(new DateInterval((string)$vEvent->DURATION));
         } else {

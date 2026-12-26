@@ -204,14 +204,14 @@ class Payroll
         }
 
         $sum = fn(string $code, string $side): float => array_key_exists($code, $byCode)
-            ? round((float)$byCode[$code][$side], 2)
+            ? round($byCode[$code][$side], 2)
             : 0.0;
 
         $amounts = [];
         foreach (self::FIELDS as $field => $accounts) {
             $amounts[$field] = $accounts['debit'] !== null
                 ? $sum($accounts['debit'], 'debit')
-                : $sum((string)$accounts['credit'], 'credit');
+                : $sum($accounts['credit'], 'credit');
         }
 
         return $amounts;

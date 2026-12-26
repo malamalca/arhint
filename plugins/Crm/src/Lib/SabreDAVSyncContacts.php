@@ -192,7 +192,11 @@ class SabreDAVSyncContacts extends AbstractBackend implements SyncSupport
     }
 
     /**
-     * @inheritDoc
+     * Returns a specific card or false when it does not exist.
+     *
+     * @param mixed $addressBookId Address book id.
+     * @param string $cardUri Card uri.
+     * @return array<string, mixed>|false
      */
     public function getCard($addressBookId, $cardUri): array|false
     {

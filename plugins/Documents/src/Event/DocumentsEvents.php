@@ -183,11 +183,21 @@ class DocumentsEvents implements EventListenerInterface
     {
         /** @var \App\View\AppView $view */
         $view = $event->getSubject();
-        $view->append('script');
-        echo $view->Html->css('Documents.documents');
-        $view->end();
+        $request = $view->getRequest();
+        $plugin = $request->getParam('plugin');
+        $controller = $request->getParam('controller');
+        $isView = $request->getParam('action') === 'view';
 
-        if ($view->getRequest()->getParam('plugin') == 'Documents') {
+        // Contact tabs and the project dashboard embed document and invoice panels.
+        if (
+            $plugin === 'Documents' ||
+            ($isView && $plugin === 'Crm' && $controller === 'Contacts') ||
+            ($isView && $plugin === 'Projects' && $controller === 'Projects')
+        ) {
+            $view->Html->css('Documents.documents', ['block' => true]);
+        }
+
+        if ($plugin === 'Documents') {
             $view->set('admin_title', __d('documents', 'Documents'));
         }
     }
@@ -372,7 +382,7 @@ class DocumentsEvents implements EventListenerInterface
             if ($key === 'invoices') {
                 // Issued and received invoices are never added together.
                 $issued = array_filter($rows, fn($row): bool => $row->direction === 'issued');
-                $figure['value'] = (string)$view->Number->currency(
+                $figure['value'] = $view->Number->currency(
                     array_sum(array_map(fn($row): float => (float)$row->total, $issued ?: $rows)),
                 );
                 $figure['label'] = $issued ?

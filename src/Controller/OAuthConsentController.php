@@ -21,7 +21,7 @@ class OAuthConsentController extends AppController
     /**
      * Access is checked by the OAuth request; the user must be signed in (the login redirects back here).
      *
-     * @param \Cake\Event\EventInterface<\App\Controller\AppController> $event Event.
+     * @param \Cake\Event\EventInterface $event Event.
      * @return void
      * @throws \Cake\Http\Exception\NotFoundException When the MCP server or OAuth is off.
      */
@@ -91,7 +91,7 @@ class OAuthConsentController extends AppController
     /**
      * Title of the consent page.
      *
-     * @param \Cake\Event\EventInterface<\App\Controller\AppController> $event Event.
+     * @param \Cake\Event\EventInterface $event Event.
      * @return void
      */
     public function beforeRender(EventInterface $event): void

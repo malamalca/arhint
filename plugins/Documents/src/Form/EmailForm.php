@@ -173,27 +173,26 @@ class EmailForm extends Form
 
                 $email->setAttachments($attachments);
 
-                $result = $email->deliver((string)$this->request->getData('body'));
+                // A failed delivery throws an exception.
+                $email->deliver((string)$this->request->getData('body'));
 
-                if ($result) {
-                    /** @var \App\Model\Table\LogsTable $LogsTable */
-                    $LogsTable = TableRegistry::getTableLocator()->get('App.Logs');
-                    foreach ($documents as $doc) {
-                        $LogsTable::log(
-                            model: $this->getDocumentModelName($doc),
-                            foreignId: $doc->id,
-                            userId: $currentUser->id,
-                            action: 'DocumentEmail',
-                            details: json_encode([
-                                'to' => $this->request->getData('to'),
-                                'cc' => $this->request->getData('cc'),
-                                'subject' => $this->request->getData('subject'),
-                            ], JSON_THROW_ON_ERROR),
-                        );
-                    }
+                /** @var \App\Model\Table\LogsTable $LogsTable */
+                $LogsTable = TableRegistry::getTableLocator()->get('App.Logs');
+                foreach ($documents as $doc) {
+                    $LogsTable::log(
+                        model: $this->getDocumentModelName($doc),
+                        foreignId: $doc->id,
+                        userId: $currentUser->id,
+                        action: 'DocumentEmail',
+                        details: json_encode([
+                            'to' => $this->request->getData('to'),
+                            'cc' => $this->request->getData('cc'),
+                            'subject' => $this->request->getData('subject'),
+                        ], JSON_THROW_ON_ERROR),
+                    );
                 }
 
-                return (bool)$result;
+                return true;
             }
         }
 

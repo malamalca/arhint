@@ -12,6 +12,20 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  styles:
+    name: CSS and Sass
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check:css
+      - name: Check committed CSS and source map
+        run: git diff --exit-code -- webroot/css/main.css webroot/css/main.css.map
+
   testsuite:
     runs-on: ubuntu-24.04
     strategy:

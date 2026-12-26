@@ -35,6 +35,11 @@ class Attachment extends Entity
         'id' => false,
     ];
 
+    /**
+     * Checks if attachment belongs to a mailing or to one of its recipients.
+     *
+     * @return bool
+     */
     public function isAdremaAttachment(): bool
     {
         return in_array($this->model, ['Adrema', 'AdremasContact'], true)

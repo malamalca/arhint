@@ -281,7 +281,7 @@ class ProjectsDashboard
         $horizon = $today->addMonths(1)->format('Y-m-d');
         $deadlines = array_filter(
             $knowledge->items('deadlines'),
-            fn(KbItem $item): bool => $item->isOpen() && !empty($item->date) && (string)$item->date <= $horizon,
+            fn(KbItem $item): bool => $item->isOpen() && !empty($item->date) && $item->date <= $horizon,
         );
         usort($deadlines, fn(KbItem $a, KbItem $b): int => strcmp((string)$a->date, (string)$b->date));
 

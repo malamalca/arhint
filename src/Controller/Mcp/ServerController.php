@@ -41,7 +41,7 @@ class ServerController extends AppController
     /**
      * Tools reach data only through the grant of the token (McpContext).
      *
-     * @param \Cake\Event\EventInterface<\App\Controller\AppController> $event Event.
+     * @param \Cake\Event\EventInterface $event Event.
      * @return void
      */
     public function beforeFilter(EventInterface $event): void

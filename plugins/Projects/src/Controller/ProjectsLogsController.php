@@ -14,7 +14,7 @@ use Cake\ORM\TableRegistry;
  * Logs are stored with model='Project', action='Comment', foreign_id=project_id.
  *
  * @property \App\Model\Table\LogsTable $Logs
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class ProjectsLogsController extends AppController
 {

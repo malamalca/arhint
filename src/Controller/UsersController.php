@@ -12,7 +12,7 @@ use Cake\Http\Response;
  * Users Controller
  *
  * @property \App\Model\Table\UsersTable $Users
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class UsersController extends AppController
 {

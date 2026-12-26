@@ -322,7 +322,7 @@ class BookingOrderEntriesTable extends Table
      *
      * @param string $model     Entity model name (e.g. 'BankStatementEntry').
      * @param string $foreignId Source entity primary key.
-     * @return \Cake\Datasource\ResultSetInterface<\Cake\Datasource\EntityInterface>
+     * @return \Cake\Datasource\ResultSetInterface<array-key, \Cake\Datasource\EntityInterface>
      */
     public function entriesForEntity(string $model, string $foreignId): ResultSetInterface
     {

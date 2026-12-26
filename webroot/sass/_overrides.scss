@@ -1,5 +1,4 @@
 @use './vendor/Materialize/components/variables' as *;
-@use './vendor/Materialize/components/colors.module.scss' as *;
 @use './vendor/Materialize/components/global' as *;
 
 html, body {
@@ -47,29 +46,36 @@ nav {
 }
 
 
+#main h1 {
+    height: 36px;
+    overflow: hidden;
+}
+
 h2 {
     font-size: 2.5rem;
-
-    .small {
-        font-size: 60% !important;
-        margin-bottom: -0.8rem;
-    }
 }
 
 h3 {
-    font-size: 2rem;
+    font-size: 20px;
+    font-weight: bold;
+    margin-top: 2rem;
+    margin-bottom: 0.5rem;
+    border-bottom: solid 1px #404040;
+    max-width: 700px;
+}
 
-    .small {
-        font-size: 60% !important;
-        margin-bottom: -0.8rem;
-    }
+h2 .small, h3 .small {
+    font-size: 60% !important;
+    margin-bottom: -0.8rem;
+}
+
+.autocomplete-content {
+    min-width: 400px !important;
 }
 
 // Default small button has large padding, reduce it
 .btn-small {
-    padding: 0;
-    padding-left: 4px;
-    padding-right: 4px;
+    padding: 0 4px;
     margin: 0;
 }
 

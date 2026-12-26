@@ -443,7 +443,16 @@ class BookingOrdersController extends AppController
                     'date_due' => $this->getRequest()->getData('date_due') ?: null,
                 ]);
                 if ($entry['id']) {
-                    $entriesToSave[] = $boeTable->patchEntity($existing->firstMatch(['id' => $entry['id']]), $entry);
+                    $existingEntry = $existing->firstMatch(['id' => $entry['id']]);
+                    if ($existingEntry === null) {
+                        // The entry was removed after the form had been opened.
+                        $this->Flash->error(__d('expenses', 'Some booking entries could not be saved.'));
+
+                        return $this->redirect(['action' => 'links', '?' => [
+                            'model' => $model, 'foreignid' => $foreignId,
+                        ]]);
+                    }
+                    $entriesToSave[] = $boeTable->patchEntity($existingEntry, $entry);
                 } else {
                     $entriesToSave[] = $boeTable->newEntity($entry);
                     $newEntryNos[] = (int)$entry['no'];
@@ -451,6 +460,7 @@ class BookingOrdersController extends AppController
             }
 
             // Delete removed entries (those present in DB but not in the submitted data).
+            /** @var array<string> $existingIds */
             $existingIds = $existing->extract('id')->toArray();
             $keepIds = array_filter(array_column($entriesData, 'id'));
             $entriesToDelete = array_diff($existingIds, $keepIds);

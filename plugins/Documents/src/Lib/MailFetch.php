@@ -65,7 +65,7 @@ class MailFetch
 
         // Zend Framework 1 loads its own classes with require_once relative to the include path.
         $zendPath = ROOT . DS . 'vendor' . DS . 'zendframework' . DS . 'zendframework1' . DS . 'library';
-        if (!in_array($zendPath, explode(PATH_SEPARATOR, (string)get_include_path()), true)) {
+        if (!in_array($zendPath, explode(PATH_SEPARATOR, get_include_path()), true)) {
             set_include_path($zendPath . PATH_SEPARATOR . get_include_path());
         }
     }

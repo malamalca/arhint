@@ -86,7 +86,7 @@ class TravelOrdersExport
      * Export travel orders to the given format
      *
      * @param string $ext Export extension: 'xml', 'html', or 'pdf'.
-     * @param array<\Documents\Model\Entity\TravelOrder> $travelOrders Array of travel order entities.
+     * @param array<\Cake\Datasource\EntityInterface|array<string, mixed>> $travelOrders Array of travel order entities.
      * @return mixed String data on success, false on failure.
      */
     public function export(string $ext, array $travelOrders): mixed
@@ -104,6 +104,9 @@ class TravelOrdersExport
                 }
 
                 foreach ($travelOrders as $travelOrder) {
+                    if (!is_object($travelOrder)) {
+                        continue;
+                    }
                     $this->view->set('travelOrders', [$travelOrder]);
                     $this->view->setTemplate('generic');
                     $xmlOutput = $this->view->render();

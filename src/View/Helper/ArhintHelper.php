@@ -51,7 +51,7 @@ class ArhintHelper extends Helper
     public function durationNice(int $seconds): string
     {
         $hours = (int)floor(abs($seconds) / 3600);
-        $minutes = (int)(floor(abs($seconds) / 60) % 60);
+        $minutes = floor(abs($seconds) / 60) % 60;
 
         $ret = '';
         if ($hours > 0) {

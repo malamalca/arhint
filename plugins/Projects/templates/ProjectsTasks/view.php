@@ -111,7 +111,7 @@ $taskView = [
             '<div class="task-view-description">' .
                 sprintf(
                     '<div class="section-title"><b>%1$s</b> %2$s' .
-                        '<div class="actions"><a href="#!" class="dropdown-task" data-target="dropdown-edittask"><i class="material-icons">more_horiz</i></a></div>' .
+                        '<div class="actions"><a href="#!" class="dropdown-task btn-small text" data-target="dropdown-edittask"><i class="material-icons">more_horiz</i></a></div>' .
                     '</div>',
                     h($task->user?->name ?? ''),
                     __d('projects', 'opened on {0}', $task->created->nice()),

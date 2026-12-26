@@ -276,12 +276,12 @@ class BookingLinker
      * Returns an empty array when all existing entries are already in a
      * locked/posted order (caller should not show the edit form).
      *
-     * @param \Cake\Collection\CollectionInterface<\Cake\Datasource\EntityInterface> $existing Existing entries.
+     * @param \Cake\Collection\CollectionInterface<array-key, \Cake\Datasource\EntityInterface> $existing Existing entries.
      * @param bool $hasLocked Whether any existing entry belongs to a locked/posted order.
      * @param \Cake\Datasource\EntityInterface $entity Source entity.
      * @param string $model Model name.
      * @param string $ownerId Current company id.
-     * @return array<int, array<string, mixed>>
+     * @return array<int, \Cake\Datasource\EntityInterface|array<string, mixed>>
      */
     public function buildDisplayEntries(
         CollectionInterface $existing,

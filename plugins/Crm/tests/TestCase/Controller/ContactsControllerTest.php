@@ -7,6 +7,8 @@ use Cake\Datasource\ConnectionManager;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Crm\Policy\ContactPolicy;
+use Crm\Policy\ContactsLogPolicy;
 
 /**
  * Crm\Controller\ContactsController Test Case
@@ -568,10 +570,10 @@ class ContactsControllerTest extends TestCase
         $log = TableRegistry::getTableLocator()->get('Crm.ContactsLogs')->newEmptyEntity();
         $log->contact_id = COMPANY_FIRST;
         $log->user_id = 'another';
-        $policy = new \Crm\Policy\ContactsLogPolicy();
+        $policy = new ContactsLogPolicy();
         $this->assertTrue($policy->canDelete($user, $log));
         $contact = TableRegistry::getTableLocator()->get('Crm.Contacts')->get(COMPANY_FIRST);
-        $this->assertFalse((new \Crm\Policy\ContactPolicy())->canDelete($user, $contact));
+        $this->assertFalse((new ContactPolicy())->canDelete($user, $contact));
         $user->privileges = 10;
         $this->assertFalse($policy->canDelete($user, $log));
         $log->user_id = $user->id;

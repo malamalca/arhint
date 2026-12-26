@@ -1,0 +1,12 @@
+@forward "components/panel-milestones";
+@forward "components/panel-task_view";
+
+// Project cards and the log editor also appear on the home dashboard.
+.project-avatar {
+    border-radius: 50%;
+    background-color: #f0f0f0;
+}
+
+textarea#projects-logs-descript {
+    width: 600px;
+}

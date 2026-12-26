@@ -25,7 +25,7 @@ use Projects\Model\Entity\Project;
  * Projects Controller
  *
  * @property \Projects\Model\Table\ProjectsTable $Projects
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class ProjectsController extends AppController
 {

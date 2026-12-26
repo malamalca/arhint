@@ -521,7 +521,7 @@ echo $this->Html->script('/Documents/js/invoiceRows');
 echo $this->Html->script('/Documents/js/invoiceEditTaxes');
 echo $this->Html->script('/Documents/js/invoiceEditItems');
 echo $this->Html->script('/Documents/js/invoiceEditClient');
-echo $this->Html->css('/Crm/css/crm');
+$this->Html->css('Crm.crm', ['block' => true]);
 
 echo $this->Lil->form($documentEdit, 'Documents.Invoices.edit');
 echo $this->element('richtext_editor', ['fieldId' => 'invoice-descript']);

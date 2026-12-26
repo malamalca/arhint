@@ -336,6 +336,8 @@ class ProjectDashboardTest extends TestCase
         $this->get(self::VIEW . self::PROJECT);
         $this->assertResponseOk();
         $this->assertResponseNotContains('project-dashboard');
+        $user = $this->fetchTable('App.Users')->get(USER_ADMIN);
+        $this->assertResponseContains('<td>' . h($user->get('name')) . '</td>');
 
         $this->configRequest(['headers' => []]);
         $this->get(self::VIEW . self::PROJECT . '.txt');

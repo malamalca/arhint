@@ -487,7 +487,7 @@ class PopulateProjectLogsCommand extends Command
             /**
              * @inheritDoc
              */
-            public function setReplyTo(?string $address = null): void
+            public function setReplyTo(?string $replyTo = null): void
             {
             }
 
@@ -609,7 +609,7 @@ class PopulateProjectLogsCommand extends Command
              */
 
             /**
-             * @param array<string, mixed> $properties Properties
+             * @param array<mixed> $properties Properties
              */
             public function setProperties(array $properties): void
             {
@@ -663,7 +663,7 @@ class PopulateProjectLogsCommand extends Command
              */
 
             /**
-             * @param array<string, mixed> $headers Headers
+             * @param array<mixed> $headers Headers
              */
             public function setHeaders(array $headers): void
             {
@@ -700,8 +700,8 @@ class PopulateProjectLogsCommand extends Command
              */
 
             /**
-             * @param array<string, mixed> $properties Properties
-             * @param array<string, mixed> $headers    Headers
+             * @param array<mixed> $properties Properties
+             * @param array<mixed> $headers    Headers
              * @return \Interop\Queue\Message
              */
             public function createMessage(string $body = '', array $properties = [], array $headers = []): QueueMessage

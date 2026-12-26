@@ -31,7 +31,7 @@ class LilPdfProcessor
         $this->gsExecutablePath = Configure::read('Ghostscript.executable', '/usr/bin/gs');
 
         if (!file_exists($this->gsExecutablePath)) {
-            throw new RuntimeException(sprintf(__('Ghostscript not found at path: {0}', $this->gsExecutablePath)));
+            throw new RuntimeException(__('Ghostscript not found at path: {0}', $this->gsExecutablePath));
         }
     }
 
@@ -55,7 +55,7 @@ class LilPdfProcessor
     public function addFile(string $filePath): LilPdfProcessor
     {
         if (!file_exists($filePath)) {
-            throw new InvalidArgumentException(sprintf(__('File not found: {0}', $filePath)));
+            throw new InvalidArgumentException(__('File not found: {0}', $filePath));
         }
         $this->filesList[] = $filePath;
 

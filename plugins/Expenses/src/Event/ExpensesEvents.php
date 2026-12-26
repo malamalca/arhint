@@ -47,11 +47,21 @@ class ExpensesEvents implements EventListenerInterface
     {
         /** @var \App\View\AppView $view */
         $view = $event->getSubject();
-        $view->append('script');
-        echo $view->Html->css('Expenses.expenses');
-        $view->end();
+        $request = $view->getRequest();
+        $plugin = $request->getParam('plugin');
+        $controller = $request->getParam('controller');
+        $isView = $request->getParam('action') === 'view';
 
-        if ($view->getRequest()->getParam('plugin') == 'Expenses') {
+        // Contacts embed the partners tab and invoices embed the payment editor.
+        if (
+            $plugin === 'Expenses' ||
+            ($isView && $plugin === 'Crm' && $controller === 'Contacts') ||
+            ($isView && $plugin === 'Documents' && $controller === 'Invoices')
+        ) {
+            $view->Html->css('Expenses.expenses', ['block' => true]);
+        }
+
+        if ($plugin === 'Expenses') {
             $view->set('admin_title', __d('expenses', 'Income and Expenses'));
         }
     }

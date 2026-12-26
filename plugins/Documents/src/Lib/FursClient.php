@@ -140,7 +140,7 @@ class FursClient
             $xpath->registerNamespace('fu', FursXml::NS_FU);
             $echo = $xpath->query('/soap:Envelope/soap:Body/fu:EchoResponse');
             if ($echo !== false && $echo->length === 1) {
-                return trim((string)$echo->item(0)?->textContent);
+                return trim((string)$echo->item(0)?->nodeValue);
             }
         } catch (Exception) {
             // not xml, reported below
@@ -211,7 +211,7 @@ class FursClient
         $lines = [];
         $ok = false;
         $host = (string)parse_url($url, PHP_URL_HOST);
-        $port = (int)(parse_url($url, PHP_URL_PORT) ?: 443);
+        $port = parse_url($url, PHP_URL_PORT) ?: 443;
 
         $ip = gethostbyname($host);
         if ($ip === $host) {
@@ -287,7 +287,7 @@ class FursClient
      * Parse FURS response.
      *
      * @param string $xml Response xml.
-     * @return array{ok: bool, eor: string|null, error: string|null}
+     * @return array{ok: bool, eor: string|null, error: string|null, rejected?: bool}
      */
     public static function parseResponse(string $xml): array
     {
@@ -312,8 +312,8 @@ class FursClient
             $codes = $xpath->query('//fu:Error/fu:ErrorCode');
             $ret['rejected'] = $codes !== false && $codes->length > 0;
             $ret['error'] = trim(
-                ($codes !== false && $codes->length ? $codes->item(0)?->textContent . ': ' : '') .
-                $errors->item(0)?->textContent,
+                ($codes !== false && $codes->length ? $codes->item(0)?->nodeValue . ': ' : '') .
+                $errors->item(0)?->nodeValue,
             );
 
             return $ret;
@@ -322,7 +322,7 @@ class FursClient
         $eor = $xpath->query('/soap:Envelope/soap:Body/fu:InvoiceResponse/fu:UniqueInvoiceID');
         if ($eor !== false && $eor->length === 1) {
             $ret['ok'] = true;
-            $ret['eor'] = trim((string)$eor->item(0)?->textContent);
+            $ret['eor'] = trim((string)$eor->item(0)?->nodeValue);
 
             return $ret;
         }
@@ -351,7 +351,7 @@ class FursClient
             return $text;
         }
 
-        return mb_convert_encoding($text, 'UTF-8', 'ISO-8859-2');
+        return (string)mb_convert_encoding($text, 'UTF-8', 'ISO-8859-2');
     }
 
     /**

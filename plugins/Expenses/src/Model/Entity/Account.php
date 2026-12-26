@@ -40,6 +40,6 @@ class Account extends Entity
      */
     public function __toString(): string
     {
-        return (string)($this->code . ' – ' . $this->name);
+        return $this->code . ' – ' . $this->name;
     }
 }

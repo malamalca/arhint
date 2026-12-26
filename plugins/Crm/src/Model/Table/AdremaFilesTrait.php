@@ -24,7 +24,10 @@ trait AdremaFilesTrait
         $values = $entity->user_data ?? [];
         foreach ($entity->data as $field => $value) {
             if (in_array($field, ['atch', 'xls'], true)) {
-                if ($value instanceof UploadedFileInterface && !in_array($value->getError(), [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE], true)) {
+                if (
+                    $value instanceof UploadedFileInterface &&
+                    !in_array($value->getError(), [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE], true)
+                ) {
                     $entity->setError('data', __d('crm', 'File upload failed.'));
 
                     $event->setResult(false);
@@ -39,6 +42,14 @@ trait AdremaFilesTrait
         $entity->set(self::DATA_COLUMN, json_encode($values, JSON_THROW_ON_ERROR));
     }
 
+    /**
+     * Stores uploaded files as attachments and replaces the previous ones.
+     *
+     * @param \Cake\Event\EventInterface $event Event object.
+     * @param \Cake\Datasource\EntityInterface $entity Entity object.
+     * @param \ArrayObject $options Options array.
+     * @return void
+     */
     public function afterSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
         if (!$entity->isDirty('data') || !is_array($entity->data)) {

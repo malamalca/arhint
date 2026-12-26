@@ -44,6 +44,7 @@ class ExpensesImport
 
         if (!empty($cachedPayments)) {
             $Payments = TableRegistry::getTableLocator()->get('Expenses.Payments');
+            /** @var array<string, string> $linkedPayments */
             $linkedPayments = $Payments->find('list', valueField: 'sepa_id')
                 ->where([
                     'Payments.owner_id' => $this->ownerId,

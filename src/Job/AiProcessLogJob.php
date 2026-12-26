@@ -148,7 +148,7 @@ PROMPT;
                 $eventId = $entity['id'] ?? null;
             }
             if (empty($eventId)) {
-                $eventId = (string)Text::uuid();
+                $eventId = Text::uuid();
             }
 
             // Normalize AI string priority to integer.
@@ -618,7 +618,7 @@ TXT;
         curl_setopt($ch, CURLOPT_TIMEOUT, 120);
 
         $response = curl_exec($ch);
-        $lastHttpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $lastHttpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $lastError = curl_error($ch);
 
         if ($response === false) {

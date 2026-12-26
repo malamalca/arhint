@@ -6,6 +6,7 @@ namespace Crm\Test\TestCase\Model\Table;
 use Cake\Core\Configure;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
+use Cake\Utility\Text;
 use Crm\Model\Table\ContactsTable;
 
 /**
@@ -112,8 +113,10 @@ class ContactsTableTest extends TestCase
             $this->assertTrue((bool)$table->get($first->id)->primary, $alias);
             $this->assertFalse((bool)$table->get($second->id)->primary, $alias);
             if ($alias === 'ContactsPhones') {
-                foreach (['041123456', '041 123 456', '+386 41 123 456', '00386 (0)41-123-456',
-                    '031 999 888', '41 123 456', '+386 41 12', '00386 31 999'] as $term) {
+                foreach (
+                    ['041123456', '041 123 456', '+386 41 123 456', '00386 (0)41-123-456',
+                    '031 999 888', '41 123 456', '+386 41 12', '00386 31 999'] as $term
+                ) {
                     $this->assertSame([$id], array_keys($index->search($term, COMPANY_FIRST)), $term);
                 }
                 $this->assertSame([], $index->search('041123456031', COMPANY_FIRST));
@@ -151,10 +154,10 @@ class ContactsTableTest extends TestCase
         $companies = $db->insertQuery('contacts')->insert(['id', 'owner_id', 'kind', 'title']);
         $entries = $db->insertQuery('contacts_search_index')->insert(['id', 'contact_id', 'owner_id', 'content']);
         for ($i = 0; $i < 101; $i++) {
-            $id = \Cake\Utility\Text::uuid();
+            $id = Text::uuid();
             $companies->values(['id' => $id, 'owner_id' => COMPANY_FIRST, 'kind' => 'C', 'title' => 'A' . $i]);
             $entries->values([
-                'id' => \Cake\Utility\Text::uuid(), 'contact_id' => $id, 'owner_id' => COMPANY_FIRST, 'content' => 'shared',
+                'id' => Text::uuid(), 'contact_id' => $id, 'owner_id' => COMPANY_FIRST, 'content' => 'shared',
             ]);
         }
         $companies->execute();

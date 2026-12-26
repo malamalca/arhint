@@ -95,6 +95,7 @@ class DocumentsExport
             return BatchExport::render($ext, $data, fn($document) => $this->export($ext, [$document]));
         }
 
+        $pdf = null;
         if ($ext == 'pdf') {
             $pdfEngine = Configure::read('Pdf.pdfEngine');
             $pdfOptions = Configure::read('Pdf.' . $pdfEngine);
@@ -116,7 +117,7 @@ class DocumentsExport
                 $responseHtml .= $outputHtml;
             }
 
-            if ($ext == 'pdf' && !empty($pdf)) {
+            if ($pdf !== null) {
                 // PDF
                 $pageOptions = [];
                 if (!empty($document->tpl_header)) {
@@ -157,7 +158,7 @@ class DocumentsExport
                 $result = $responseHtml;
                 break;
             default:
-                if ($ext == 'pdf' && !empty($pdf)) {
+                if ($pdf !== null) {
                     $tmpFilename = constant('TMP') . uniqid('xml2pdf') . '.pdf';
                     if (!$pdf->saveAs($tmpFilename)) {
                         $this->lastError = $pdf->getError();

@@ -31,6 +31,8 @@ class AdremaLabelsTest extends TestCase
     {
         $this->page = 0;
         $this->positions = [];
+        // The included template uses these variables.
+        // phpcs:disable SlevomatCodingStandard.Variables.UnusedVariable.UnusedVariable
         $adrema = (object)['user_data' => $settings];
         $sender = (object)[
             'title' => 'Example Ltd',
@@ -40,6 +42,7 @@ class AdremaLabelsTest extends TestCase
             'contact' => (object)['title' => 'Recipient'],
             'street' => 'South Road', 'zip' => '3000', 'city' => 'Celje',
         ]);
+        // phpcs:enable SlevomatCodingStandard.Variables.UnusedVariable.UnusedVariable
         include dirname(__DIR__, 3) . '/templates/Adremas/pdf/' . $template . '.php';
     }
 

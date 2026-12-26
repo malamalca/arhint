@@ -32,7 +32,7 @@ class WellKnownController extends AppController
     /**
      * Nothing to authorize.
      *
-     * @param \Cake\Event\EventInterface<\App\Controller\AppController> $event Event.
+     * @param \Cake\Event\EventInterface $event Event.
      * @return void
      */
     public function beforeFilter(EventInterface $event): void

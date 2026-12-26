@@ -109,7 +109,8 @@ class ContactsTable extends Table
             ->requirePresence('kind', 'create')
             ->notEmptyString('kind')
             ->inList('kind', ['T', 'C'])
-            ->requirePresence('title', fn($context) => $context['newRecord'] && ($context['data']['kind'] ?? '') === 'C')
+            ->requirePresence('title', fn($context) => $context['newRecord']
+                && ($context['data']['kind'] ?? '') === 'C')
             ->allowEmptyString('title', null, fn($context) => ($context['data']['kind'] ?? '') !== 'C')
             ->requirePresence('surname', fn($context) => $context['newRecord']
                 && ($context['data']['kind'] ?? '') === 'T'
@@ -159,6 +160,14 @@ class ContactsTable extends Table
         return $rules;
     }
 
+    /**
+     * Trims names and stores an empty tax number as null.
+     *
+     * @param \Cake\Event\Event $event Event object.
+     * @param \ArrayObject $data Request data.
+     * @param \ArrayObject $options Options array.
+     * @return void
+     */
     public function beforeMarshal(Event $event, ArrayObject $data, ArrayObject $options): void
     {
         foreach (['name', 'surname', 'title'] as $field) {

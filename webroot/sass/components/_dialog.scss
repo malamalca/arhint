@@ -1,10 +1,9 @@
 dialog {
     padding: 0;
-    border-radius: 4px;
     min-width: 500px;
 
     box-sizing: border-box;
-    border-radius: var(--md-sys-shape-corner-medium);
+    border-radius: var(--md-sys-shape-corner-medium, 4px);
     border: solid 1px var(--md-sys-color-outline);
 
     &::backdrop {

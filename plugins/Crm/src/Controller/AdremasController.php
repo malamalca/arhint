@@ -271,7 +271,11 @@ class AdremasController extends AppController
             ->all();
 
         foreach ($addresses as $address) {
-            if (!$address instanceof AdremasContact || !$address->belongsToMailing($adrema) || !$address->contacts_address) {
+            if (
+                !$address instanceof AdremasContact ||
+                !$address->belongsToMailing($adrema) ||
+                !$address->contacts_address
+            ) {
                 throw new BadRequestException(__d('crm', 'Invalid mailing address.'));
             }
         }

@@ -559,7 +559,7 @@ class TravelOrdersTable extends Table
      * Method returns array
      *
      * @param string $counterId Counter id
-     * @return array<string, \Cake\I18n\Date>
+     * @return array{start: \Cake\I18n\Date|null, end: \Cake\I18n\Date|null}
      */
     public function maxSpan(string $counterId, ?SelectQuery $query = null): array
     {
@@ -583,7 +583,7 @@ class TravelOrdersTable extends Table
             $ret['end'] = Date::parseDate($ret['end'], 'yyyy-MM-dd');
         }
 
-        return $ret;
+        return ['start' => $ret['start'], 'end' => $ret['end']];
     }
 
     /**

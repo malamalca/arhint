@@ -94,7 +94,8 @@ class AdremasContactsTable extends Table
 
             return $parent && $this->Contacts->isOwnedBy($row->contact_id, $parent->owner_id);
         }, ['errorField' => 'contact_id']);
-        foreach (['contacts_address_id' => 'ContactsAddresses', 'contacts_email_id' => 'ContactsEmails'] as $field => $table) {
+        $details = ['contacts_address_id' => 'ContactsAddresses', 'contacts_email_id' => 'ContactsEmails'];
+        foreach ($details as $field => $table) {
             $rules->add(fn($row) => !$row->get($field) || $this->{$table}->exists([
                 'id' => $row->get($field),
                 'contact_id' => $row->contact_id,
@@ -118,5 +119,4 @@ class AdremasContactsTable extends Table
             'Adremas.owner_id' => $ownerId,
         ])->count() > 0;
     }
-
 }

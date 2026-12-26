@@ -1,4 +1,4 @@
-@use '../vendor/Materialize/components/buttons' as *;
+@use '../vendor/Materialize/components/mixins.module' as material;
 @use '../vendor/Materialize/components/grid' as *;
 
 // Universal index/table component. Include it on any wrapper selector to get
@@ -160,7 +160,9 @@
             right: 0;
             margin-right: 1rem;
             button {
-                @extend .btn-small;
+                // FormHelper already renders a filled button. Only adjust its size.
+                height: calc(0.75 * var(--btn-height));
+                font-size: 13px;
                 padding-left: 0.5rem !important;
                 padding-right: 0.5rem !important;
                 margin-left: 0.5rem;
@@ -317,11 +319,7 @@
                 min-width: 12rem;
             }
 
-            &.waiting_approval {
-                background-color: color-mix(in srgb, var(--md-sys-color-error-container) 40%, var(--md-sys-color-surface));
-                border-left: 3px solid #e88;
-            }
-
+            &.waiting_approval,
             &.draft {
                 background-color: color-mix(in srgb, var(--md-sys-color-error-container) 40%, var(--md-sys-color-surface));
                 border-left: 3px solid #e88;
@@ -349,7 +347,9 @@
                     border-radius: 4px;
                 }
                 a {
-                    @extend .btn-small, .text;
+                    // Paginator generates plain links. Include only the text button rules.
+                    @include material.btn($height: calc(0.75 * var(--btn-height)), $font-size: 13px);
+                    @include material.btn-flat;
                     color: var(--md-sys-color-on-surface) !important;
                     width: 100%;
                     padding-left: 0.5rem !important;

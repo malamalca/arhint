@@ -336,7 +336,7 @@ class BankStatementImport
                         || ($indicator === 'DBIT' && $partyType instanceof Creditor);
 
                     if ($isCounterparty) {
-                        $client = (string)($partyType->getName() ?? '');
+                        $client = $partyType->getName() ?? '';
                         if ($partyAccount instanceof IbanAccount) {
                             $counterIban = (string)$partyAccount->getIban();
                         }
@@ -351,10 +351,10 @@ class BankStatementImport
                     foreach ($remittance->getStructuredBlocks() as $block) {
                         $cri = $block->getCreditorReferenceInformation();
                         if ($cri !== null && $ref === '') {
-                            $ref = (string)($cri->getRef() ?? '');
+                            $ref = $cri->getRef() ?? '';
                         }
                         if ($descript === '') {
-                            $descript = (string)($block->getAdditionalRemittanceInformation() ?? '');
+                            $descript = $block->getAdditionalRemittanceInformation() ?? '';
                         }
                     }
                     // Unstructured fallback

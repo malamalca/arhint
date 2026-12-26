@@ -14,7 +14,7 @@ use Projects\Model\Table\ProjectsTasksCommentsTable;
  * ProjectsTasks Controller
  *
  * @property \Projects\Model\Table\ProjectsTasksTable $ProjectsTasks
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class ProjectsTasksController extends AppController
 {

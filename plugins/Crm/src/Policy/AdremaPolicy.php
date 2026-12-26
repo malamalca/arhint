@@ -11,6 +11,13 @@ use Crm\Model\Entity\Adrema;
  */
 class AdremaPolicy
 {
+    /**
+     * Authorize send action
+     *
+     * @param \App\Model\Entity\User $user User
+     * @param \Crm\Model\Entity\Adrema $entity Entity
+     * @return bool
+     */
     public function canSend(User $user, Adrema $entity): bool
     {
         return $user->hasRole('editor') && $this->canView($user, $entity);

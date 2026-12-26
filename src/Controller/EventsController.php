@@ -38,7 +38,7 @@ class EventsController extends AppController
             $event->setResult($this->redirect([
                 'controller' => 'Events',
                 'action' => $request->getParam('action'),
-                ...$request->getParam('pass', []),
+                ...(array)$request->getParam('pass', []),
                 '?' => $request->getQueryParams(),
             ], 301));
 

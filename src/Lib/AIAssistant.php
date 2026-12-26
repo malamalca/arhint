@@ -814,7 +814,7 @@ class AIAssistant
                     );
 
                     try {
-                        $result = $this->executeToolCall((string)$tool, (array)$arguments, $activeTools, $catalogMode);
+                        $result = $this->executeToolCall((string)$tool, $arguments, $activeTools, $catalogMode);
                         if (is_array($result) && isset($result['redirect_url'])) {
                             $this->redirectUrl = $result['redirect_url'];
                         }

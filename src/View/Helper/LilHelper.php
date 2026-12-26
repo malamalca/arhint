@@ -250,7 +250,7 @@ class LilHelper extends Helper
         $params = func_get_args();
 
         if (preg_match_all('/\[(\$(\d))?([^\]]+)\]/i', $params[0], $matches)) {
-            $ret = $params[0];
+            $ret = (string)$params[0];
             foreach ($matches[0] as $k => $match) {
                 $index = $k;
                 if (!empty($matches[2][$k])) {
@@ -893,9 +893,9 @@ class LilHelper extends Helper
 
                 if (isset($line['class']) && isset($line['method'])) {
                     if (is_object($line['class'])) {
-                        $use_object =& $line['class'];
+                        $use_object = $line['class'];
                     } else {
-                        $use_object =& $this->_View->{$line['class']};
+                        $use_object = $this->_View->{$line['class']};
                     }
 
                     $callable = [$use_object, $line['method']];

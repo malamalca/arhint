@@ -71,7 +71,7 @@ class AttachmentTextReader
      * @param int $firstPage First PDF page (1-based).
      * @param int|null $lastPage Last PDF page, null for the last page of the document.
      * @param bool $ocr Run OCR first (PDF only), for documents without a text layer.
-     * @return array{text?: string, page_texts?: array<int, string>, pages?: int, first_page?: int, last_page?: int, error?: string}
+     * @return array{text?: string, page_texts?: array<int, string>, pages?: int, first_page?: int, last_page?: int, error?: string, no_text_layer?: bool}
      */
     public function read(Attachment $attachment, int $firstPage = 1, ?int $lastPage = null, bool $ocr = false): array
     {
@@ -90,7 +90,7 @@ class AttachmentTextReader
             }
             $text = (string)file_get_contents($path);
             if (!mb_check_encoding($text, 'UTF-8')) {
-                $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1250');
+                $text = (string)mb_convert_encoding($text, 'UTF-8', 'Windows-1250');
             }
 
             return ['text' => $text];
@@ -103,7 +103,7 @@ class AttachmentTextReader
      * Read a PDF; when it has no text layer retry with OCR. Intended for background jobs.
      *
      * @param \App\Model\Entity\Attachment $attachment Attachment.
-     * @return array{text?: string, page_texts?: array<int, string>, pages?: int, first_page?: int, last_page?: int, error?: string}
+     * @return array{text?: string, page_texts?: array<int, string>, pages?: int, first_page?: int, last_page?: int, error?: string, no_text_layer?: bool}
      */
     public function readWithOcrFallback(Attachment $attachment): array
     {

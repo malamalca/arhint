@@ -51,16 +51,42 @@ class CrmMailer extends ArhintMailer
         $this->attachFiles($files);
     }
 
+    /**
+     * Application for an opinion
+     *
+     * @param \App\Model\Entity\User $sender Sender user entity
+     * @param \Crm\Model\Entity\AdremasContact $address Contact entity
+     * @param \Crm\Model\Entity\Adrema $adrema Adrema entity
+     * @return void
+     */
     public function sloMnenja(User $sender, AdremasContact $address, Adrema $adrema): void
     {
         $this->application($sender, $address, $adrema, 'slo_mnenja', 'Vloga za mnenje za gradnjo');
     }
 
+    /**
+     * Application for project conditions
+     *
+     * @param \App\Model\Entity\User $sender Sender user entity
+     * @param \Crm\Model\Entity\AdremasContact $address Contact entity
+     * @param \Crm\Model\Entity\Adrema $adrema Adrema entity
+     * @return void
+     */
     public function sloPogoji(User $sender, AdremasContact $address, Adrema $adrema): void
     {
         $this->application($sender, $address, $adrema, 'slo_pogoji', 'Vloga za projektne pogoje za gradnjo');
     }
 
+    /**
+     * Sends an application with the filled spreadsheet attached
+     *
+     * @param \App\Model\Entity\User $sender Sender user entity
+     * @param \Crm\Model\Entity\AdremasContact $address Contact entity
+     * @param \Crm\Model\Entity\Adrema $adrema Adrema entity
+     * @param string $template Template name
+     * @param string $subject Email subject
+     * @return void
+     */
     private function application(
         User $sender,
         AdremasContact $address,
@@ -102,6 +128,13 @@ class CrmMailer extends ArhintMailer
         );
     }
 
+    /**
+     * Adds files to the message; attachment names must be unique
+     *
+     * @param array<\App\Model\Entity\Attachment> $files Attachment entities
+     * @param array $attachments Attachments already prepared for the message
+     * @return void
+     */
     private function attachFiles(array $files, array $attachments = []): void
     {
         foreach ($files as $file) {
@@ -113,7 +146,9 @@ class CrmMailer extends ArhintMailer
         $this->setAttachments($attachments);
     }
 
-    /** @var array{headers: string, message: string, ...}|null */
+    /**
+     * @var array{headers: string, message: string, ...}|null
+     */
     private ?array $accepted = null;
 
     /** @return array{headers: string, message: string, ...}|null */

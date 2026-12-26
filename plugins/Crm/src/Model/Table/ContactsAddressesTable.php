@@ -124,7 +124,10 @@ class ContactsAddressesTable extends Table
      */
     public function beforeSave(Event $event, Entity $entity, ArrayObject $options): void
     {
-        if (empty($entity->country) || (!$entity->isNew() && $entity->isDirty('country_code') && !$entity->isDirty('country'))) {
+        if (
+            empty($entity->country) ||
+            (!$entity->isNew() && $entity->isDirty('country_code') && !$entity->isDirty('country'))
+        ) {
             $countries = Configure::read('Crm.countries', []);
             $entity->country = $countries[strtoupper(trim((string)$entity->country_code))] ?? null;
         }

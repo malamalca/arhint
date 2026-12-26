@@ -2,7 +2,6 @@
 
 @forward "vendor/Materialize/components/tokens.module";
 @forward "vendor/Materialize/components/theme.module";
-//@forward "components/_theme_variables";
 @forward "vendor/Materialize/components/colors.module";
 @forward "vendor/Materialize/components/typography.module";
 @forward "vendor/Materialize/components/mixins.module";
@@ -10,7 +9,7 @@
 @forward "vendor/Materialize/components/variables";
 @forward "vendor/Materialize/components/normalize";
 
-// components
+// Include only the Materialize components used by the application.
 @forward "vendor/Materialize/components/global";
 @forward "vendor/Materialize/components/typography";
 @forward "vendor/Materialize/components/buttons";
@@ -28,15 +27,10 @@
 @forward "vendor/Materialize/components/modal";
 @forward "vendor/Materialize/components/collapsible";
 @forward "vendor/Materialize/components/chips";
-@forward "vendor/Materialize/components/materialbox";
 @forward "vendor/Materialize/components/forms/forms";
 @forward "vendor/Materialize/components/table_of_contents";
 @forward "vendor/Materialize/components/sidenav";
 @forward "vendor/Materialize/components/preloader";
-@forward "vendor/Materialize/components/slider";
-@forward "vendor/Materialize/components/carousel";
-@forward "vendor/Materialize/components/tapTarget";
-@forward "vendor/Materialize/components/pulse";
 @forward "vendor/Materialize/components/datepicker";
 @forward "vendor/Materialize/components/timepicker";
 @forward "vendor/Materialize/components/breadcrumb";
@@ -60,7 +54,7 @@
 @forward "components/logs-table";
 @forward "components/ai-assistant";
 
-@forward "../../plugins/projects/webroot/sass/crm";
+@forward "../../plugins/Projects/webroot/sass/projects";
 
 @forward "material-icons";
 @forward "overrides";

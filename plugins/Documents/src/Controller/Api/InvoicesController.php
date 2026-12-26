@@ -160,7 +160,7 @@ class InvoicesController extends Controller
                 return $this->error(
                     422,
                     'invalid_invoice',
-                    sprintf('The VAT rate %s %% is not defined for the company.', (float)$percent),
+                    sprintf('The VAT rate %s %% is not defined for the company.', $percent),
                 );
             }
         }
@@ -257,7 +257,7 @@ class InvoicesController extends Controller
                     return $this->error(
                         422,
                         'tax_confirmation_failed',
-                        (string)($prepared?->error_message ?: 'Tax preparation failed.'),
+                        $prepared?->error_message ?: 'Tax preparation failed.',
                         ['tax_error_code' => $prepared?->error_code],
                     );
                 }
@@ -278,7 +278,7 @@ class InvoicesController extends Controller
             return $this->pending($confirmation);
         }
 
-        return [(string)$invoice->id, $confirmation?->zoi, $confirmation?->eor];
+        return [$invoice->id, $confirmation?->zoi, $confirmation?->eor];
     }
 
     /** Return the durable invoice identity when confirmation is still outstanding. */
@@ -287,7 +287,7 @@ class InvoicesController extends Controller
         return $this->error(
             502,
             'tax_confirmation_failed',
-            (string)($row->error_message ?: 'Confirmation pending. Retry with the same key.'),
+            $row->error_message ?: 'Confirmation pending. Retry with the same key.',
             ['invoice_id' => $row->invoice_id, 'tax_error_code' => $row->error_code, 'tax_zoi' => $row->zoi],
         );
     }

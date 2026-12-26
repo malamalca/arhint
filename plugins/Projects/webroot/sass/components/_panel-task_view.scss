@@ -1,13 +1,4 @@
-@use '../../../../../webroot/sass/vendor/Materialize/components/buttons' as *;
-
-/* Color variables for consistency and easy theme changes */
-$primary-bg: #fff;
-$secondary-bg: #f9f9f9;
 $border-color: #ccc;
-$text-primary: #333;
-$text-secondary: #555;
-$text-muted: #333;
-$hover-bg: #ccc;
 
 /* Mixin for repeated connector line styling */
 @mixin connector-line($left: 7rem) {
@@ -32,9 +23,7 @@ $hover-bg: #ccc;
     --avatar-w: 64px;
     position: relative;
 
-    /* Vertical connector line that links `.task-view-description` blocks.
-       Position it 3rem from the left border of this container so the
-       visible line appears 3rem to the right of the elements' left edge. */
+    // Vertical connector between task descriptions.
     @include connector-line;
     #task-view-sidebar {
         float: right;
@@ -42,14 +31,13 @@ $hover-bg: #ccc;
         margin-left: var(--task-sidebar-gap);
         padding: 1rem;
         background-color: #f9f9f9;
-        border: solid 1px #ccc; 
+        border: solid 1px $border-color;
         border-radius: 4px;
         font-size: 0.9rem;
         color: #555;
         /* label/value layout so labels are equal width and values align */
         p {
             display: flex;
-            align-items: top;
             margin: 0 0 0.5rem 0;
         }
 
@@ -83,12 +71,10 @@ $hover-bg: #ccc;
         width: calc(100% - var(--task-sidebar-w) - var(--task-sidebar-gap));
         box-sizing: border-box;
         display: flex;
-          position: relative;
-          z-index: 1;
-          /* ensure the element background covers the connector so the line
-              does not run through the box; visible portions remain only in
-              the gaps between elements (their margins) */
-          background-color: #fff;
+        position: relative;
+        z-index: 1;
+        // Cover the connector except in the gaps between entries.
+        background-color: #fff;
         margin-bottom: 1rem;
         align-items: flex-start;
 
@@ -133,13 +119,16 @@ $hover-bg: #ccc;
                 div.actions {
                     float: right;
 
-                    a.dropdown-task, a.dropdown-comment {
-                        @extend  .btn-small, .text;
-                        color: #333;
+                    a.dropdown-task {
                         padding: 0;
                         height: auto;
+
+                        &:not(:hover):not(:focus) {
+                            color: #333;
+                        }
+
                         &:hover {
-                            background-color: #ccc;
+                            background-color: $border-color;
                         }
                     }
                 }
@@ -254,19 +243,8 @@ $hover-bg: #ccc;
         padding-left: 8rem;
         font-size: 90%;
 
-        &::before {
-            content: '';
-            position: absolute;
-            left: 7rem;
-            top: 0;
-            bottom: 0;
-            width: 2px;
-            background-color: #ccc;
-            z-index: 0;
-            pointer-events: none;
-        }
-    
-        
+        @include connector-line;
+
         .who {
             margin: 0 0 0.25rem 0;
             color: #333;

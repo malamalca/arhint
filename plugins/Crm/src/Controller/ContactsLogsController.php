@@ -12,7 +12,7 @@ use Cake\Routing\Router;
  * ContactsLogs Controller
  *
  * @property \Crm\Model\Table\ContactsLogsTable $ContactsLogs
- * @method \Cake\Datasource\Paging\PaginatedInterface paginate($object = null, array $settings = [])
+ * @method \Cake\Datasource\Paging\PaginatedInterface<int, mixed> paginate($object = null, array $settings = [])
  */
 class ContactsLogsController extends AppController
 {

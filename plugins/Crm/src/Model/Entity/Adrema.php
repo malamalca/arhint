@@ -27,6 +27,12 @@ use JsonException;
  */
 class Adrema extends Entity
 {
+    /**
+     * Returns the current file uploaded through a form field.
+     *
+     * @param string $field Form field name.
+     * @return \App\Model\Entity\Attachment|null
+     */
     public function formFile(string $field): ?Attachment
     {
         $id = $this->user_data[$field] ?? null;

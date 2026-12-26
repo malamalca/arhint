@@ -27,6 +27,19 @@ Read and edit the environment specific `config/app_local.php` and setup the
 `'Datasources'` and any other configuration relevant for your application.
 Other environment agnostic settings can be changed in `config/app.php`.
 
+## Stylesheets
+
+Use Node.js 24.15 or later in the 24.x series. Run `npm ci --ignore-scripts` from
+the repository root to install the development tools. Production serves the
+committed CSS directly.
+
+- `npm run lint:css` checks application and plugin CSS and SCSS with Stylelint.
+  It excludes vendor styles, minified files and the generated main bundle.
+- `npm run build:css` compiles `webroot/sass/main.scss` with Dart Sass.
+- `npm run check:css` runs both steps. Commit the regenerated
+  `webroot/css/main.css` and `webroot/css/main.css.map` with Sass changes.
+  CI rebuilds them and checks for differences.
+
 ## Deployment
 
 Run `bin/deploy.sh --pull` as the deploy user who owns the checkout. The script

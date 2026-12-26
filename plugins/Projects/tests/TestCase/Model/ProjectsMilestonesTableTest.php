@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Projects\Test\TestCase\Model;
 
-use Projects\Model\Table\ProjectsMilestonesTable;
 use Cake\TestSuite\TestCase;
+use Projects\Model\Table\ProjectsMilestonesTable;
 
 /**
  * Projects\Model\Table\ProjectsMilestonesTable Test Case

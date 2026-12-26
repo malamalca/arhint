@@ -745,7 +745,7 @@ class EslogImport
             $errors = libxml_get_errors();
             $messages = [];
             foreach ($errors as $error) {
-                $messages[] = trim((string)$error->message);
+                $messages[] = trim($error->message);
             }
             libxml_clear_errors();
 
@@ -763,7 +763,7 @@ class EslogImport
             $errors = libxml_get_errors();
             $messages = [];
             foreach ($errors as $error) {
-                $messages[] = trim((string)$error->message);
+                $messages[] = trim($error->message);
             }
             libxml_clear_errors();
 
