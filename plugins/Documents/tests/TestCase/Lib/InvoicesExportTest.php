@@ -109,7 +109,7 @@ class InvoicesExportTest extends TestCase
         $this->assertStringContainsString(Invoice::REVERSE_CHARGE_NOTICE, $custom);
         $this->assertStringContainsString('39,60', $custom);
         $this->assertStringContainsString('Za plačilo 230,00', $custom);
-        $this->assertStringContainsString('SI12345678', $custom);
+        $this->assertStringContainsString(Invoice::REVERSE_CHARGE_NOTICE . '<br>ID za DDV izdajatelja SI12345678', $custom);
         unset($invoice->tpl_body);
 
         $legacy = new DOMDocument();
@@ -148,6 +148,35 @@ class InvoicesExportTest extends TestCase
         $invoice->inversed_tax = false;
         $table->saveOrFail($invoice);
         $this->assertEquals(274.35, $invoice->total);
+    }
+
+    public function testIssuerVatIdSharesTheCustomReverseChargeNoticeStyle(): void
+    {
+        $invoice = $this->invoice(self::INVOICE_ISSUED);
+        $invoice->inversed_tax = true;
+        $invoice->issuer->tax_no = 'SI12345678';
+        $invoice->buyer->tax_no = 'SI87654321';
+        $invoice->tpl_body = (object)['body' => <<<'XSL'
+            <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                <xsl:template match="/">
+                    <html><body>
+                        <table>
+                            <xsl:for-each select="//PoljubnoBesedilo/Besedilo[Tekst1='DAVCNI_TEKST']">
+                                <tr><td colspan="5"><b><xsl:value-of select="concat(Tekst2, Tekst3)"/></b></td></tr>
+                            </xsl:for-each>
+                        </table>
+                        <p>Fakturist</p>
+                    </body></html>
+                </xsl:template>
+            </xsl:stylesheet>
+            XSL];
+
+        $html = (new InvoicesExport())->export('html', [$invoice]);
+        $this->assertStringContainsString(
+            '<b>' . Invoice::REVERSE_CHARGE_NOTICE . '<br>ID za DDV izdajatelja SI12345678</b>',
+            $html,
+        );
+        $this->assertSame(1, substr_count($html, 'SI12345678'));
     }
 
     public function testReceivedReverseChargeSepa(): void

@@ -364,13 +364,22 @@ class InvoicesExport
     {
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $lines = [];
-        if (!str_contains($text, Invoice::REVERSE_CHARGE_NOTICE)) {
-            $lines[] = '<strong>' . h(Invoice::REVERSE_CHARGE_NOTICE) . '</strong>';
+        $issuerId = '';
+        if (!empty($invoice->issuer->tax_no) && !str_contains($text, $invoice->issuer->tax_no)) {
+            $issuerId = 'ID za DDV izdajatelja ' . h($invoice->issuer->tax_no);
         }
-        foreach (['izdajatelja' => $invoice->issuer, 'kupca' => $invoice->buyer] as $role => $client) {
-            if (!empty($client->tax_no) && !str_contains($text, $client->tax_no)) {
-                $lines[] = 'ID za DDV ' . $role . ' ' . h($client->tax_no);
-            }
+        $notice = h(Invoice::REVERSE_CHARGE_NOTICE);
+        $position = strpos($html, $notice);
+        if (!str_contains($text, Invoice::REVERSE_CHARGE_NOTICE)) {
+            $lines[] = '<strong>' . $notice . ($issuerId !== '' ? '<br>' . $issuerId : '') . '</strong>';
+        } elseif ($issuerId !== '' && $position !== false) {
+            // Keep the ID inside the template's styled notice cell, before the signature.
+            $html = substr_replace($html, '<br>' . $issuerId, $position + strlen($notice), 0);
+        } elseif ($issuerId !== '') {
+            $lines[] = $issuerId;
+        }
+        if (!empty($invoice->buyer->tax_no) && !str_contains($text, $invoice->buyer->tax_no)) {
+            $lines[] = 'ID za DDV kupca ' . h($invoice->buyer->tax_no);
         }
         $groups = $invoice->reverseChargeBreakdown();
         foreach ($groups as $group) {
