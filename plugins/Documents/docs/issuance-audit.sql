@@ -1,12 +1,11 @@
 -- Read only. Run against a copy before upgrading. Issue year is a proxy for legacy allocation year.
-WITH records AS (
+SELECT r.kind, r.counter_id, YEAR(r.dat_issue) AS issue_year, r.counter, COUNT(*) AS uses_of_number,
+       GROUP_CONCAT(r.id ORDER BY r.id) AS record_ids
+FROM (
     SELECT 'Invoices' AS kind, id, owner_id, counter_id, counter, dat_issue FROM invoices
     UNION ALL SELECT 'Documents', id, owner_id, counter_id, counter, dat_issue FROM documents
     UNION ALL SELECT 'TravelOrders', id, owner_id, counter_id, counter, dat_issue FROM travel_orders
-)
-SELECT r.kind, r.counter_id, YEAR(r.dat_issue) AS issue_year, r.counter, COUNT(*) AS uses_of_number,
-       GROUP_CONCAT(r.id ORDER BY r.id) AS record_ids
-FROM records r LEFT JOIN documents_counters c ON c.id = r.counter_id
+) r LEFT JOIN documents_counters c ON c.id = r.counter_id
 GROUP BY r.kind, r.counter_id, YEAR(r.dat_issue), r.counter
 HAVING COUNT(*) > 1 OR MIN(c.id) IS NULL OR MIN(c.owner_id = r.owner_id) = 0
     OR MIN(LOWER(c.kind) = LOWER(r.kind)) = 0

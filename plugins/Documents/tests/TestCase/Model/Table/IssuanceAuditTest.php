@@ -165,6 +165,29 @@ class IssuanceAuditTest extends TestCase
         $this->assertSame(3, (int)$record['parties_found']);
     }
 
+    public function testDetailedAuditMatchesSummary(): void
+    {
+        $db = TableRegistry::getTableLocator()->get('Documents.Invoices')->getConnection();
+        $docs = ROOT . '/plugins/Documents/docs/';
+        $summary = $db->execute(file_get_contents($docs . 'issuance-summary.sql'))->fetchAll('assoc');
+        $counts = array_column($summary, 'findings', 'check_name');
+        $queries = preg_split('/;\s*$/m', file_get_contents($docs . 'issuance-audit.sql'), -1, PREG_SPLIT_NO_EMPTY);
+        $this->assertCount(7, $queries);
+        [, $amounts, $orphans, $links, $attachments, $clients] = array_map(
+            fn(string $sql) => $db->execute(trim($sql))->fetchAll('assoc'),
+            $queries,
+        );
+
+        $this->assertCount((int)$counts['05_check_amounts'], $amounts);
+        $this->assertCount(
+            $counts['06_orphan_items'] + $counts['07_orphan_taxes'] + $counts['08_orphan_confirmations'],
+            $orphans,
+        );
+        $this->assertCount((int)$counts['09_inconsistent_link_groups'], $links);
+        $this->assertCount((int)$counts['10_orphan_attachments'], $attachments);
+        $this->assertCount((int)$counts['11_ambiguous_client_parents'], $clients);
+    }
+
     public function testAuditQueriesReturnCountsWithoutExposingBusinessData(): void
     {
         $db = TableRegistry::getTableLocator()->get('Documents.Invoices')->getConnection();

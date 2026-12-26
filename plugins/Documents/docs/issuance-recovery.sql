@@ -1,11 +1,6 @@
 -- Local investigation only. Run on a pre-upgrade copy. Keep the IDs and amounts private.
 -- Search the backup for invoices.id = missing_invoice_id. Never POST this order again.
 -- XML fields are hints for matching the original document. Verify them against the saved request.
-WITH missing AS (
-    SELECT f.* FROM invoices_tax_confirmations f
-    LEFT JOIN invoices i ON i.id = f.invoice_id
-    WHERE i.id IS NULL
-)
 SELECT f.invoice_id AS missing_invoice_id, f.id AS confirmation_id, f.issued_at,
        f.bp_no, f.device_no,
        CASE WHEN LOCATE('InvoiceNumber>', f.last_request) > 0
@@ -25,4 +20,7 @@ SELECT f.invoice_id AS missing_invoice_id, f.id AS confirmation_id, f.issued_at,
             JOIN invoices other_i ON other_i.id = other_f.invoice_id
             WHERE (other_f.eor = f.eor AND NULLIF(f.eor, '') IS NOT NULL)
                OR (other_f.zoi = f.zoi AND NULLIF(f.zoi, '') IS NOT NULL)) AS matching_confirmations_with_parent
-FROM missing f ORDER BY f.issued_at;
+FROM invoices_tax_confirmations f
+LEFT JOIN invoices i ON i.id = f.invoice_id
+WHERE i.id IS NULL
+ORDER BY f.issued_at;
