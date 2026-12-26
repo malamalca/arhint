@@ -653,6 +653,24 @@ class MarketingControllersTest extends TestCase
     }
 
     /**
+     * @param string $url Campaign image URL.
+     * @param string $expected Expected image bytes.
+     * @return void
+     */
+    private function assertCampaignImage(string $url, string $expected): void
+    {
+        $this->get($url);
+        $body = $this->_response->getBody();
+        try {
+            $this->assertResponseOk();
+            $this->assertSame($expected, (string)$body);
+        } finally {
+            // Windows keeps the upload directory in use while the file stream is open.
+            $body->close();
+        }
+    }
+
+    /**
      * @return void
      */
     public function testUploadBeforeSavingCampaign(): void
@@ -696,9 +714,7 @@ class MarketingControllersTest extends TestCase
         $this->get($image['url']);
         $this->assertResponseCode(404);
         $this->session(['Marketing' => $session]);
-        $this->get($image['url']);
-        $this->assertResponseOk();
-        $this->assertSame($png, (string)$this->_response->getBody());
+        $this->assertCampaignImage($image['url'], $png);
         $this->post($upload, [
             'kind' => 'attachment', 'uploads' => [$file('info.pdf', $pdf), $file('more.pdf', $pdf)],
         ]);
@@ -790,9 +806,7 @@ class MarketingControllersTest extends TestCase
         $this->assertResponseContains('src="' . $image . '"');
         $this->assertResponseContains('width="400"');
         $this->assertResponseContains('margin:8px auto');
-        $this->get($image);
-        $this->assertResponseOk();
-        $this->assertSame($png, (string)$this->_response->getBody());
+        $this->assertCampaignImage($image, $png);
         $this->get(str_replace($id, MARKETING_CAMPAIGN_1, $image));
         $this->assertResponseCode(404);
         $this->post('/marketing/campaigns/duplicate/' . $id);
