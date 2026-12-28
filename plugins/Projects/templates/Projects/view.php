@@ -15,6 +15,7 @@ use Projects\Lib\ProjectOverview;
  *
  * @var \App\View\AppView $this
  * @var \Projects\Model\Entity\Project $project
+ * @var bool $hasCde
  * @var \Projects\Lib\KnowledgeBase\KbDocument|null $kbDocument
  * @var bool $kbPending
  * @var array<\Cake\Datasource\EntityInterface> $authorityCases
@@ -350,6 +351,7 @@ echo $this->Lil->panels([
     'panels' => [
         'header' => $this->element('Projects.dashboard/header', compact(
             'project',
+            'hasCde',
             'projectsStatuses',
             'weeks',
             'entries',

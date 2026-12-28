@@ -1,9 +1,12 @@
 <?php
+use Projects\Lib\CdeRole;
+
 /**
  * @var \Projects\Model\Entity\ProjectsUser $projectsUser
  * @var array<string, mixed> $users
  * @var \App\Model\Entity\User $newUser
  * @var array<string, string> $counters
+ * @var list<string> $disciplines
  */
 
 $isNewUser = (bool)$this->getRequest()->getData('new_user') || empty($users);
@@ -60,6 +63,7 @@ $lines['user'] = [
         'options' => [
             'type' => 'select',
             'options' => $users,
+            'disabled' => !$projectsUser->isNew(),
             'label' => __d('projects', 'User') . ':',
         ],
     ],
@@ -126,6 +130,45 @@ if ($canCreate) {
     )) . '</p>';
     $lines['new_end'] = '</div>';
 }
+
+$lines['cde_role'] = [
+    'method' => 'control',
+    'parameters' => [
+        'field' => 'cde_role',
+        'options' => [
+            'type' => 'select',
+            'empty' => __d('projects', 'No CDE access'),
+            'label' => __d('projects', 'CDE role'),
+            'options' => CdeRole::labels(),
+        ],
+    ],
+];
+$lines['cde_discipline'] = [
+    'method' => 'control',
+    'parameters' => [
+        'field' => 'cde_discipline',
+        'options' => [
+            'type' => 'select',
+            'empty' => '—',
+            'label' => __d('projects', 'CDE discipline (required for contributors)'),
+            'options' => array_combine($disciplines, $disciplines),
+        ],
+    ],
+];
+
+$codes = array_keys(CdeRole::stages());
+$lines['cde_stages'] = [
+    'method' => 'control',
+    'parameters' => [
+        'field' => 'cde_stages',
+        'options' => [
+            'type' => 'select',
+            'multiple' => true,
+            'label' => __d('projects', 'CDE stages'),
+            'options' => array_combine($codes, $codes),
+        ],
+    ],
+];
 
 $lines['submit'] = [
     'method' => 'button',

@@ -1547,3 +1547,36 @@ msgstr ""
 
 msgid "Milestone (the project has none yet)"
 msgstr ""
+
+msgid "CDE administrator"
+msgstr ""
+
+msgid "Project manager / coordinator"
+msgstr ""
+
+msgid "Contributor"
+msgstr ""
+
+msgid "Reviewer / sharing approval"
+msgstr ""
+
+msgid "Site user / viewer"
+msgstr ""
+
+msgid "CDE role"
+msgstr ""
+
+msgid "CDE discipline (required for contributors)"
+msgstr ""
+
+msgid "CDE stages"
+msgstr ""
+
+msgid "No CDE access"
+msgstr ""
+
+msgid "Choose a contributor discipline."
+msgstr ""
+
+msgid "Choose at least one CDE stage."
+msgstr ""

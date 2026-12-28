@@ -1,0 +1,7 @@
+{
+    "portal": "https://arhint.example.com",
+    "company": "00000000-0000-0000-0000-000000000000",
+    "root": "/volume1/CDE/ArhimDoo",
+    "stages": ["01_DPP", "02_DGD", "03_PZI", "05_PID", "00_IDZ", "01_IDP", "02_PZR"],
+    "protected": ["cde-service"]
+}

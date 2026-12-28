@@ -11,6 +11,9 @@ use Cake\ORM\Entity;
  * @property string $id
  * @property string|null $project_id
  * @property string|null $user_id
+ * @property string|null $cde_role
+ * @property string|null $cde_discipline
+ * @property array|null $cde_stages
  *
  * @property \Projects\Model\Entity\Project $project
  * @property \Projects\Model\Entity\User $user
@@ -29,6 +32,9 @@ class ProjectsUser extends Entity
     protected array $_accessible = [
         'project_id' => true,
         'user_id' => true,
+        'cde_role' => true,
+        'cde_discipline' => true,
+        'cde_stages' => true,
         'project' => true,
         'user' => true,
     ];

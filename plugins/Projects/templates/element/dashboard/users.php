@@ -9,8 +9,13 @@ declare(strict_types=1);
  */
 $rows = [];
 foreach ($project->users as $user) {
+    $role = \Projects\Lib\CdeRole::labels()[$user->_joinData->cde_role ?? ''] ?? '';
     $rows[] = '<li>' . $this->ProjectDashboard->avatar($user->name) . '<div class="grow">' . h($user->name) .
-        '<div class="pd-links">' . $this->ProjectDashboard->post(
+        ($role ? ' · ' . h(trim($role . ' ' . $user->_joinData->cde_discipline)) : '') .
+        '<div class="pd-links">' . $this->Html->link(
+            __d('projects', 'Edit'),
+            ['action' => 'user', $project->id, $user->id],
+        ) . $this->ProjectDashboard->post(
             __d('projects', 'Resend login instructions'),
             ['action' => 'resendInstructions', $project->id, $user->id],
             [],

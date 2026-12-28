@@ -34,3 +34,4 @@ parameters:
         - plugins/Documents/src/
         - plugins/Expenses/src/
         - plugins/Projects/src/
+        - plugins/Cde/src/

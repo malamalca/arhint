@@ -134,7 +134,8 @@ class ProjectsTable extends Table
                 }
             }
 
-            return !$locator->get('App.Logs')->exists(['model' => 'Project', 'foreign_id' => $project->id]);
+            return !$locator->get('Cde.Spaces')->exists(['project_id' => $project->id]) &&
+                !$locator->get('App.Logs')->exists(['model' => 'Project', 'foreign_id' => $project->id]);
         }, 'hasNoHistory');
 
         $rules->add($rules->isUnique(['owner_id', 'no']), 'uniqueNumber', ['errorField' => 'no']);

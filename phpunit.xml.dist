@@ -12,6 +12,7 @@
       <directory>plugins/Expenses/tests/TestCase/</directory>
       <directory>plugins/Documents/tests/TestCase/</directory>
       <directory>plugins/Projects/tests/TestCase/</directory>
+      <directory>plugins/Cde/tests/TestCase/</directory>
       <directory>plugins/Payrolls/tests/TestCase/</directory>
       <directory>plugins/Marketing/tests/TestCase/</directory>
     </testsuite>
@@ -28,6 +29,7 @@
       <directory suffix=".php">plugins/Expenses/src/</directory>
       <directory suffix=".php">plugins/Documents/src/</directory>
       <directory suffix=".php">plugins/Projects/src/</directory>
+      <directory suffix=".php">plugins/Cde/src/</directory>
       <directory suffix=".php">plugins/Payrolls/src/</directory>
       <directory suffix=".php">plugins/Marketing/src/</directory>
     </include>

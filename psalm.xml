@@ -17,6 +17,7 @@
         <directory name="plugins/Expenses/src" />
         <directory name="plugins/Documents/src" />
         <directory name="plugins/Projects/src" />
+        <directory name="plugins/Cde/src" />
         <ignoreFiles>
             <directory name="vendor" />
             <file name="src/Console/Installer.php" />

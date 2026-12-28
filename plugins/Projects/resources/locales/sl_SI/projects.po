@@ -1737,3 +1737,36 @@ msgstr "Splošno"
 
 msgid "Milestone (the project has none yet)"
 msgstr "Mejnik (projekt še nima nobenega)"
+
+msgid "CDE administrator"
+msgstr "Skrbnik CDE"
+
+msgid "Project manager / coordinator"
+msgstr "Vodja projekta / koordinator"
+
+msgid "Contributor"
+msgstr "Sodelavec"
+
+msgid "Reviewer / sharing approval"
+msgstr "Pregledovalec / odobritev za skupno rabo"
+
+msgid "Site user / viewer"
+msgstr "Uporabnik na gradbišču / bralec"
+
+msgid "CDE role"
+msgstr "Vloga v CDE"
+
+msgid "CDE discipline (required for contributors)"
+msgstr "Stroka v CDE (obvezno za sodelavce)"
+
+msgid "CDE stages"
+msgstr "Faze v CDE"
+
+msgid "No CDE access"
+msgstr "Brez dostopa do CDE"
+
+msgid "Choose a contributor discipline."
+msgstr "Izberite stroko sodelavca."
+
+msgid "Choose at least one CDE stage."
+msgstr "Izberite vsaj eno fazo CDE."

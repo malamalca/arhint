@@ -169,6 +169,8 @@ class Application extends BaseApplication implements
                 // One-click unsubscribe of mail clients (RFC 8058) and notifications of e-mail providers.
                 ['plugin' => 'Marketing', 'controller' => 'Track', 'action' => 'unsubscribe'],
                 ['plugin' => 'Marketing', 'controller' => 'Webhooks', 'action' => 'receive'],
+                // The DSM task uses a company-scoped token and never authenticates via browser cookies.
+                ['plugin' => 'Cde', 'controller' => 'Sync', 'action' => 'exchange'],
             ]);
         });
 

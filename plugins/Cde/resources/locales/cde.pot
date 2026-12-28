@@ -1,0 +1,1096 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Arhint::Cde\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "A concurrent scan finished first."
+msgstr ""
+
+msgid "Account"
+msgstr ""
+
+msgid "Activity"
+msgstr ""
+
+msgid "All files"
+msgstr ""
+
+msgid "Archived"
+msgstr ""
+
+msgid "Back to documents"
+msgstr ""
+
+msgid "Back to project"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Check the file name, type and upload size."
+msgstr ""
+
+msgid "Check the File Station HTTPS URL and service account."
+msgstr ""
+
+msgid "Check the project folder configuration."
+msgstr ""
+
+msgid "Choose an available folder and at least one stage."
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Configure a File Station shared folder for this company."
+msgstr ""
+
+msgid "Could not open the uploaded file."
+msgstr ""
+
+msgid "Creates WIP, Shared, Published and Archive in each selected stage, plus project, construction and handover folders. Existing files are kept."
+msgstr ""
+
+msgid "Document"
+msgstr ""
+
+msgid "Documentation stages"
+msgstr ""
+
+msgid "Documents"
+msgstr ""
+
+msgid "Download interrupted."
+msgstr ""
+
+msgid "File Station could not find the path (408)."
+msgstr ""
+
+msgid "File Station could not return the file."
+msgstr ""
+
+msgid "File Station failed ({0})."
+msgstr ""
+
+msgid "File Station is unavailable. Try again later."
+msgstr ""
+
+msgid "File Station login failed."
+msgstr ""
+
+msgid "Incomplete File Station listing. Retry the scan."
+msgstr ""
+
+msgid "Invalid stage directory."
+msgstr ""
+
+msgid "Last scan · {0}"
+msgstr ""
+
+msgid "Link a project folder in Synology File Station"
+msgstr ""
+
+msgid "Link and create folders"
+msgstr ""
+
+msgid "Link project folder"
+msgstr ""
+
+msgid "Manage project members"
+msgstr ""
+
+msgid "Missing File Station metadata."
+msgstr ""
+
+msgid "Models"
+msgstr ""
+
+msgid "Modified"
+msgstr ""
+
+msgid "Name, discipline or folder"
+msgstr ""
+
+msgid "No available project folders."
+msgstr ""
+
+msgid "No files to display."
+msgstr ""
+
+msgid "Only working files are indexed. No revisions have been issued."
+msgstr ""
+
+msgid "Overview"
+msgstr ""
+
+msgid "Project documents"
+msgstr ""
+
+msgid "Project settings"
+msgstr ""
+
+msgid "Select stages in the project settings."
+msgstr ""
+
+msgid "Project folder"
+msgstr ""
+
+msgid "Project linked. The next scan will check the WIP folders."
+msgstr ""
+
+msgid "Published"
+msgstr ""
+
+msgid "Rev."
+msgstr ""
+
+msgid "Scan complete. New or changed files need a second stable scan."
+msgstr ""
+
+msgid "Scan WIP"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Select a file."
+msgstr ""
+
+msgid "Shared"
+msgstr ""
+
+msgid "Sign out"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Team"
+msgstr ""
+
+msgid "The WIP folder exceeds the scan limit."
+msgstr ""
+
+msgid "The working file changed. Wait for the next scan."
+msgstr ""
+
+msgid "This project has no linked File Station folder."
+msgstr ""
+
+msgid "Toggle folders"
+msgstr ""
+
+msgid "Unexpected File Station entry."
+msgstr ""
+
+msgid "Upload"
+msgstr ""
+
+msgid "Uploaded to WIP. The file will appear after the stability checks."
+msgstr ""
+
+msgid "Waiting for first scan"
+msgstr ""
+
+msgid "WIP and Shared disciplines"
+msgstr ""
+
+msgid "WIP folder"
+msgstr ""
+
+msgid "You have no assigned stage in this project."
+msgstr ""
+
+msgid "Your assignment"
+msgstr ""
+
+msgid "Stages and disciplines"
+msgstr ""
+
+msgid "Stages and disciplines saved."
+msgstr ""
+
+msgid "Save changes"
+msgstr ""
+
+msgid "Select the disciplines for each stage. Deselecting a stage or discipline removes only its empty standard folders. Files and custom folders stay on the NAS."
+msgstr ""
+
+msgid "Settings saved. Some empty folders could not be removed."
+msgstr ""
+
+msgid "Add discipline"
+msgstr ""
+
+msgid "Discipline code"
+msgstr ""
+
+msgid "Enter a valid discipline code."
+msgstr ""
+
+msgid "Start with a letter. Use A–Z, digits, underscores or hyphens. Save the project settings to create the folders."
+msgstr ""
+
+msgid "Project settings changed. Reload and try again."
+msgstr ""
+
+msgid "Check the discipline selection for each stage."
+msgstr ""
+
+msgid "Create CDE"
+msgstr ""
+
+msgid "Check the project number and title."
+msgstr ""
+
+msgid "CDE created. Select the stages and disciplines."
+msgstr ""
+
+msgid "No active CDE projects are available to you."
+msgstr ""
+
+msgid "The folder {0} already exists. Link it explicitly or check the project name."
+msgstr ""
+
+msgid "Users and permissions"
+msgstr ""
+
+msgid "SMB permission preview"
+msgstr ""
+
+msgid "This plan uses saved assignments. It does not check or change live Synology permissions."
+msgstr ""
+
+msgid "Only listed WIP folders get read/write access. Parent folders allow navigation only. No Shared, Published or Archive access is planned."
+msgstr ""
+
+msgid "Link an existing personal DSM username once for all projects. Check it in DSM before saving. Include it in each project separately."
+msgstr ""
+
+msgid "Choose usernames from a DSM export"
+msgstr ""
+
+msgid "Select a UTF-8 CSV with usernames in the first column and a header row. The file stays in your browser."
+msgstr ""
+
+msgid "Usernames available"
+msgstr ""
+
+msgid "Check the CSV format and file size (maximum 5 MB)."
+msgstr ""
+
+msgid "No CDE role."
+msgstr ""
+
+msgid "Synology username"
+msgstr ""
+
+msgid "Include in this SMB plan"
+msgstr ""
+
+msgid "Link account"
+msgstr ""
+
+msgid "Read/write"
+msgstr ""
+
+msgid "Loose files and non-discipline folders only"
+msgstr ""
+
+msgid "No SMB access planned."
+msgstr ""
+
+msgid "Portal only"
+msgstr ""
+
+msgid "No linked account."
+msgstr ""
+
+msgid "Unlink account"
+msgstr ""
+
+msgid "This removes the link and all SMB plans for this account across projects. The DSM account stays unchanged."
+msgstr ""
+
+msgid "Unlink from all projects"
+msgstr ""
+
+msgid "Saved in Arhint. Synology permissions have not changed."
+msgstr ""
+
+msgid "Enter a personal Synology username."
+msgstr ""
+
+msgid "This Synology username is already linked."
+msgstr ""
+
+msgid "Could not save this link. Reload and try again."
+msgstr ""
+
+msgid "No matching stage or discipline."
+msgstr ""
+
+msgid "Inactive project."
+msgstr ""
+
+msgid "Inactive user or no Projects access."
+msgstr ""
+
+msgid "This role has no WIP access."
+msgstr ""
+
+msgid "Dry run only. No NAS changes."
+msgstr ""
+
+msgid "Managed access is off."
+msgstr ""
+
+msgid "Managed groups and folder permissions synchronized."
+msgstr ""
+
+msgid "Synchronization failed. Check the NAS task log."
+msgstr ""
+
+msgid "Verified by DSM"
+msgstr ""
+
+msgid "Username not found in DSM"
+msgstr ""
+
+msgid "Disabled or restricted DSM account"
+msgstr ""
+
+msgid "DSM identity changed. Check and relink."
+msgstr ""
+
+msgid "DSM verification failed"
+msgstr ""
+
+msgid "Automatic SMB updates enabled. Saved changes go to the NAS on its next scheduled run."
+msgstr ""
+
+msgid "Automatic SMB updates are off."
+msgstr ""
+
+msgid "Configure the DSM task to verify accounts."
+msgstr ""
+
+msgid "Waiting for a current DSM report."
+msgstr ""
+
+msgid "Disable sync and withdraw managed access"
+msgstr ""
+
+msgid "Enable automatic SMB updates"
+msgstr ""
+
+msgid "Verification pending"
+msgstr ""
+
+msgid "Saved. The next NAS task will process the change."
+msgstr ""
+
+msgid "Project linked. The next scan will check export folders."
+msgstr ""
+
+msgid "Uploaded to WIP."
+msgstr ""
+
+msgid "Document registered. No revision was created."
+msgstr ""
+
+msgid "The export changed. Scan again before submitting."
+msgstr ""
+
+msgid "Revision submitted for review."
+msgstr ""
+
+msgid "Revision authorized."
+msgstr ""
+
+msgid "The working file changed. Refresh and try again."
+msgstr ""
+
+msgid "Check the document name and submission purpose."
+msgstr ""
+
+msgid "Another document already uses this export name."
+msgstr ""
+
+msgid "Document changed. Reload and try again."
+msgstr ""
+
+msgid "Invalid revision path."
+msgstr ""
+
+msgid "The saved revision failed verification."
+msgstr ""
+
+msgid "This revision cannot be released."
+msgstr ""
+
+msgid "Exports"
+msgstr ""
+
+msgid "Archive"
+msgstr ""
+
+msgid "WIP is live. Only submitting an export creates a formal revision."
+msgstr ""
+
+msgid "Scan exports"
+msgstr ""
+
+msgid "Last export scan · {0}"
+msgstr ""
+
+msgid "Waiting for first export scan"
+msgstr ""
+
+msgid "Creates WIP, Shared and Published folders for each stage and project-wide revision storage. Existing files are kept."
+msgstr ""
+
+msgid "Save deliverables in 05_EXPORT. A stable export can be submitted for review."
+msgstr ""
+
+msgid "Submission"
+msgstr ""
+
+msgid "Registration"
+msgstr ""
+
+msgid "Document ID"
+msgstr ""
+
+msgid "Waiting for stable scan"
+msgstr ""
+
+msgid "Submitted"
+msgstr ""
+
+msgid "Changed"
+msgstr ""
+
+msgid "New export"
+msgstr ""
+
+msgid "Submit revision"
+msgstr ""
+
+msgid "Purpose"
+msgstr ""
+
+msgid "Register"
+msgstr ""
+
+msgid "Registered"
+msgstr ""
+
+msgid "In review"
+msgstr ""
+
+msgid "Revision details"
+msgstr ""
+
+msgid "Approve for sharing"
+msgstr ""
+
+msgid "Authorize publication"
+msgstr ""
+
+msgid "No revisions to display."
+msgstr ""
+
+msgid "Automatic project folders"
+msgstr ""
+
+msgid "Keep the same discipline, working area and file extension."
+msgstr ""
+
+msgid "Document details saved."
+msgstr ""
+
+msgid "Drawing"
+msgstr ""
+
+msgid "Model"
+msgstr ""
+
+msgid "Report"
+msgstr ""
+
+msgid "Calculation"
+msgstr ""
+
+msgid "Specification"
+msgstr ""
+
+msgid "Schedule"
+msgstr ""
+
+msgid "Permit or opinion"
+msgstr ""
+
+msgid "Other"
+msgstr ""
+
+msgid "Check the document number, title and location."
+msgstr ""
+
+msgid "Enter a document number and title."
+msgstr ""
+
+msgid "Choose a document type."
+msgstr ""
+
+msgid "Check the responsible designer, source and reference."
+msgstr ""
+
+msgid "This file already has a document ID."
+msgstr ""
+
+msgid "Document register"
+msgstr ""
+
+msgid "View export"
+msgstr ""
+
+msgid "Document number"
+msgstr ""
+
+msgid "Document title"
+msgstr ""
+
+msgid "Document type"
+msgstr ""
+
+msgid "Responsible designer"
+msgstr ""
+
+msgid "Location"
+msgstr ""
+
+msgid "Source document"
+msgstr ""
+
+msgid "Reference revision"
+msgstr ""
+
+msgid "Relink a moved or renamed file"
+msgstr ""
+
+msgid "Enter the existing path relative to WIP. This does not move files or rename releases."
+msgstr ""
+
+msgid "Working file path"
+msgstr ""
+
+msgid "Related documents"
+msgstr ""
+
+msgid "Release filename"
+msgstr ""
+
+msgid "Revision history"
+msgstr ""
+
+msgid "Clear filters"
+msgstr ""
+
+msgid "Number, title or location"
+msgstr ""
+
+msgid "All disciplines"
+msgstr ""
+
+msgid "Discipline"
+msgstr ""
+
+msgid "All types"
+msgstr ""
+
+msgid "All states"
+msgstr ""
+
+msgid "No matching documents."
+msgstr ""
+
+msgid "Register a working file or submit an export to add a document."
+msgstr ""
+
+msgid "Browse WIP"
+msgstr ""
+
+msgid "Document details"
+msgstr ""
+
+msgid "Download working file"
+msgstr ""
+
+msgid "Register a PDF drawing or IFC model in WIP. Only submitting an export creates a revision."
+msgstr ""
+
+msgid "Choose an eligible reviewer for this stage."
+msgstr ""
+
+msgid "Review changed. Reload and try again."
+msgstr ""
+
+msgid "Enter a review comment of up to 4000 characters."
+msgstr ""
+
+msgid "Review saved."
+msgstr ""
+
+msgid "Returned for correction"
+msgstr ""
+
+msgid "Rejected"
+msgstr ""
+
+msgid "Reviewer assigned"
+msgstr ""
+
+msgid "Review comment"
+msgstr ""
+
+msgid "Approved for sharing"
+msgstr ""
+
+msgid "Publication authorized"
+msgstr ""
+
+msgid "Invalid review action."
+msgstr ""
+
+msgid "View PDF"
+msgstr ""
+
+msgid "My reviews"
+msgstr ""
+
+msgid "Working copy. This file may change."
+msgstr ""
+
+msgid "Superseded revision. Do not use for current work."
+msgstr ""
+
+msgid "Correct the working file and submit a new revision."
+msgstr ""
+
+msgid "Reviewer"
+msgstr ""
+
+msgid "Project coordinators"
+msgstr ""
+
+msgid "Assign reviewer"
+msgstr ""
+
+msgid "Review decision"
+msgstr ""
+
+msgid "Add comment"
+msgstr ""
+
+msgid "Return for correction"
+msgstr ""
+
+msgid "Reject"
+msgstr ""
+
+msgid "A reason is required for rejection or correction."
+msgstr ""
+
+msgid "Save review"
+msgstr ""
+
+msgid "Review history"
+msgstr ""
+
+msgid "Open revision"
+msgstr ""
+
+msgid "Cannot display this PDF. Refresh the list or download the file."
+msgstr ""
+
+msgid "Previous page"
+msgstr ""
+
+msgid "Page"
+msgstr ""
+
+msgid "Next page"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
+
+msgid "Fit width"
+msgstr ""
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Loading PDF…"
+msgstr ""
+
+msgid "Coordination"
+msgstr ""
+
+msgid "Design review"
+msgstr ""
+
+msgid "Reference only"
+msgstr ""
+
+msgid "Project conditions"
+msgstr ""
+
+msgid "Opinions and building permit"
+msgstr ""
+
+msgid "Tender"
+msgstr ""
+
+msgid "Construction"
+msgstr ""
+
+msgid "As-built verification"
+msgstr ""
+
+msgid "Occupancy permit"
+msgstr ""
+
+msgid "Handover"
+msgstr ""
+
+msgid "Choose an issue purpose valid for this stage."
+msgstr ""
+
+msgid "Confirm authorization for construction."
+msgstr ""
+
+msgid "Authorized for construction"
+msgstr ""
+
+msgid "{0} only. Not for construction."
+msgstr ""
+
+msgid "Legacy issue. Not for construction."
+msgstr ""
+
+msgid "Coordination only. Not for construction."
+msgstr ""
+
+msgid "No current authorization for use."
+msgstr ""
+
+msgid "Uploaded to WIP"
+msgstr ""
+
+msgid "Metadata updated"
+msgstr ""
+
+msgid "Working file relinked"
+msgstr ""
+
+msgid "Submitted for review"
+msgstr ""
+
+msgid "Download"
+msgstr ""
+
+msgid "PDF preview"
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Audit trail"
+msgstr ""
+
+msgid "Permitted use"
+msgstr ""
+
+msgid "I authorize this exact PZI revision for construction."
+msgstr ""
+
+msgid "All purposes"
+msgstr ""
+
+msgid "Action"
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "No events to display."
+msgstr ""
+
+msgid "Older events"
+msgstr ""
+
+msgid "Reissue for another purpose"
+msgstr ""
+
+msgid "Receipt acknowledged"
+msgstr ""
+
+msgid "Confirming receipt does not approve the revision."
+msgstr ""
+
+msgid "Acknowledge receipt"
+msgstr ""
+
+msgid "Publication recipients"
+msgstr ""
+
+msgid "Email sent"
+msgstr ""
+
+msgid "Email failed"
+msgstr ""
+
+msgid "Email skipped"
+msgstr ""
+
+msgid "Email queued"
+msgstr ""
+
+msgid "Receipt pending"
+msgstr ""
+
+msgid "Register file"
+msgstr ""
+
+msgid "Folders"
+msgstr ""
+
+msgid "Team and permissions"
+msgstr ""
+
+msgid "Storage and synchronization"
+msgstr ""
+
+msgid "Project information"
+msgstr ""
+
+msgid "You cannot upload directly to WIP. Open a subfolder first."
+msgstr ""
+
+msgid "To upload a file, first open a writable folder in WIP."
+msgstr ""
+
+msgid "Upload one file at a time."
+msgstr ""
+
+msgid "Uploading…"
+msgstr ""
+
+msgid "Drop a file here or click to choose"
+msgstr ""
+
+msgid "Up to {0}"
+msgstr ""
+
+msgid "File Station could not find the session (119). Try again."
+msgstr ""
+
+msgid "Download file"
+msgstr ""
+
+msgid "Preview is not available for this file type."
+msgstr ""
+
+msgid "Trash"
+msgstr ""
+
+msgid "Move to Trash"
+msgstr ""
+
+msgid "Move “{0}” to Trash?"
+msgstr ""
+
+msgid "Moved to Trash"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Restored to WIP"
+msgstr ""
+
+msgid "A file already exists at the destination."
+msgstr ""
+
+msgid "Move not confirmed. Refresh WIP and Trash."
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "File actions"
+msgstr ""
+
+msgid "Link as reference"
+msgstr ""
+
+msgid "Copy to WIP"
+msgstr ""
+
+msgid "IFC preview"
+msgstr ""
+
+msgid "Copied to WIP"
+msgstr ""
+
+msgid "Stage reference added"
+msgstr ""
+
+msgid "Planned"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "On hold"
+msgstr ""
+
+msgid "Completed"
+msgstr ""
+
+msgid "Invalid stage status."
+msgstr ""
+
+msgid "Drawing verification"
+msgstr ""
+
+msgid "Printed revision"
+msgstr ""
+
+msgid "Open current revision"
+msgstr ""
+
+msgid "No current revision is authorized for construction."
+msgstr ""
+
+msgid "Construction site"
+msgstr ""
+
+msgid "Copied from"
+msgstr ""
+
+msgid "Stage status"
+msgstr ""
+
+msgid "Stage references"
+msgstr ""
+
+msgid "Submit a revision from the WIP file menu or Exports. Saving alone creates no revision."
+msgstr ""
+
+msgid "Download QR code"
+msgstr ""
+
+msgid "Use in another stage"
+msgstr ""
+
+msgid "Target stage and action"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Cannot open model. Check WebGL, the file and your access."
+msgstr ""
+
+msgid "Loading geometry…"
+msgstr ""
+
+msgid "Fit all"
+msgstr ""
+
+msgid "Section"
+msgstr ""
+
+msgid "No section"
+msgstr ""
+
+msgid "Section position"
+msgstr ""
+
+msgid "Element properties"
+msgstr ""
+
+msgid "Select a model element to inspect it."
+msgstr ""
+
+msgid "Inconsistent revision record"
+msgstr ""
+
+msgid "Missing, unreadable or wrong size"
+msgstr ""
+
+msgid "Unexpected file"
+msgstr ""
+
+msgid "Check incomplete"
+msgstr ""
+
+msgid "Checksum mismatch"
+msgstr ""
+
+msgid "Stage unavailable"
+msgstr ""
+
+msgid "File integrity"
+msgstr ""
+
+msgid "Reads all protected versions and current releases. No files are modified."
+msgstr ""
+
+msgid "Verify files"
+msgstr ""
+
+msgid "{0} verified · {1} issues"
+msgstr ""
+
+msgid "Protected folder permissions"
+msgstr ""
+
+msgid "DSM checks folder rules. Verify effective SMB access and child overrides separately."
+msgstr ""
+
+msgid "Review permissions"
+msgstr ""
+
+msgid "No conflicting rule detected"
+msgstr ""
+
+msgid "Unverified"
+msgstr ""
+
+msgid "Offline. Current authorization cannot be verified."
+msgstr ""
+
+msgid "Checked online at {0}"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "This stage is read-only."
+msgstr ""
+
+msgid "Approve for publication"
+msgstr ""
+
+msgid "Direct publication leaves the current shared revision unchanged."
+msgstr ""

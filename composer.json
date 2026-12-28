@@ -81,6 +81,7 @@
             "Expenses\\": "plugins/Expenses/src/",
             "Documents\\": "plugins/Documents/src/",
             "Projects\\": "plugins/Projects/src/",
+            "Cde\\": "plugins/Cde/src/",
             "Payrolls\\": "plugins/Payrolls/src/",
             "Marketing\\": "plugins/Marketing/src/"
         }
@@ -94,6 +95,7 @@
             "Expenses\\Test\\": "plugins\\Expenses\\tests\\",
             "Documents\\Test\\": "plugins\\Documents\\tests\\",
             "Projects\\Test\\": "plugins\\Projects\\tests\\",
+            "Cde\\Test\\": "plugins\\Cde\\tests\\",
             "Payrolls\\Test\\": "plugins\\Payrolls\\tests\\",
             "Marketing\\Test\\": "plugins\\Marketing\\tests\\"
         }

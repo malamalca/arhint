@@ -21,6 +21,19 @@ return [
      */
     'debug' => true,
 
+    // Synology File Station. Use the same settings for the web app and bin/cake cde scan.
+    'Cde' => [
+        'url' => env('CDE_URL'), // e.g. https://nas.example.com:5001
+        'account' => env('CDE_ACCOUNT'),
+        'password' => env('CDE_PASSWORD'),
+        'syncKeys' => [
+            // 'company-uuid' => env('CDE_SYNC_KEY_HASH'), // SHA-256 of this company's NAS agent token
+        ],
+        'roots' => [
+            // 'company-uuid' => '/Projects',
+        ],
+    ],
+
     /*
      * Optional openrouteservice.org key for driving distances on travel orders.
      * Set ORS_API_KEY in the server environment or use 'ORS_API_KEY' => 'your-key'

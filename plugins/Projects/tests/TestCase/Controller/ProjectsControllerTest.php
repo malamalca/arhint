@@ -248,6 +248,9 @@ class ProjectsControllerTest extends TestCase
             'new_name' => 'New Person',
             'new_email' => 'new.person@example.com',
             'new_privileges' => '10',
+            'cde_role' => 'contributor',
+            'cde_discipline' => 'MEC',
+            'cde_stages' => ['PZI', 'PID'],
         ]);
         $this->assertRedirect(['action' => 'view', $projectId, '?' => ['tab' => 'users']]);
 
@@ -255,6 +258,11 @@ class ProjectsControllerTest extends TestCase
             ->where(['email' => 'new.person@example.com'])
             ->firstOrFail();
         $this->assertTrue($user->hasAccess(AppPluginsEnum::Projects));
+        $member = $this->fetchTable('Projects.ProjectsUsers')->find()
+            ->where(['project_id' => $projectId, 'user_id' => $user->id])->firstOrFail();
+        $this->assertSame('contributor', $member->cde_role);
+        $this->assertSame('MEC', $member->cde_discipline);
+        $this->assertSame(['PZI', 'PID'], $member->cde_stages);
         $this->assertNotEmpty($user->reset_key);
         $this->assertTrue(TableRegistry::getTableLocator()->get('Projects.ProjectsUsers')
             ->hasAccess($projectId, $user->id));

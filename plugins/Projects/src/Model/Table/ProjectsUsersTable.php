@@ -5,7 +5,9 @@ namespace Projects\Model\Table;
 
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use Projects\Lib\CdeRole;
 
 /**
  * ProjectsUsers Model
@@ -35,6 +37,7 @@ class ProjectsUsersTable extends Table
         parent::initialize($config);
 
         $this->setTable('projects_users');
+        $this->getSchema()->setColumnType('cde_stages', 'json');
         $this->setDisplayField('id');
         $this->setPrimaryKey('id');
 
@@ -60,7 +63,11 @@ class ProjectsUsersTable extends Table
             ->uuid('id')
             ->allowEmptyString('id', null, 'create')
             ->notEmptyString('project_id')
-            ->notEmptyString('user_id');
+            ->notEmptyString('user_id')
+            ->allowEmptyString('cde_role')
+            ->inList('cde_role', array_column(CdeRole::cases(), 'value'))
+            ->allowEmptyString('cde_discipline')
+            ->add('cde_discipline', 'validCode', ['rule' => CdeRole::validDiscipline(...)]);
 
         return $validator;
     }
@@ -78,8 +85,36 @@ class ProjectsUsersTable extends Table
         $rules->add($rules->existsIn(['user_id'], 'Users'), ['errorField' => 'user_id']);
 
         $rules->add($rules->isUnique(['project_id', 'user_id']), 'uniqueMember', ['errorField' => 'user_id']);
+        $rules->add(
+            static fn($member): bool => !$member->cde_role || (is_array($member->cde_stages) &&
+                $member->cde_stages && array_all(
+                    $member->cde_stages,
+                    static fn($code): bool => is_string($code) && isset(CdeRole::stages()[$code]),
+                )),
+            'memberStages',
+            ['errorField' => 'cde_stages', 'message' => __d('projects', 'Choose at least one CDE stage.')],
+        );
+        $rules->add(
+            fn($member): bool => (!$member->cde_discipline && $member->cde_role !== CdeRole::Contributor->value) ||
+                in_array($member->cde_discipline, $this->disciplinesFor((string)$member->project_id), true),
+            'contributorDiscipline',
+            ['errorField' => 'cde_discipline', 'message' => __d('projects', 'Choose a contributor discipline.')],
+        );
 
         return $rules;
+    }
+
+    /**
+     * Include custom discipline codes from this project only.
+     *
+     * @return list<string>
+     */
+    public function disciplinesFor(string $projectId): array
+    {
+        $space = TableRegistry::getTableLocator()->get('Cde.Spaces')->find()
+            ->select(['stages'])->where(['project_id' => $projectId])->first();
+
+        return CdeRole::disciplines($space->stages ?? []);
     }
 
     /**

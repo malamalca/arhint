@@ -25,6 +25,8 @@
 
 	<file>plugins/Projects/src/</file>
 	<file>plugins/Projects/tests/</file>
+	<file>plugins/Cde/src/</file>
+	<file>plugins/Cde/tests/</file>
 
 
 	<file>plugins/Payrolls/src/</file>

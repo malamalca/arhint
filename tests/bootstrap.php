@@ -90,6 +90,7 @@ $migrator->runMany([
     ['plugin' => 'Documents'],
     ['plugin' => 'Expenses'],
     ['plugin' => 'Projects'],
+    ['plugin' => 'Cde'],
     ['plugin' => 'Payrolls'],
     ['plugin' => 'Marketing'],
 ]);

@@ -2,13 +2,20 @@
   "name": "arhint",
   "private": true,
   "scripts": {
+    "build:ifc": "node plugins/Cde/resources/ifc/build.mjs",
     "lint:css": "stylelint \"webroot/{css,sass}/**/*.{css,scss}\" \"plugins/*/webroot/{css,sass}/**/*.{css,scss}\"",
-    "build:css": "sass --style=compressed --no-error-css webroot/sass/main.scss webroot/css/main.css",
+    "build:cde": "sass --load-path=node_modules --quiet-deps --style=compressed --no-source-map --no-error-css plugins/Cde/webroot/sass/portal.scss plugins/Cde/webroot/css/portal.css",
+    "build:css": "sass --style=compressed --no-error-css webroot/sass/main.scss webroot/css/main.css && npm run build:cde",
     "check:css": "npm run lint:css && npm run build:css"
   },
   "devDependencies": {
+    "@picocss/pico": "^2.1.1",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
     "postcss-scss": "4.0.9",
     "sass": "1.101.7",
-    "stylelint": "18.3.0"
+    "stylelint": "18.3.0",
+    "three": "0.188.0",
+    "web-ifc": "0.0.81"
   }
 }

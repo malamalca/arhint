@@ -1,5 +1,5 @@
 export default {
-    ignoreFiles: ['**/vendor/**', '**/*.min.css', 'webroot/css/main.css'],
+    ignoreFiles: ['**/vendor/**', '**/*.min.css', 'webroot/css/main.css', 'plugins/Cde/webroot/css/portal.css'],
     rules: {
         'annotation-no-unknown': true,
         'at-rule-descriptor-no-unknown': true,

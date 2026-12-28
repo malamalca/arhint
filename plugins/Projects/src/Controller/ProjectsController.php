@@ -20,6 +20,7 @@ use Projects\Lib\ProjectOverview;
 use Projects\Lib\ProjectsActivity;
 use Projects\Lib\ProjectsFuncs;
 use Projects\Model\Entity\Project;
+use Projects\Model\Entity\ProjectsUser;
 
 /**
  * Projects Controller
@@ -177,6 +178,7 @@ class ProjectsController extends AppController
     private function setOverview(Project $project): void
     {
         $user = $this->getCurrentUser();
+        $this->set('hasCde', $this->fetchTable('Cde.Spaces')->exists(['project_id' => $project->id]));
         $overview = new ProjectOverview($project, $user);
 
         $kbDocument = null;
@@ -407,19 +409,23 @@ class ProjectsController extends AppController
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
             $data = $this->getRequest()->getData();
 
-            if (!empty($data['new_user'])) {
-                $newUser = $this->createUserForProject($project, $data, $counters);
+            if (!$userId && !empty($data['new_user'])) {
+                $projectsUser = $ProjectsUsersTable->patchEntity($projectsUser, $data, [
+                    'fields' => ['cde_role', 'cde_discipline', 'cde_stages'], 'associated' => [],
+                ]);
+                $newUser = $this->createUserForProject($projectsUser, $data, $counters);
                 if ($newUser->getErrors() === [] && !$newUser->isNew()) {
                     return $this->redirect(['action' => 'view', $project->id, '?' => ['tab' => 'users']]);
                 }
             } else {
-                $memberId = (string)($data['user_id'] ?? '');
+                $memberId = $userId ?? (string)($data['user_id'] ?? '');
+                $data['user_id'] = $memberId;
                 if (!$userId && $memberId !== '') {
                     $projectsUser = $ProjectsUsersTable->find()
                         ->where(['project_id' => $projectId, 'user_id' => $memberId])->first() ?? $projectsUser;
                 }
                 $projectsUser = $ProjectsUsersTable->patchEntity($projectsUser, $data, [
-                    'fields' => ['user_id'], 'associated' => [],
+                    'fields' => ['user_id', 'cde_role', 'cde_discipline', 'cde_stages'], 'associated' => [],
                 ]);
                 if (!$UsersTable->exists(['id' => $memberId, 'company_id' => $companyId])) {
                     $projectsUser->setError('user_id', __d('projects', 'No link found.'));
@@ -446,7 +452,8 @@ class ProjectsController extends AppController
             }
         }
 
-        $this->set(compact('projectsUser', 'users', 'newUser', 'counters'));
+        $disciplines = $ProjectsUsersTable->disciplinesFor($projectId);
+        $this->set(compact('projectsUser', 'users', 'newUser', 'counters', 'disciplines'));
 
         return null;
     }
@@ -556,12 +563,12 @@ class ProjectsController extends AppController
      *
      * Returned entity has no errors and is not new when the user was saved.
      *
-     * @param \Projects\Model\Entity\Project $project Project the user is given access to.
+     * @param \Projects\Model\Entity\ProjectsUser $projectsUser Membership including the CDE assignment.
      * @param array<string, mixed> $data Submitted form data.
      * @param array<string, string> $counters Counters the user may choose from, indexed by id.
      * @return \App\Model\Entity\User
      */
-    protected function createUserForProject(Project $project, array $data, array $counters): User
+    protected function createUserForProject(ProjectsUser $projectsUser, array $data, array $counters): User
     {
         /** @var \App\Model\Table\UsersTable $UsersTable */
         $UsersTable = TableRegistry::getTableLocator()->get('App.Users');
@@ -591,13 +598,15 @@ class ProjectsController extends AppController
         ));
 
         $saved = $UsersTable->getConnection()->transactional(
-            function () use ($UsersTable, $ProjectsUsersTable, $user, $project, $counterIds) {
+            function () use ($UsersTable, $ProjectsUsersTable, $user, $projectsUser, $counterIds) {
                 if (!$UsersTable->save($user)) {
                     return false;
                 }
 
-                $projectsUser = $ProjectsUsersTable->newEntity(['project_id' => $project->id, 'user_id' => $user->id]);
+                $projectsUser->user_id = $user->id;
                 if (!$ProjectsUsersTable->save($projectsUser)) {
+                    $projectsUser->user_id = null;
+
                     return false;
                 }
 

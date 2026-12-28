@@ -1,0 +1,1097 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Arhint::Cde\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: sl_SI\n"
+
+msgid "A concurrent scan finished first."
+msgstr "Drug pregled je bil zaključen prej."
+
+msgid "Account"
+msgstr "Račun"
+
+msgid "Activity"
+msgstr "Dejavnost"
+
+msgid "All files"
+msgstr "Vse datoteke"
+
+msgid "Archived"
+msgstr "Arhivirano"
+
+msgid "Back to documents"
+msgstr "Nazaj na dokumente"
+
+msgid "Back to project"
+msgstr "Nazaj na projekt"
+
+msgid "Cancel"
+msgstr "Prekliči"
+
+msgid "Check the file name, type and upload size."
+msgstr "Preverite ime, vrsto in velikost datoteke."
+
+msgid "Check the File Station HTTPS URL and service account."
+msgstr "Preverite naslov HTTPS in storitveni račun za File Station."
+
+msgid "Check the project folder configuration."
+msgstr "Preverite nastavitve projektne mape."
+
+msgid "Choose an available folder and at least one stage."
+msgstr "Izberite razpoložljivo mapo in vsaj eno fazo."
+
+msgid "Close"
+msgstr "Zapri"
+
+msgid "Configure a File Station shared folder for this company."
+msgstr "Nastavite skupno mapo File Station za to podjetje."
+
+msgid "Could not open the uploaded file."
+msgstr "Naložene datoteke ni mogoče odpreti."
+
+msgid "Creates WIP, Shared, Published and Archive in each selected stage, plus project, construction and handover folders. Existing files are kept."
+msgstr "Za vsako izbrano fazo bodo ustvarjene mape WIP, Shared, Published in Archive ter skupne mape za projekt, gradnjo in predajo. Obstoječe datoteke se ohranijo."
+
+msgid "Document"
+msgstr "Dokument"
+
+msgid "Documentation stages"
+msgstr "Faze dokumentacije"
+
+msgid "Documents"
+msgstr "Dokumenti"
+
+msgid "Download interrupted."
+msgstr "Prenos je bil prekinjen."
+
+msgid "File Station could not find the path (408)."
+msgstr "File Station ni našel poti (408). Preverite tudi ime skupne mape."
+
+msgid "File Station could not return the file."
+msgstr "File Station ni vrnil datoteke."
+
+msgid "File Station failed ({0})."
+msgstr "Napaka storitve File Station ({0})."
+
+msgid "File Station is unavailable. Try again later."
+msgstr "File Station ni na voljo. Poskusite znova pozneje."
+
+msgid "File Station login failed."
+msgstr "Prijava v File Station ni uspela."
+
+msgid "Incomplete File Station listing. Retry the scan."
+msgstr "Nepopoln seznam datotek. Ponovite pregled."
+
+msgid "Invalid stage directory."
+msgstr "Neveljavna mapa faze."
+
+msgid "Last scan · {0}"
+msgstr "Zadnji pregled · {0}"
+
+msgid "Link a project folder in Synology File Station"
+msgstr "Povežite projektno mapo v storitvi Synology File Station"
+
+msgid "Link and create folders"
+msgstr "Poveži in ustvari mape"
+
+msgid "Link project folder"
+msgstr "Poveži projektno mapo"
+
+msgid "Manage project members"
+msgstr "Upravljaj člane projekta"
+
+msgid "Missing File Station metadata."
+msgstr "Manjkajo metapodatki storitve File Station."
+
+msgid "Models"
+msgstr "Modeli"
+
+msgid "Modified"
+msgstr "Spremenjeno"
+
+msgid "Name, discipline or folder"
+msgstr "Ime, stroka ali mapa"
+
+msgid "No available project folders."
+msgstr "Ni razpoložljivih projektnih map."
+
+msgid "No files to display."
+msgstr "Ni datotek za prikaz."
+
+msgid "Only working files are indexed. No revisions have been issued."
+msgstr "V registru so le delovne datoteke. Izdaj še ni."
+
+msgid "Overview"
+msgstr "Pregled"
+
+msgid "Project documents"
+msgstr "Projektni dokumenti"
+
+msgid "Project settings"
+msgstr "Nastavitve projekta"
+
+msgid "Select stages in the project settings."
+msgstr "V nastavitvah projekta izberite faze."
+
+msgid "Project folder"
+msgstr "Projektna mapa"
+
+msgid "Project linked. The next scan will check the WIP folders."
+msgstr "Projekt je povezan. Mape WIP bodo zajete ob naslednjem pregledu."
+
+msgid "Published"
+msgstr "Objavljeno"
+
+msgid "Rev."
+msgstr "Rev."
+
+msgid "Scan complete. New or changed files need a second stable scan."
+msgstr "Pregled je končan. Nove ali spremenjene datoteke bodo vidne po ponovnem preverjanju."
+
+msgid "Scan WIP"
+msgstr "Preglej WIP"
+
+msgid "Search"
+msgstr "Išči"
+
+msgid "Select a file."
+msgstr "Izberite datoteko."
+
+msgid "Shared"
+msgstr "V skupni rabi"
+
+msgid "Sign out"
+msgstr "Odjava"
+
+msgid "State"
+msgstr "Stanje"
+
+msgid "Team"
+msgstr "Ekipa"
+
+msgid "The WIP folder exceeds the scan limit."
+msgstr "Mapa WIP presega omejitev pregleda."
+
+msgid "The working file changed. Wait for the next scan."
+msgstr "Delovna datoteka se je spremenila. Počakajte na naslednji pregled."
+
+msgid "This project has no linked File Station folder."
+msgstr "Projekt še nima povezane mape v storitvi File Station."
+
+msgid "Toggle folders"
+msgstr "Preklopi prikaz map"
+
+msgid "Unexpected File Station entry."
+msgstr "Nepričakovan vnos v storitvi File Station."
+
+msgid "Upload"
+msgstr "Naloži"
+
+msgid "Uploaded to WIP. The file will appear after the stability checks."
+msgstr "Datoteka je naložena v WIP. Prikazana bo po preverjanju stabilnosti."
+
+msgid "Waiting for first scan"
+msgstr "Čakanje na prvi pregled"
+
+msgid "WIP and Shared disciplines"
+msgstr "Stroke v mapah WIP in Shared"
+
+msgid "WIP folder"
+msgstr "Mapa WIP"
+
+msgid "You have no assigned stage in this project."
+msgstr "Na tem projektu vam ni dodeljena nobena faza."
+
+msgid "Your assignment"
+msgstr "Vaša vloga"
+
+msgid "Stages and disciplines"
+msgstr "Faze in stroke"
+
+msgid "Stages and disciplines saved."
+msgstr "Faze in stroke so shranjene."
+
+msgid "Save changes"
+msgstr "Shrani spremembe"
+
+msgid "Select the disciplines for each stage. Deselecting a stage or discipline removes only its empty standard folders. Files and custom folders stay on the NAS."
+msgstr "Izberite stroke za vsako fazo. Ob izključitvi faze ali stroke se izbrišejo le njene prazne standardne mape. Datoteke in lastne mape ostanejo na NAS-u."
+
+msgid "Settings saved. Some empty folders could not be removed."
+msgstr "Nastavitve so shranjene. Nekaterih praznih map ni bilo mogoče odstraniti."
+
+msgid "Add discipline"
+msgstr "Dodaj stroko"
+
+msgid "Discipline code"
+msgstr "Oznaka stroke"
+
+msgid "Enter a valid discipline code."
+msgstr "Vnesite veljavno oznako stroke."
+
+msgid "Start with a letter. Use A–Z, digits, underscores or hyphens. Save the project settings to create the folders."
+msgstr "Začnite s črko. Uporabite črke A–Z, številke, podčrtaje ali vezaje. Mape se ustvarijo ob shranjevanju nastavitev projekta."
+
+msgid "Project settings changed. Reload and try again."
+msgstr "Nastavitve projekta so se spremenile. Osvežite stran in poskusite znova."
+
+msgid "Check the discipline selection for each stage."
+msgstr "Preverite izbiro strok za vsako fazo."
+
+msgid "Create CDE"
+msgstr "Ustvari CDE"
+
+msgid "Check the project number and title."
+msgstr "Preverite številko in naziv projekta."
+
+msgid "CDE created. Select the stages and disciplines."
+msgstr "CDE je ustvarjen. Izberite faze in stroke."
+
+msgid "No active CDE projects are available to you."
+msgstr "Na voljo ni nobenega aktivnega projekta s CDE."
+
+msgid "The folder {0} already exists. Link it explicitly or check the project name."
+msgstr "Mapa {0} že obstaja. Povežite obstoječo mapo ali preverite naziv projekta."
+
+msgid "Users and permissions"
+msgstr "Uporabniki in pravice"
+
+msgid "SMB permission preview"
+msgstr "Predogled pravic SMB"
+
+msgid "This plan uses saved assignments. It does not check or change live Synology permissions."
+msgstr "Načrt temelji na shranjenih dodelitvah. Dejanske pravice na strežniku Synology se ne preverjajo ali spreminjajo."
+
+msgid "Only listed WIP folders get read/write access. Parent folders allow navigation only. No Shared, Published or Archive access is planned."
+msgstr "Branje in pisanje sta predvidena le v navedenih mapah WIP. Nadrejene mape omogočajo le prehod. Dostop do map Shared, Published in Archive ni predviden."
+
+msgid "Link an existing personal DSM username once for all projects. Check it in DSM before saving. Include it in each project separately."
+msgstr "Obstoječi osebni račun DSM povežite enkrat za vse projekte. Pred shranjevanjem preverite uporabniško ime v DSM. Račun vključite v načrt SMB za vsak projekt posebej."
+
+msgid "Choose usernames from a DSM export"
+msgstr "Izberi uporabniška imena iz izvoza DSM"
+
+msgid "Select a UTF-8 CSV with usernames in the first column and a header row. The file stays in your browser."
+msgstr "Izberite datoteko CSV v kodiranju UTF-8 z naslovno vrstico in uporabniškimi imeni v prvem stolpcu. Datoteka ostane v brskalniku."
+
+msgid "Usernames available"
+msgstr "Število uporabniških imen"
+
+msgid "Check the CSV format and file size (maximum 5 MB)."
+msgstr "Preverite obliko in velikost datoteke CSV (največ 5 MB)."
+
+msgid "No CDE role."
+msgstr "Brez vloge CDE."
+
+msgid "Synology username"
+msgstr "Uporabniško ime Synology"
+
+msgid "Include in this SMB plan"
+msgstr "Vključi v načrt SMB za ta projekt"
+
+msgid "Link account"
+msgstr "Poveži račun"
+
+msgid "Read/write"
+msgstr "Branje in pisanje"
+
+msgid "Loose files and non-discipline folders only"
+msgstr "Le datoteke na tej ravni in mape, ki ne pripadajo strokam"
+
+msgid "No SMB access planned."
+msgstr "Dostop prek SMB ni predviden."
+
+msgid "Portal only"
+msgstr "Samo portal"
+
+msgid "No linked account."
+msgstr "Račun ni povezan."
+
+msgid "Unlink account"
+msgstr "Odstrani povezavo z računom"
+
+msgid "This removes the link and all SMB plans for this account across projects. The DSM account stays unchanged."
+msgstr "S tem odstranite povezavo in račun iz vseh projektnih načrtov SMB. Račun DSM ostane nespremenjen."
+
+msgid "Unlink from all projects"
+msgstr "Odstrani povezavo za vse projekte"
+
+msgid "Saved in Arhint. Synology permissions have not changed."
+msgstr "Shranjeno v Arhintu. Pravice na strežniku Synology se niso spremenile."
+
+msgid "Enter a personal Synology username."
+msgstr "Vnesite uporabniško ime osebnega računa Synology."
+
+msgid "This Synology username is already linked."
+msgstr "To uporabniško ime Synology je že povezano."
+
+msgid "Could not save this link. Reload and try again."
+msgstr "Povezave ni bilo mogoče shraniti. Osvežite stran in poskusite znova."
+
+msgid "No matching stage or discipline."
+msgstr "Ni ustrezne faze ali stroke."
+
+msgid "Inactive project."
+msgstr "Projekt ni aktiven."
+
+msgid "Inactive user or no Projects access."
+msgstr "Uporabnik ni aktiven ali nima dostopa do projektov."
+
+msgid "This role has no WIP access."
+msgstr "Ta vloga nima dostopa do map WIP."
+
+msgid "Dry run only. No NAS changes."
+msgstr "Samo predogled. Na NAS ni sprememb."
+
+msgid "Managed access is off."
+msgstr "Upravljani dostop je izključen."
+
+msgid "Managed groups and folder permissions synchronized."
+msgstr "Upravljane skupine in pravice za mape so usklajene."
+
+msgid "Synchronization failed. Check the NAS task log."
+msgstr "Usklajevanje ni uspelo. Preverite dnevnik opravila na NAS."
+
+msgid "Verified by DSM"
+msgstr "Potrjeno v DSM"
+
+msgid "Username not found in DSM"
+msgstr "Uporabniškega imena ni v DSM"
+
+msgid "Disabled or restricted DSM account"
+msgstr "Onemogočen ali omejen račun DSM"
+
+msgid "DSM identity changed. Check and relink."
+msgstr "Identiteta v DSM se je spremenila. Preverite račun in ga znova povežite."
+
+msgid "DSM verification failed"
+msgstr "Preverjanje v DSM ni uspelo"
+
+msgid "Automatic SMB updates enabled. Saved changes go to the NAS on its next scheduled run."
+msgstr "Samodejno posodabljanje pravic SMB je vključeno. NAS bo shranjene spremembe obdelal ob naslednjem zagonu opravila."
+
+msgid "Automatic SMB updates are off."
+msgstr "Samodejno posodabljanje pravic SMB je izključeno."
+
+msgid "Configure the DSM task to verify accounts."
+msgstr "Za preverjanje računov nastavite opravilo v DSM."
+
+msgid "Waiting for a current DSM report."
+msgstr "Čakanje na novo poročilo DSM."
+
+msgid "Disable sync and withdraw managed access"
+msgstr "Izključi usklajevanje in odvzemi upravljani dostop"
+
+msgid "Enable automatic SMB updates"
+msgstr "Vključi samodejno posodabljanje pravic SMB"
+
+msgid "Verification pending"
+msgstr "Čakanje na preverjanje"
+
+msgid "Saved. The next NAS task will process the change."
+msgstr "Shranjeno. NAS bo spremembo obdelal ob naslednjem zagonu opravila."
+
+msgid "Project linked. The next scan will check export folders."
+msgstr "Projekt je povezan. Naslednji pregled bo preveril mape z izvozi."
+
+msgid "Uploaded to WIP."
+msgstr "Datoteka je naložena v WIP."
+
+msgid "Document registered. No revision was created."
+msgstr "Dokument je registriran. Revizija ni bila ustvarjena."
+
+msgid "The export changed. Scan again before submitting."
+msgstr "Izvoz se je spremenil. Pred oddajo znova preglejte izvoze."
+
+msgid "Revision submitted for review."
+msgstr "Revizija je oddana v pregled."
+
+msgid "Revision authorized."
+msgstr "Revizija je odobrena."
+
+msgid "The working file changed. Refresh and try again."
+msgstr "Delovna datoteka se je spremenila. Osvežite stran in poskusite znova."
+
+msgid "Check the document name and submission purpose."
+msgstr "Preverite ime dokumenta in namen oddaje."
+
+msgid "Another document already uses this export name."
+msgstr "To ime izvoza že uporablja drug dokument."
+
+msgid "Document changed. Reload and try again."
+msgstr "Dokument se je spremenil. Osvežite stran in poskusite znova."
+
+msgid "Invalid revision path."
+msgstr "Neveljavna pot do revizije."
+
+msgid "The saved revision failed verification."
+msgstr "Preverjanje shranjene revizije ni uspelo."
+
+msgid "This revision cannot be released."
+msgstr "Te revizije ni mogoče odobriti."
+
+msgid "Exports"
+msgstr "Izvozi"
+
+msgid "Archive"
+msgstr "Arhiv"
+
+msgid "WIP is live. Only submitting an export creates a formal revision."
+msgstr "WIP prikazuje trenutno stanje datotek. Uradna revizija nastane le ob oddaji izvoza."
+
+msgid "Scan exports"
+msgstr "Preglej izvoze"
+
+msgid "Last export scan · {0}"
+msgstr "Zadnji pregled izvozov · {0}"
+
+msgid "Waiting for first export scan"
+msgstr "Čakanje na prvi pregled izvozov"
+
+msgid "Creates WIP, Shared and Published folders for each stage and project-wide revision storage. Existing files are kept."
+msgstr "Za vsako fazo ustvari mape WIP, Shared in Published ter skupno shrambo revizij za projekt. Obstoječe datoteke se ohranijo."
+
+msgid "Save deliverables in 05_EXPORT. A stable export can be submitted for review."
+msgstr "Datoteke za oddajo shranite v mapo 05_EXPORT. Ko je izvoz stabilen, ga lahko oddate v pregled."
+
+msgid "Submission"
+msgstr "Oddaja"
+
+msgid "Registration"
+msgstr "Registracija"
+
+msgid "Document ID"
+msgstr "ID dokumenta"
+
+msgid "Waiting for stable scan"
+msgstr "Čakanje na potrditev stabilnosti"
+
+msgid "Submitted"
+msgstr "Oddano"
+
+msgid "Changed"
+msgstr "Spremenjeno"
+
+msgid "New export"
+msgstr "Nov izvoz"
+
+msgid "Submit revision"
+msgstr "Oddaj revizijo"
+
+msgid "Purpose"
+msgstr "Namen"
+
+msgid "Register"
+msgstr "Register"
+
+msgid "Registered"
+msgstr "Registrirano"
+
+msgid "In review"
+msgstr "V pregledu"
+
+msgid "Revision details"
+msgstr "Podrobnosti revizije"
+
+msgid "Approve for sharing"
+msgstr "Odobri za skupno rabo"
+
+msgid "Authorize publication"
+msgstr "Odobri objavo"
+
+msgid "No revisions to display."
+msgstr "Ni revizij za prikaz."
+
+msgid "Automatic project folders"
+msgstr "Samodejno ustvarjene projektne mape"
+
+msgid "Keep the same discipline, working area and file extension."
+msgstr "Ohranite isto stroko, vrsto mape (WIP ali izvoz) in pripono datoteke."
+
+msgid "Document details saved."
+msgstr "Podatki dokumenta so shranjeni."
+
+msgid "Drawing"
+msgstr "Risba"
+
+msgid "Model"
+msgstr "Model"
+
+msgid "Report"
+msgstr "Poročilo"
+
+msgid "Calculation"
+msgstr "Izračun"
+
+msgid "Specification"
+msgstr "Specifikacija"
+
+msgid "Schedule"
+msgstr "Popis"
+
+msgid "Permit or opinion"
+msgstr "Dovoljenje ali mnenje"
+
+msgid "Other"
+msgstr "Drugo"
+
+msgid "Check the document number, title and location."
+msgstr "Preverite oznako, naziv in lokacijo dokumenta."
+
+msgid "Enter a document number and title."
+msgstr "Vnesite oznako in naziv dokumenta."
+
+msgid "Choose a document type."
+msgstr "Izberite vrsto dokumenta."
+
+msgid "Check the responsible designer, source and reference."
+msgstr "Preverite odgovornega projektanta, izvorni dokument in referenčno revizijo."
+
+msgid "This file already has a document ID."
+msgstr "Ta datoteka že ima svoj ID dokumenta."
+
+msgid "Document register"
+msgstr "Register dokumentov"
+
+msgid "View export"
+msgstr "Prikaži izvoz"
+
+msgid "Document number"
+msgstr "Oznaka dokumenta"
+
+msgid "Document title"
+msgstr "Naziv dokumenta"
+
+msgid "Document type"
+msgstr "Vrsta dokumenta"
+
+msgid "Responsible designer"
+msgstr "Odgovorni projektant"
+
+msgid "Location"
+msgstr "Lokacija"
+
+msgid "Source document"
+msgstr "Izvorni dokument"
+
+msgid "Reference revision"
+msgstr "Referenčna revizija"
+
+msgid "Relink a moved or renamed file"
+msgstr "Poveži prestavljeno ali preimenovano datoteko"
+
+msgid "Enter the existing path relative to WIP. This does not move files or rename releases."
+msgstr "Vnesite obstoječo pot znotraj WIP. Datoteke bodo ostale na svojih mestih, imena izdanih kopij pa se bodo ohranila."
+
+msgid "Working file path"
+msgstr "Pot do delovne datoteke"
+
+msgid "Related documents"
+msgstr "Povezani dokumenti"
+
+msgid "Release filename"
+msgstr "Ime izdane datoteke"
+
+msgid "Revision history"
+msgstr "Zgodovina revizij"
+
+msgid "Clear filters"
+msgstr "Počisti filtre"
+
+msgid "Number, title or location"
+msgstr "Oznaka, naziv ali lokacija"
+
+msgid "All disciplines"
+msgstr "Vse stroke"
+
+msgid "Discipline"
+msgstr "Stroka"
+
+msgid "All types"
+msgstr "Vse vrste"
+
+msgid "All states"
+msgstr "Vsa stanja"
+
+msgid "No matching documents."
+msgstr "Ni ustreznih dokumentov."
+
+msgid "Register a working file or submit an export to add a document."
+msgstr "Dokument dodate z registracijo delovne datoteke ali oddajo izvoza."
+
+msgid "Browse WIP"
+msgstr "Odpri WIP"
+
+msgid "Document details"
+msgstr "Podatki dokumenta"
+
+msgid "Download working file"
+msgstr "Prenesi delovno datoteko"
+
+msgid "Register a PDF drawing or IFC model in WIP. Only submitting an export creates a revision."
+msgstr "V WIP lahko registrirate na primer tloris PDF ali model IFC. Revizija nastane šele ob oddaji izvoza."
+
+msgid "Choose an eligible reviewer for this stage."
+msgstr "Izberite pregledovalca, ki ima pravice za to fazo."
+
+msgid "Review changed. Reload and try again."
+msgstr "Podatki pregleda so se spremenili. Osvežite stran in poskusite znova."
+
+msgid "Enter a review comment of up to 4000 characters."
+msgstr "Vnesite komentar pregleda z največ 4000 znaki."
+
+msgid "Review saved."
+msgstr "Pregled je shranjen."
+
+msgid "Returned for correction"
+msgstr "Vrnjeno v dopolnitev"
+
+msgid "Rejected"
+msgstr "Zavrnjeno"
+
+msgid "Reviewer assigned"
+msgstr "Dodeljen pregledovalec"
+
+msgid "Review comment"
+msgstr "Komentar pregleda"
+
+msgid "Approved for sharing"
+msgstr "Odobreno za skupno rabo"
+
+msgid "Publication authorized"
+msgstr "Objava odobrena"
+
+msgid "Invalid review action."
+msgstr "Neveljavno dejanje pri pregledu."
+
+msgid "View PDF"
+msgstr "Odpri PDF"
+
+msgid "My reviews"
+msgstr "Moji pregledi"
+
+msgid "Working copy. This file may change."
+msgstr "Delovna kopija. Vsebina se lahko spremeni."
+
+msgid "Superseded revision. Do not use for current work."
+msgstr "Revizija je zastarela. Za delo uporabite veljavno revizijo."
+
+msgid "Correct the working file and submit a new revision."
+msgstr "Popravite delovno datoteko in oddajte novo revizijo."
+
+msgid "Reviewer"
+msgstr "Pregledovalec"
+
+msgid "Project coordinators"
+msgstr "Koordinatorji projekta"
+
+msgid "Assign reviewer"
+msgstr "Dodeli pregledovalca"
+
+msgid "Review decision"
+msgstr "Odločitev pregledovalca"
+
+msgid "Add comment"
+msgstr "Dodaj komentar"
+
+msgid "Return for correction"
+msgstr "Vrni v dopolnitev"
+
+msgid "Reject"
+msgstr "Zavrni"
+
+msgid "A reason is required for rejection or correction."
+msgstr "Za zavrnitev ali vrnitev v dopolnitev je obvezna obrazložitev."
+
+msgid "Save review"
+msgstr "Shrani pregled"
+
+msgid "Review history"
+msgstr "Zgodovina pregleda"
+
+msgid "Open revision"
+msgstr "Odpri revizijo"
+
+msgid "Cannot display this PDF. Refresh the list or download the file."
+msgstr "PDF ni mogoče prikazati. Osvežite seznam ali prenesite datoteko."
+
+msgid "Previous page"
+msgstr "Prejšnja stran"
+
+msgid "Page"
+msgstr "Stran"
+
+msgid "Next page"
+msgstr "Naslednja stran"
+
+msgid "Zoom out"
+msgstr "Pomanjšaj"
+
+msgid "Fit width"
+msgstr "Prilagodi širini"
+
+msgid "Zoom in"
+msgstr "Povečaj"
+
+msgid "Loading PDF…"
+msgstr "Nalaganje PDF …"
+
+msgid "Coordination"
+msgstr "Koordinacija"
+
+msgid "Design review"
+msgstr "Pregled načrta"
+
+msgid "Reference only"
+msgstr "Referenca"
+
+msgid "Project conditions"
+msgstr "Pridobitev projektnih pogojev"
+
+msgid "Opinions and building permit"
+msgstr "Mnenja in gradbeno dovoljenje"
+
+msgid "Tender"
+msgstr "Razpis"
+
+msgid "Construction"
+msgstr "Izvedba"
+
+msgid "As-built verification"
+msgstr "Preverjanje izvedenega stanja"
+
+msgid "Occupancy permit"
+msgstr "Uporabno dovoljenje"
+
+msgid "Handover"
+msgstr "Primopredaja"
+
+msgid "Choose an issue purpose valid for this stage."
+msgstr "Izberite namen izdaje, ki je na voljo v tej fazi."
+
+msgid "Confirm authorization for construction."
+msgstr "Potrdite odobritev za izvedbo."
+
+msgid "Authorized for construction"
+msgstr "Odobreno za izvedbo"
+
+msgid "{0} only. Not for construction."
+msgstr "Dovoljeni namen – {0}. Ni za izvedbo."
+
+msgid "Legacy issue. Not for construction."
+msgstr "Starejša izdaja. Ni za izvedbo."
+
+msgid "Coordination only. Not for construction."
+msgstr "Samo za koordinacijo. Ni za izvedbo."
+
+msgid "No current authorization for use."
+msgstr "Uporaba trenutno ni odobrena."
+
+msgid "Uploaded to WIP"
+msgstr "Naloženo v WIP"
+
+msgid "Metadata updated"
+msgstr "Posodobljeni metapodatki"
+
+msgid "Working file relinked"
+msgstr "Spremenjena povezava z delovno datoteko"
+
+msgid "Submitted for review"
+msgstr "Oddano v pregled"
+
+msgid "Download"
+msgstr "Prenos"
+
+msgid "PDF preview"
+msgstr "Predogled PDF"
+
+msgid "Notifications"
+msgstr "Obvestila"
+
+msgid "Audit trail"
+msgstr "Revizijska sled"
+
+msgid "Permitted use"
+msgstr "Dovoljena uporaba"
+
+msgid "I authorize this exact PZI revision for construction."
+msgstr "To revizijo PZI izrecno odobravam za izvedbo."
+
+msgid "All purposes"
+msgstr "Vsi nameni"
+
+msgid "Action"
+msgstr "Dejanje"
+
+msgid "User"
+msgstr "Uporabnik"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "No events to display."
+msgstr "Ni dogodkov za prikaz."
+
+msgid "Older events"
+msgstr "Starejši dogodki"
+
+msgid "Reissue for another purpose"
+msgstr "Ponovno oddaj za drug namen"
+
+msgid "Receipt acknowledged"
+msgstr "Prejem potrjen"
+
+msgid "Confirming receipt does not approve the revision."
+msgstr "S potrditvijo prejema ne odobrite revizije."
+
+msgid "Acknowledge receipt"
+msgstr "Potrdi prejem"
+
+msgid "Publication recipients"
+msgstr "Prejemniki objave"
+
+msgid "Email sent"
+msgstr "E-pošta poslana"
+
+msgid "Email failed"
+msgstr "Pošiljanje e-pošte ni uspelo"
+
+msgid "Email skipped"
+msgstr "Pošiljanje e-pošte preskočeno"
+
+msgid "Email queued"
+msgstr "E-pošta v čakalni vrsti"
+
+msgid "Receipt pending"
+msgstr "Prejem še ni potrjen"
+
+msgid "Register file"
+msgstr "Registriraj"
+
+msgid "Folders"
+msgstr "Mape"
+
+msgid "Team and permissions"
+msgstr "Ekipa in pravice"
+
+msgid "Storage and synchronization"
+msgstr "Shramba in sinhronizacija"
+
+msgid "Project information"
+msgstr "Podatki o projektu"
+
+msgid "You cannot upload directly to WIP. Open a subfolder first."
+msgstr "Nalaganje neposredno v korensko mapo WIP ni mogoče. Najprej odpri podmapo."
+
+msgid "To upload a file, first open a writable folder in WIP."
+msgstr "Za nalaganje najprej odpri mapo v WIP, v katero lahko nalagaš datoteke."
+
+msgid "Upload one file at a time."
+msgstr "Hkrati lahko naložiš eno datoteko."
+
+msgid "Uploading…"
+msgstr "Nalaganje…"
+
+msgid "Drop a file here or click to choose"
+msgstr "Sem povleci datoteko ali klikni za izbiro"
+
+msgid "Up to {0}"
+msgstr "Do {0}"
+
+msgid "File Station could not find the session (119). Try again."
+msgstr "File Station ni našel seje (119). Poskusite znova."
+
+msgid "Download file"
+msgstr "Prenesi datoteko"
+
+msgid "Preview is not available for this file type."
+msgstr "Predogled te vrste datoteke ni na voljo."
+
+msgid "Trash"
+msgstr "Koš"
+
+msgid "Move to Trash"
+msgstr "Premakni v koš"
+
+msgid "Move “{0}” to Trash?"
+msgstr "Želite premakniti »{0}« v koš?"
+
+msgid "Moved to Trash"
+msgstr "Premaknjeno v koš"
+
+msgid "Restore"
+msgstr "Obnovi"
+
+msgid "Restored to WIP"
+msgstr "Obnovljeno v WIP"
+
+msgid "A file already exists at the destination."
+msgstr "Na cilju že obstaja datoteka z istim imenom."
+
+msgid "Move not confirmed. Refresh WIP and Trash."
+msgstr "Premik ni potrjen. Osvežite WIP in koš."
+
+msgid "Size"
+msgstr "Velikost"
+
+msgid "Open"
+msgstr "Odpri"
+
+msgid "File actions"
+msgstr "Dejanja datoteke"
+
+msgid "Link as reference"
+msgstr "Poveži kot referenco"
+
+msgid "Copy to WIP"
+msgstr "Kopiraj v WIP"
+
+msgid "IFC preview"
+msgstr "Predogled IFC"
+
+msgid "Copied to WIP"
+msgstr "Kopirano v WIP"
+
+msgid "Stage reference added"
+msgstr "Dodana referenca faze"
+
+msgid "Planned"
+msgstr "Načrtovana"
+
+msgid "Active"
+msgstr "Aktivna"
+
+msgid "On hold"
+msgstr "Začasno ustavljena"
+
+msgid "Completed"
+msgstr "Zaključena"
+
+msgid "Invalid stage status."
+msgstr "Neveljavno stanje faze."
+
+msgid "Drawing verification"
+msgstr "Preverjanje načrta"
+
+msgid "Printed revision"
+msgstr "Natisnjena revizija"
+
+msgid "Open current revision"
+msgstr "Odpri veljavno revizijo"
+
+msgid "No current revision is authorized for construction."
+msgstr "Za izvedbo trenutno ni odobrena nobena revizija."
+
+msgid "Construction site"
+msgstr "Gradbišče"
+
+msgid "Copied from"
+msgstr "Kopirano iz"
+
+msgid "Stage status"
+msgstr "Stanje faze"
+
+msgid "Stage references"
+msgstr "Reference faze"
+
+msgid "Submit a revision from the WIP file menu or Exports. Saving alone creates no revision."
+msgstr "Revizijo oddate v meniju datoteke v WIP ali v zavihku Izvozi. Shranjevanje datoteke ne ustvari revizije."
+
+msgid "Download QR code"
+msgstr "Prenesi kodo QR"
+
+msgid "Use in another stage"
+msgstr "Uporabi v drugi fazi"
+
+msgid "Target stage and action"
+msgstr "Ciljna faza in dejanje"
+
+msgid "Continue"
+msgstr "Nadaljuj"
+
+msgid "Cannot open model. Check WebGL, the file and your access."
+msgstr "Modela ni mogoče odpreti. Preverite podporo za WebGL, datoteko in pravice dostopa."
+
+msgid "Loading geometry…"
+msgstr "Nalaganje geometrije …"
+
+msgid "Fit all"
+msgstr "Prikaži vse"
+
+msgid "Section"
+msgstr "Prerez"
+
+msgid "No section"
+msgstr "Brez prereza"
+
+msgid "Section position"
+msgstr "Položaj prereza"
+
+msgid "Element properties"
+msgstr "Lastnosti elementa"
+
+msgid "Select a model element to inspect it."
+msgstr "Za prikaz lastnosti izberite element v modelu."
+
+msgid "Inconsistent revision record"
+msgstr "Neskladen zapis revizije"
+
+msgid "Missing, unreadable or wrong size"
+msgstr "Datoteka manjka, je neberljiva ali ima napačno velikost"
+
+msgid "Unexpected file"
+msgstr "Neevidentirana datoteka"
+
+msgid "Check incomplete"
+msgstr "Preverjanje ni zaključeno"
+
+msgid "Checksum mismatch"
+msgstr "Kontrolna vsota se ne ujema"
+
+msgid "Stage unavailable"
+msgstr "Faza ni na voljo"
+
+msgid "File integrity"
+msgstr "Celovitost datotek"
+
+msgid "Reads all protected versions and current releases. No files are modified."
+msgstr "Preverjanje prebere vse zaščitene revizije in veljavne izdaje. Datotek ne spreminja."
+
+msgid "Verify files"
+msgstr "Preveri datoteke"
+
+msgid "{0} verified · {1} issues"
+msgstr "Preverjeno {0} · težave {1}"
+
+msgid "Protected folder permissions"
+msgstr "Dovoljenja zaščitenih map"
+
+msgid "DSM checks folder rules. Verify effective SMB access and child overrides separately."
+msgstr "DSM preverja pravila map. Dejanski dostop prek SMB in izjeme v podmapah preverite posebej."
+
+msgid "Review permissions"
+msgstr "Preverite dovoljenja"
+
+msgid "No conflicting rule detected"
+msgstr "Ni zaznanih spornih pravil"
+
+msgid "Unverified"
+msgstr "Nepreverjeno"
+
+msgid "Offline. Current authorization cannot be verified."
+msgstr "Brez povezave. Veljavnosti odobritve ni mogoče preveriti."
+
+msgid "Checked online at {0}"
+msgstr "Preverjeno na strežniku {0}"
+
+msgid "Refresh"
+msgstr "Osveži"
+
+msgid "This stage is read-only."
+msgstr "Ta faza je dostopna samo za branje."
+
+msgid "Approve for publication"
+msgstr "Odobri za objavo"
+
+msgid "Direct publication leaves the current shared revision unchanged."
+msgstr "Pri neposredni objavi ostane trenutna revizija v skupni rabi nespremenjena."
