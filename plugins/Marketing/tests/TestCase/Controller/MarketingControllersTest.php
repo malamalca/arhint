@@ -993,6 +993,49 @@ class MarketingControllersTest extends TestCase
     }
 
     /**
+     * The link of a message that is no longer in the database only shows that the recipient has unsubscribed.
+     *
+     * @return void
+     */
+    public function testUnsubscribeOfLostMessage(): void
+    {
+        $subscribers = TableRegistry::getTableLocator()->get('Marketing.MarketingSubscribers');
+        $count = $subscribers->find()->count();
+        $path = (string)parse_url(Tracking::unsubscribeUrl(Text::uuid()), PHP_URL_PATH);
+
+        $this->get($path);
+        $this->assertResponseOk();
+        $this->assertResponseContains('<h1>' . __d('marketing', 'You have unsubscribed') . '</h1>');
+        $this->assertResponseNotContains('<form');
+        $this->assertResponseNotContains('<p>');
+        $this->post($path, ['List-Unsubscribe' => 'One-Click']);
+        $this->assertResponseOk();
+        $this->assertSame($count, $subscribers->find()->count());
+
+        $this->get(substr($path, 0, -3) . 'xyz');
+        $this->assertResponseCode(404);
+    }
+
+    /**
+     * @return void
+     */
+    public function testUnsubscribeOfDeletedSubscriberIsKept(): void
+    {
+        $tables = TableRegistry::getTableLocator();
+        $subscribers = $tables->get('Marketing.MarketingSubscribers');
+        (new CampaignSender())->start($tables->get('Marketing.MarketingCampaigns')->get(MARKETING_CAMPAIGN_1));
+        $message = $tables->get('Marketing.MarketingMessages')->find()
+            ->where(['email' => 'ana@example.com'])->firstOrFail();
+        $subscribers->deleteOrFail($subscribers->get(MARKETING_SUBSCRIBER_1));
+
+        $this->post(parse_url(Tracking::unsubscribeUrl($message->id), PHP_URL_PATH));
+        $this->assertResponseOk();
+        $this->assertTrue($subscribers->exists([
+            'owner_id' => COMPANY_FIRST, 'email' => 'ana@example.com', 'status' => 'unsubscribed',
+        ]));
+    }
+
+    /**
      * @return void
      */
     public function testCampaignUnsubscribes(): void

@@ -106,25 +106,26 @@ class TrackController extends BaseController
         $messages = $this->fetchTable('Marketing.MarketingMessages');
         /** @var \Marketing\Model\Entity\MarketingMessage|null $message */
         $message = $messages->find()
-            ->contain(['Subscribers', 'Campaigns' => ['fields' => ['id', 'owner_id']]])
+            ->contain(['Campaigns' => ['fields' => ['id', 'owner_id']]])
             ->where(['MarketingMessages.id' => $messageId])
             ->first();
-        if ($message === null) {
-            throw new NotFoundException();
+        // The address is no longer in the database, so there is nothing to confirm or to record.
+        if ($message?->campaign === null) {
+            $this->set(['test' => false, 'done' => true, 'email' => '']);
+
+            return null;
         }
 
         $done = false;
         if ($this->getRequest()->is('post')) {
-            $subscriber = $message->subscriber;
-            if ($message->campaign && ($message->contact_id || $subscriber?->email === $message->email)) {
-                $messages->unsubscribe(
-                    $message->campaign->owner_id,
-                    $message->email,
-                    $this->getRequest()->getData('List-Unsubscribe') === 'One-Click' ? 'one-click' : 'link',
-                    $message->contact_id !== null,
-                    $message->id,
-                );
-            }
+            // Keep the opt-out also when the subscriber has been deleted or has a new address.
+            $messages->unsubscribe(
+                $message->campaign->owner_id,
+                $message->email,
+                $this->getRequest()->getData('List-Unsubscribe') === 'One-Click' ? 'one-click' : 'link',
+                true,
+                $message->id,
+            );
             $done = true;
             // Mail clients that unsubscribe in one click only need a success status.
             if ($this->getRequest()->getData('List-Unsubscribe') === 'One-Click') {
