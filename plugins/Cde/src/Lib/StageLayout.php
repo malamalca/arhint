@@ -30,7 +30,7 @@ final class StageLayout
     }
 
     /**
-     * @return array<string, array{folder: string, disciplines: list<string>, excluded?: list<string>}>
+     * @return array<string, array{folder: string, disciplines: list<string>, excluded?: list<string>, exports?: list<string>, status?: string}>
      */
     public static function read(array $stored): array
     {
@@ -51,6 +51,9 @@ final class StageLayout
             }
             if (is_array($stage) && !empty($stage['excluded'])) {
                 $result[$code]['excluded'] = $stage['excluded'];
+            }
+            if (is_array($stage) && isset($stage['exports'])) {
+                $result[$code]['exports'] = $stage['exports'];
             }
         }
 
@@ -131,12 +134,35 @@ final class StageLayout
             if ($excluded) {
                 $result[$code]['excluded'] = array_values($excluded);
             }
+            // Only pre-upgrade stages lack this key. An empty list means no exports.
+            if (!isset($existing[$code]) || isset($existing[$code]['exports'])) {
+                $result[$code]['exports'] = $existing[$code]['exports'] ?? [];
+            }
         }
         if (!$result && !$existing) {
             throw new StorageException(__d('cde', 'Choose an available folder and at least one stage.'));
         }
 
         return $result;
+    }
+
+    /**
+     * Resolve legacy names until the first scan records the folders that actually exist.
+     */
+    public static function exportFolders(array $stage): array
+    {
+        $folders = $stage['exports'] ?? null;
+        if ($folders === null) {
+            $folders = [];
+            foreach (['', ...$stage['disciplines']] as $discipline) {
+                foreach (['05_EXPORT', 'EXPORT'] as $name) {
+                    $folders[] = ltrim($discipline . '/' . $name, '/');
+                }
+            }
+        }
+
+        return array_values(array_filter($folders, static fn($path) =>
+            is_string($path) && Location::validPath($path) && self::allows($stage, $path, true)));
     }
 
     /**

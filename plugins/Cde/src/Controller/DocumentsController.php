@@ -536,6 +536,40 @@ class DocumentsController extends AppController
     }
 
     /**
+     * Configure recursive export indexing for a WIP directory.
+     */
+    public function exportFolder(string $id, string $code): ?Response
+    {
+        $this->request->allowMethod(['post']);
+        $this->openProject($id);
+        $this->requireActive($code);
+        $path = $this->request->getData('path');
+        $enabled = $this->request->getData('enabled');
+        if (
+            !$this->role->managesFiles() || !is_string($path) || !$this->permits($code, $path, true) ||
+            substr_count($path, '/') > 48 || !in_array($enabled, ['0', '1'], true)
+        ) {
+            throw new ForbiddenException();
+        }
+        try {
+            $location = new Location($this->project->owner_id);
+            (new FileStation())->run(fn(FileStation $fs) => (new Register($fs, $location))
+                ->setExportFolder($this->space, $code, $path, $enabled === '1'));
+            $this->Flash->success($enabled === '1'
+                ? __d('cde', 'Export folder added. Files will appear after the next scan.')
+                : __d('cde', 'Export folder removed. Files and revisions are unchanged.'));
+        } catch (StorageException $e) {
+            $this->Flash->error($e->getMessage());
+        }
+
+        $back = $this->request->getQuery('from') === 'exports'
+            ? ['tab' => 'exports']
+            : ['tab' => 'documents', 'folder' => dirname($path) === '.' ? '' : dirname($path)];
+
+        return $this->redirect(['action' => 'index', $id, '?' => ['stage' => $code] + $back]);
+    }
+
+    /**
      * Refresh all stages for a company administrator.
      */
     public function scan(string $id): ?Response
@@ -745,7 +779,7 @@ class DocumentsController extends AppController
                 continue;
             }
             $meta = DocumentMetadata::current($other);
-            $label = $meta['document_no'] . ' · ' . $meta['title'] . ' (' . $other->path . ')';
+            $label = DocumentMetadata::label($meta) . ' (' . $other->path . ')';
             if ($export) {
                 $sources[$other->id] = $label;
             } else {
@@ -963,7 +997,7 @@ class DocumentsController extends AppController
             $reviewer = $this->reviewer($stage, false);
             (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->submit(
                 $entry,
-                $folder,
+                $this->stages[$stage],
                 is_string($data['purpose'] ?? null) ? trim($data['purpose']) : '',
                 $this->getCurrentUser()->id,
                 $reviewer,
@@ -1008,7 +1042,7 @@ class DocumentsController extends AppController
             $reissue = $this->request->getData('reissue');
             (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->submit(
                 $entry,
-                $folder,
+                $this->stages[$entry->stage],
                 is_string($purpose) ? trim($purpose) : '',
                 $this->getCurrentUser()->id,
                 $reviewer,

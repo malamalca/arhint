@@ -22,7 +22,9 @@ use Cde\Lib\DocumentMetadata;
                 <a class="drawing" href="<?= $this->Url->build(['action' => 'review', $id, $revision->id]) ?>">
                     <strong><?= h($meta['document_no']) ?></strong>
                     <b><?= sprintf('R%02d', $revision->number) ?></b>
-                    <span><?= h($meta['title']) ?></span>
+                    <?php if ($meta['title'] !== '') : ?>
+                        <span><?= h($meta['title']) ?></span>
+                    <?php endif; ?>
                 </a>
                 <div><?= h(basename($revision->storage_path)) ?> · <?= h($revision->published_at->i18nFormat('dd.MM.yyyy')) ?></div>
                 <div class="site-actions">

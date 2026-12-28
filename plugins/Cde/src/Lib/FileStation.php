@@ -199,7 +199,6 @@ final class FileStation
             }
             foreach (array_diff($stage['disciplines'], $existing[$code]['disciplines'] ?? []) as $discipline) {
                 $paths[] = $folder . '/01_WIP/' . $discipline;
-                $paths[] = $folder . '/01_WIP/' . $discipline . '/05_EXPORT';
                 $paths[] = $folder . '/02_SHARED/' . $discipline;
             }
         }
@@ -227,7 +226,6 @@ final class FileStation
             $base = $project . '/' . $old['folder'];
             $removed = array_diff($old['disciplines'], $stages[$code]['disciplines'] ?? []);
             foreach ($removed as $discipline) {
-                $this->removeEmptyFolder($base . '/01_WIP/' . $discipline . '/05_EXPORT');
                 $this->removeEmptyFolder($base . '/01_WIP/' . $discipline);
                 $this->removeEmptyFolder($base . '/02_SHARED/' . $discipline);
             }

@@ -10,83 +10,150 @@ $catalog = ['action' => 'index', $id, '?' => ['stage' => $stage, 'tab' => $viewe
 $types = DocumentMetadata::types();
 $source = $metadata['source_document_id'] ?? '';
 $reference = $metadata['reference_revision_id'] ?? '';
+$latest = $rows[0] ?? null;
+$published = array_find($rows, fn($revision) => $revision->number === $doc->published);
+$previewPath = $latest ? $latest->storage_path : $doc->path;
 ?>
 <section class="document-card">
-    <p>
+    <p class="document-trail">
         <?= $this->Html->link('← ' . ($viewer ? __d('cde', 'Authorized for construction') : __d('cde', 'Document register')), $catalog) ?>
-        · <?= h($project->title) ?> / <?= h($stage) ?> <?= $discipline ? ' / ' . h($discipline) : '' ?>
+        · <?= h($stage) ?><?= $discipline ? ' / ' . h($discipline) : '' ?>
     </p>
-    <h1><?= h($metadata['document_no']) ?><?= $metadata['document_no'] === $metadata['title']
-        ? '' : h(' · ' . $metadata['title']) ?></h1>
-    <small><?= h(__d('cde', 'Document ID')) ?> · <?= h($doc->id) ?></small>
-    <?php if ($origin) : ?>
-        <p><?= h(__d('cde', 'Copied from')) ?> · <?= $this->Html->link(
-            $origin->document->stage . ' · ' . basename($origin->storage_path) . sprintf(' · R%02d', $origin->number),
-            ['action' => 'review', $id, $origin->id],
-        ) ?></p>
-    <?php endif; ?>
+    <div class="document-heading">
+        <?php if (($latest || $editable) && strtolower(pathinfo($previewPath, PATHINFO_EXTENSION)) === 'pdf') : ?>
+            <?php
+            $download = $latest
+                ? ['action' => 'snapshot', $id, $latest->id]
+                : ['action' => 'download', $id, $stage, '?' => ['path' => $doc->path]];
+            $open = $latest
+                ? ['action' => 'review', $id, $latest->id]
+                : ['action' => 'preview', $id, $stage, '?' => ['path' => $doc->path, 'from' => 'catalog']];
+            ?>
+            <a class="document-thumbnail" href="<?= $this->Url->build($open) ?>"
+                data-pdf="<?= $this->Url->build($download) ?>"
+                data-module="<?= h($this->Url->webroot('js/vendor/pdfjs/pdf.min.mjs')) ?>"
+                data-worker="<?= h($this->Url->webroot('js/vendor/pdfjs/pdf.worker.min.mjs')) ?>">
+                <span class="thumbnail-page">
+                    <span data-notice><?= h(__d('cde', 'Loading PDF…')) ?></span>
+                    <canvas hidden></canvas>
+                </span>
+                <strong><?= $latest ? sprintf('R%02d', $latest->number) : 'WIP' ?> · <?= h(__d('cde', 'View PDF')) ?></strong>
+            </a>
+            <?= $this->Html->script('Cde.pdf', ['defer' => true, 'timestamp' => 'force']) ?>
+        <?php endif; ?>
+        <h1><?= h(DocumentMetadata::label($metadata)) ?></h1>
+        <dl class="document-facts">
+            <div>
+                <dt><?= h(__d('cde', 'Document type')) ?></dt>
+                <dd><?= h($types[$metadata['document_type']]) ?></dd>
+            </div>
+            <div>
+                <dt><?= h(__d('cde', 'Responsible designer')) ?></dt>
+                <dd><?= h($names[$metadata['responsible_id'] ?? ''] ?? '—') ?></dd>
+            </div>
+            <div>
+                <dt><?= h(__d('cde', 'Location')) ?></dt>
+                <dd><?= h($metadata['location'] !== '' ? $metadata['location'] : '—') ?></dd>
+            </div>
+        </dl>
+        <?php if ($origin) : ?>
+            <p><?= h(__d('cde', 'Copied from')) ?> · <?= $this->Html->link(
+                $origin->document->stage . ' · ' . basename($origin->storage_path) . sprintf(' · R%02d', $origin->number),
+                ['action' => 'review', $id, $origin->id],
+            ) ?></p>
+        <?php endif; ?>
+        <?php if ($published || $editable) : ?>
+            <div class="document-links">
+                <?php if ($published) : ?>
+                    <?= $this->Html->link(
+                        __d('cde', 'Download published revision {0}', sprintf('R%02d', $published->number)),
+                        ['action' => 'snapshot', $id, $published->id],
+                        ['class' => 'published-download'],
+                    ) ?>
+                <?php endif; ?>
+                <?php if ($editable) : ?>
+                    <?= $this->Html->link(__d('cde', 'Download WIP'), [
+                        'action' => 'download', $id, $stage, '?' => ['path' => $doc->path],
+                    ]) ?>
+                    <?php $ext = strtolower(pathinfo($doc->path, PATHINFO_EXTENSION)); ?>
+                    <?php if (in_array($ext, ['pdf', 'ifc', 'ifczip'], true)) : ?>
+                        <?= $this->Html->link($ext === 'pdf' ? __d('cde', 'View PDF') : __d('cde', 'IFC preview'), [
+                            'action' => 'preview', $id, $stage, '?' => ['path' => $doc->path],
+                        ]) ?>
+                    <?php endif; ?>
+                    <?php if ($isExport) : ?>
+                        <?= $this->Html->link(__d('cde', 'View export'), ['action' => 'index', $id, '?' => [
+                            'stage' => $stage, 'tab' => 'exports', 'q' => $doc->path,
+                        ]]) ?>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+    <details class="document-section">
+        <summary><?= h(__d('cde', 'File details')) ?></summary>
+        <dl class="document-paths">
+            <?php if ($editable) : ?>
+                <dt><?= h(__d('cde', 'Working file path')) ?></dt>
+                <dd><?= $this->Html->link('WIP / ' . $doc->path, ['action' => 'index', $id, '?' => [
+                    'stage' => $stage, 'tab' => 'documents', 'folder' => dirname($doc->path) === '.' ? '' : dirname($doc->path),
+                ]]) ?></dd>
+            <?php endif; ?>
+            <?php if ($rows) : ?>
+                <dt><?= h(__d('cde', 'Release filename')) ?></dt>
+                <dd><?= h(Workflow::destination($doc)) ?></dd>
+            <?php endif; ?>
+            <dt><?= h(__d('cde', 'Document ID')) ?></dt>
+            <dd><?= h($doc->id) ?></dd>
+        </dl>
+    </details>
     <?php if ($editable) : ?>
-        <div class="document-links">
-            <?= $this->Html->link('WIP / ' . $doc->path, ['action' => 'index', $id, '?' => [
-                'stage' => $stage, 'tab' => 'documents', 'folder' => dirname($doc->path) === '.' ? '' : dirname($doc->path),
-            ]]) ?>
-            <?= $this->Html->link(__d('cde', 'Download working file'), [
-                'action' => 'download', $id, $stage, '?' => ['path' => $doc->path],
-            ]) ?>
-            <?php $ext = strtolower(pathinfo($doc->path, PATHINFO_EXTENSION)); ?>
-            <?php if (in_array($ext, ['pdf', 'ifc', 'ifczip'], true)) : ?>
-                <?= $this->Html->link($ext === 'pdf' ? __d('cde', 'View PDF') : __d('cde', 'IFC preview'), [
-                    'action' => 'preview', $id, $stage, '?' => ['path' => $doc->path],
+        <details class="document-section"<?= $this->getRequest()->is('post') ? ' open' : '' ?>>
+            <summary><?= h($readOnly ? __d('cde', 'Document details') : __d('cde', 'Edit details')) ?></summary>
+            <?= $this->Form->create(null, ['class' => 'metadata']) ?>
+            <fieldset <?= $readOnly ? 'disabled' : '' ?>>
+            <?= $this->Form->hidden('edit_version', ['value' => $doc->edit_version]) ?>
+            <div class="metadata-fields">
+                <?= $this->Form->control('document_no', [
+                    'label' => __d('cde', 'Document number'), 'default' => $metadata['document_no'],
+                    'maxlength' => 100, 'required' => true,
                 ]) ?>
-            <?php endif; ?>
-            <?php if ($isExport) : ?>
-                <?= $this->Html->link(__d('cde', 'View export'), ['action' => 'index', $id, '?' => [
-                    'stage' => $stage, 'tab' => 'exports', 'q' => $doc->path,
-                ]]) ?>
-            <?php endif; ?>
-        </div>
-        <?= $this->Form->create(null, ['class' => 'metadata']) ?>
-        <fieldset <?= $readOnly ? 'disabled' : '' ?>>
-        <?= $this->Form->hidden('edit_version', ['value' => $doc->edit_version]) ?>
-        <div class="metadata-fields">
-            <?= $this->Form->control('document_no', [
-                'label' => __d('cde', 'Document number'), 'default' => $metadata['document_no'],
-                'maxlength' => 100, 'required' => true,
-            ]) ?>
-            <?= $this->Form->control('title', [
-                'label' => __d('cde', 'Document title'), 'default' => $metadata['title'],
-                'maxlength' => 255, 'required' => true,
-            ]) ?>
-            <?= $this->Form->control('document_type', [
-                'label' => __d('cde', 'Document type'), 'options' => $types, 'default' => $metadata['document_type'],
-            ]) ?>
-            <?= $this->Form->control('responsible_id', [
-                'label' => __d('cde', 'Responsible designer'), 'options' => $people,
-                'empty' => '—', 'default' => $metadata['responsible_id'],
-            ]) ?>
-            <?= $this->Form->control('location', [
-                'label' => __d('cde', 'Location'), 'default' => $metadata['location'], 'maxlength' => 255,
-            ]) ?>
-            <?php if ($isExport) : ?>
-                <?= $this->Form->control('source_document_id', [
-                    'label' => __d('cde', 'Source document'), 'options' => $sources, 'empty' => '—', 'default' => $source,
+                <?= $this->Form->control('title', [
+                    'label' => __d('cde', 'Document title'), 'default' => $metadata['title'],
+                    'maxlength' => 255, 'required' => false, 'placeholder' => __d('cde', 'e.g. Ground floor plan'),
                 ]) ?>
-            <?php endif; ?>
-            <?= $this->Form->control('reference_revision_id', [
-                'label' => __d('cde', 'Reference revision'), 'options' => $references,
-                'empty' => '—', 'default' => $reference,
-            ]) ?>
-        </div>
-        <details>
-            <summary>+ <?= h(__d('cde', 'Relink a moved or renamed file')) ?></summary>
-            <p><?= h(__d('cde', 'Enter the existing path relative to WIP. This does not move files or rename releases.')) ?></p>
-            <?= $this->Form->control('path', [
-                'label' => __d('cde', 'Working file path'), 'default' => $doc->path,
-            ]) ?>
+                <?= $this->Form->control('document_type', [
+                    'label' => __d('cde', 'Document type'), 'options' => $types, 'default' => $metadata['document_type'],
+                ]) ?>
+                <?= $this->Form->control('responsible_id', [
+                    'label' => __d('cde', 'Responsible designer'), 'options' => $people,
+                    'empty' => '—', 'default' => $metadata['responsible_id'],
+                ]) ?>
+                <?= $this->Form->control('location', [
+                    'label' => __d('cde', 'Location'), 'default' => $metadata['location'], 'maxlength' => 255,
+                    'placeholder' => __d('cde', 'e.g. ground floor, north facade, building A'),
+                ]) ?>
+                <?php if ($isExport) : ?>
+                    <?= $this->Form->control('source_document_id', [
+                        'label' => __d('cde', 'Source document'), 'options' => $sources, 'empty' => '—', 'default' => $source,
+                    ]) ?>
+                <?php endif; ?>
+                <?= $this->Form->control('reference_revision_id', [
+                    'label' => __d('cde', 'Reference revision'), 'options' => $references,
+                    'empty' => '—', 'default' => $reference,
+                ]) ?>
+            </div>
+            <details<?= $this->getRequest()->getData('path', $doc->path) !== $doc->path ? ' open' : '' ?>>
+                <summary>+ <?= h(__d('cde', 'Relink a moved or renamed file')) ?></summary>
+                <p><?= h(__d('cde', 'Enter the existing path relative to WIP. This does not move files or rename releases.')) ?></p>
+                <?= $this->Form->control('path', [
+                    'label' => __d('cde', 'Working file path'), 'default' => $doc->path,
+                ]) ?>
+            </details>
+            <?= $this->Form->button(__d('cde', 'Save changes')) ?>
+            </fieldset>
+            <?= $this->Form->end() ?>
         </details>
-        <?= $this->Form->button(__d('cde', 'Save changes')) ?>
-        </fieldset>
-        <?= $this->Form->end() ?>
         <?php if ($outputs || isset($sources[$source]) || isset($references[$reference])) : ?>
             <h2><?= h(__d('cde', 'Related documents')) ?></h2>
             <ul>
@@ -101,13 +168,6 @@ $reference = $metadata['reference_revision_id'] ?? '';
                 <?php endif; ?>
             </ul>
         <?php endif; ?>
-    <?php else : ?>
-        <p><?= h(implode(' · ', array_filter([
-            $types[$metadata['document_type']], $metadata['location'], $names[$metadata['responsible_id'] ?? ''] ?? null,
-        ]))) ?></p>
-    <?php endif; ?>
-    <?php if ($rows) : ?>
-        <p><?= h(__d('cde', 'Release filename')) ?> · <?= h(Workflow::destination($doc)) ?></p>
     <?php endif; ?>
     <?= $this->element('Cde.revisions', [
         'tab' => 'history', 'tabs' => ['history' => __d('cde', 'Revision history')],

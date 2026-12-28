@@ -450,7 +450,31 @@ msgstr ""
 msgid "Creates WIP, Shared and Published folders for each stage and project-wide revision storage. Existing files are kept."
 msgstr ""
 
-msgid "Save deliverables in 05_EXPORT. A stable export can be submitted for review."
+msgid "Exports include files in selected WIP folders and their subfolders."
+msgstr ""
+
+msgid "Use the folder menu in WIP to select export folders."
+msgstr ""
+
+msgid "Export folders"
+msgstr ""
+
+msgid "Export folder"
+msgstr ""
+
+msgid "Remove from exports"
+msgstr ""
+
+msgid "Set as export folder"
+msgstr ""
+
+msgid "Folder not found."
+msgstr ""
+
+msgid "Export folder added. Files will appear after the next scan."
+msgstr ""
+
+msgid "Export folder removed. Files and revisions are unchanged."
 msgstr ""
 
 msgid "Submission"
@@ -537,7 +561,10 @@ msgstr ""
 msgid "Check the document number, title and location."
 msgstr ""
 
-msgid "Enter a document number and title."
+msgid "Enter a document number."
+msgstr ""
+
+msgid "e.g. Ground floor plan"
 msgstr ""
 
 msgid "Choose a document type."
@@ -568,6 +595,9 @@ msgid "Responsible designer"
 msgstr ""
 
 msgid "Location"
+msgstr ""
+
+msgid "e.g. ground floor, north facade, building A"
 msgstr ""
 
 msgid "Source document"
@@ -624,7 +654,10 @@ msgstr ""
 msgid "Document details"
 msgstr ""
 
-msgid "Download working file"
+msgid "Download WIP"
+msgstr ""
+
+msgid "Download published revision {0}"
 msgstr ""
 
 msgid "Register a PDF drawing or IFC model in WIP. Only submitting an export creates a revision."
@@ -1093,4 +1126,10 @@ msgid "Approve for publication"
 msgstr ""
 
 msgid "Direct publication leaves the current shared revision unchanged."
+msgstr ""
+
+msgid "File details"
+msgstr ""
+
+msgid "Edit details"
 msgstr ""

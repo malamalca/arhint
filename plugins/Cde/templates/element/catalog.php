@@ -42,14 +42,11 @@ $labels = DocumentCatalog::labels();
                 ?>
                 <tr>
                     <td>
-                        <a href="<?= $this->Url->build($link) ?>">
-                            <strong><?= h($meta['document_no']) ?></strong>
-                            <?= $meta['title'] === $meta['document_no'] ? '' : h(' · ' . $meta['title']) ?>
-                        </a>
-                        <small><?= h(implode(' · ', array_filter([
-                            $row['discipline'], $types[$meta['document_type']], $meta['location'],
-                        ]))) ?></small>
-                        <small><?= $this->Html->link($row['filename'], $preview) ?></small>
+                        <?= $this->element('Cde.document_label', [
+                            'meta' => $meta, 'path' => $row['filename'], 'target' => $link,
+                            'attributes' => [$row['discipline'], $types[$meta['document_type']], $meta['location']],
+                            'previewUrl' => $preview,
+                        ]) ?>
                     </td>
                     <td><?= h($names[$meta['responsible_id'] ?? ''] ?? '—') ?></td>
                     <td>

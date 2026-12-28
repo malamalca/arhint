@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Cde\Lib\DocumentMetadata;
+use Cde\Lib\StageLayout;
 
 /** @var \App\View\AppView $this */
 $request = $this->getRequest();
@@ -28,6 +29,8 @@ foreach ($rows as $path => $item) {
     }
 }
 $home = $role->managesFiles() ? '' : $discipline;
+$exportFolders = StageLayout::exportFolders($stages[$stage]);
+$manageExports = $role->managesFiles() && !$readOnly;
 ?>
 <div class="tools file-tools">
     <?php if ($exportView) : ?>
@@ -80,7 +83,24 @@ $home = $role->managesFiles() ? '' : $discipline;
     </div>
 <?php endif; ?>
 <?php if ($exportView) : ?>
-    <p><?= h(__d('cde', 'Save deliverables in 05_EXPORT. A stable export can be submitted for review.')) ?></p>
+    <p><?= h(__d('cde', 'Exports include files in selected WIP folders and their subfolders.')) ?>
+        <?php if ($manageExports) : ?>
+            <?= h(__d('cde', 'Use the folder menu in WIP to select export folders.')) ?>
+        <?php endif; ?>
+    </p>
+    <?php if ($manageExports && isset($stages[$stage]['exports']) && $exportFolders) : ?>
+        <details class="export-folders">
+            <summary><?= h(__d('cde', 'Export folders')) ?> (<?= count($exportFolders) ?>)</summary>
+            <?php foreach ($exportFolders as $exportFolder) : ?>
+                <div>
+                    <?= $this->Html->link($exportFolder, $url(['tab' => 'documents', 'folder' => $exportFolder])) ?>
+                    <?= $this->Form->postButton(__d('cde', 'Remove from exports'), [
+                        'action' => 'exportFolder', $id, $stage, '?' => ['from' => 'exports'],
+                    ], ['data' => ['path' => $exportFolder, 'enabled' => '0']]) ?>
+                </div>
+            <?php endforeach; ?>
+        </details>
+    <?php endif; ?>
 <?php elseif (!$flat) : ?>
     <p>
         <?= $this->Html->link('WIP' . ($home ? ' / ' . $home : ''), $url([])) ?>
@@ -89,6 +109,9 @@ $home = $role->managesFiles() ? '' : $discipline;
             <?php $part = ltrim($part . '/' . $name, '/'); ?>
             / <?= $this->Html->link($name, $url(['folder' => $part])) ?>
         <?php endforeach; ?>
+        <?php if (in_array($folder, $exportFolders, true)) : ?>
+            <span class="export-badge"><?= h(__d('cde', 'Export folder')) ?></span>
+        <?php endif; ?>
     </p>
 <?php endif; ?>
 <?php if ($q !== '') : ?>
@@ -106,6 +129,8 @@ $home = $role->managesFiles() ? '' : $discipline;
     <tbody>
     <?php foreach ($rows as $path => $item) : ?>
         <?php
+        $path = (string)$path;
+        $marked = $item->is_folder && in_array($path, $exportFolders, true);
         $doc = $documents[$path] ?? null;
         $last = $exportView && $doc ? ($latest[$doc->id] ?? null) : null;
         $ready = $exportView && $item->ready && $item->checksum;
@@ -133,7 +158,13 @@ $home = $role->managesFiles() ? '' : $discipline;
                 <template>
                     <strong><?= h(basename($path)) ?></strong>
                     <?= $this->Html->link(__d('cde', 'Open'), $target) ?>
-                    <?php if (!$item->is_folder) : ?>
+                    <?php if ($item->is_folder && $manageExports && $tab === 'documents') : ?>
+                        <?= $this->Form->postButton(
+                            $marked ? __d('cde', 'Remove from exports') : __d('cde', 'Set as export folder'),
+                            ['action' => 'exportFolder', $id, $stage],
+                            ['data' => ['path' => $path, 'enabled' => $marked ? '0' : '1']],
+                        ) ?>
+                    <?php elseif (!$item->is_folder) : ?>
                         <?= $this->element('Cde.file_actions', compact(
                             'id', 'path', 'item', 'doc', 'from', 'trash', 'ready', 'same', 'last',
                         )) ?>
@@ -144,7 +175,9 @@ $home = $role->managesFiles() ? '' : $discipline;
             <td><?= $item->is_folder ? '' : h($this->Number->toReadableSize($item->size)) ?></td>
             <?php if (!$trash) : ?>
                 <td class="state">
-                    <?php if ($exportView) : ?>
+                    <?php if ($marked) : ?>
+                        <span class="export-badge"><?= h(__d('cde', 'Export folder')) ?></span>
+                    <?php elseif ($exportView) : ?>
                         <?php if (!$ready) : ?>
                             <?= h(__d('cde', 'Waiting for stable scan')) ?>
                         <?php elseif (!$same) : ?>

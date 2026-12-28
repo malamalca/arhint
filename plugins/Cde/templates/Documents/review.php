@@ -26,7 +26,7 @@ $version = ['value' => $revision->review_version];
             ]) ?>
         <?php endif; ?>
     </p>
-    <h1><?= h($meta['title']) ?> · <?= sprintf('R%02d', $revision->number) ?></h1>
+    <h1><?= h($meta['title'] === '' ? $meta['document_no'] : $meta['title']) ?> · <?= sprintf('R%02d', $revision->number) ?></h1>
     <p><?= h($filename) ?> ·
         <?= h(implode(' · ', array_map(fn($key) => $labels[$key], $states))) ?></p>
     <?php if (in_array('archive', $states, true)) : ?>
@@ -124,7 +124,7 @@ $version = ['value' => $revision->review_version];
                     'type' => 'textarea', 'label' => __d('cde', 'Review comment'), 'maxlength' => 4000, 'rows' => 3,
                 ]) ?>
                 <small><?= h(__d('cde', 'A reason is required for rejection or correction.')) ?></small>
-                <?= $this->Form->button(__d('cde', 'Save review')) ?>
+                <div><?= $this->Form->button(__d('cde', 'Save review')) ?></div>
                 <?= $this->Form->end() ?>
             <?php elseif ($canPublish) : ?>
                 <?= $this->Form->create(null, ['url' => ['action' => 'release', $id, $revision->id, 'published']]) ?>

@@ -124,16 +124,65 @@ final class Register
     }
 
     /**
-     * Both the standard 05_EXPORT folder and existing EXPORT folders are supported.
+     * Match whole path components so PDF does not include PDF-old.
      */
     public static function isExport(string $path, array $stage): bool
     {
-        $parts = explode('/', dirname($path));
-        if (in_array($parts[0], $stage['disciplines'], true)) {
-            array_shift($parts);
+        $folders = $stage['exports'] ?? StageLayout::exportFolders($stage);
+
+        return array_any($folders, static fn($folder) => str_starts_with($path, $folder . '/'));
+    }
+
+    /**
+     * Resolve existing legacy directories once, without creating or changing any NAS files.
+     */
+    private function discoverExports(string $root, array $stage): array
+    {
+        $found = [];
+        foreach (StageLayout::exportFolders($stage) as $path) {
+            try {
+                foreach ($this->station->listing($root . '/' . $path) as $item) {
+                    break;
+                }
+                $found[] = $path;
+            } catch (StorageException $e) {
+                if ($e->getCode() !== 408) {
+                    throw $e;
+                }
+            }
         }
 
-        return in_array($parts[0] ?? '', ['05_EXPORT', 'EXPORT'], true);
+        return $found;
+    }
+
+    /**
+     * Change only the selected stage, retaining stages outside the manager's scope.
+     */
+    public function setExportFolder(EntityInterface $space, string $code, string $path, bool $enabled): void
+    {
+        $stages = StageLayout::read($space->stages);
+        $stage = $stages[$code];
+        $root = $this->location->project($space) . '/' . $stage['folder'] . '/01_WIP';
+        $folders = $stage['exports'] ?? $this->discoverExports($root, $stage);
+        if ($enabled) {
+            $parent = dirname($path);
+            $listing = $this->station->listing($root . ($parent === '.' ? '' : '/' . $parent), true);
+            $names = array_column(iterator_to_array($listing, false), 'name');
+            if (!in_array(basename($path), $names, true)) {
+                throw new StorageException(__d('cde', 'Folder not found.'));
+            }
+            $folders[] = $path;
+        } else {
+            $folders = array_diff($folders, [$path]);
+        }
+        $stages[$code]['exports'] = array_values(array_unique($folders));
+        $updated = $this->fetchTable('Cde.Spaces')->updateAll(
+            ['stages' => $stages, 'generation' => $space->generation + 1],
+            ['project_id' => $space->project_id, 'generation' => $space->generation],
+        );
+        if (!$updated) {
+            throw new StorageException(__d('cde', 'Project settings changed. Reload and try again.'));
+        }
     }
 
     /**
@@ -193,31 +242,31 @@ final class Register
     }
 
     /**
-     * Probe optional export directories directly. A missing nested directory or partial
-     * listing aborts the scan instead of removing entries from the last good index.
+     * Scan overlapping selections only once, keeping nested selections independent.
      */
     private function exports(string $root, array $stage): iterable
     {
-        foreach (['', ...$stage['disciplines']] as $discipline) {
-            foreach (['05_EXPORT', 'EXPORT'] as $name) {
-                $folder = ltrim($discipline . '/' . $name, '/');
-                try {
-                    $items = $this->browse($root, $stage, $folder, false);
-                } catch (StorageException $e) {
-                    if ($e->getCode() === 408) {
-                        continue;
-                    }
-                    throw $e;
+        $folders = StageLayout::exportFolders($stage);
+        foreach ($folders as $folder) {
+            if (self::isExport($folder, ['exports' => $folders])) {
+                continue;
+            }
+            try {
+                $items = $this->browse($root, $stage, $folder, false);
+            } catch (StorageException $e) {
+                if ($e->getCode() === 408) {
+                    continue;
                 }
-                foreach ($items as $item) {
-                    if ($item->is_folder) {
-                        $this->walk($items, $root, $stage, $item->path, true);
-                    }
+                throw $e;
+            }
+            foreach ($items as $item) {
+                if ($item->is_folder) {
+                    $this->walk($items, $root, $stage, $item->path, true);
                 }
-                foreach ($items as $item) {
-                    if (!$item->is_folder) {
-                        yield $item;
-                    }
+            }
+            foreach ($items as $item) {
+                if (!$item->is_folder) {
+                    yield $item;
                 }
             }
         }
@@ -237,8 +286,12 @@ final class Register
         $wait = max(1, (int)Configure::read('Cde.stableSeconds', 60));
         $changes = [];
         $count = 0;
-        foreach (StageLayout::read($space->stages) as $code => $stage) {
+        $stages = StageLayout::read($space->stages);
+        foreach ($stages as $code => $stage) {
             $wip = $root . '/' . $stage['folder'] . '/01_WIP';
+            if (!isset($stage['exports'])) {
+                $stages[$code]['exports'] = $stage['exports'] = $this->discoverExports($wip, $stage);
+            }
             foreach ($this->exports($wip, $stage) as $item) {
                 $key = hash('sha256', $code . '/' . $item->path);
                 $entry = $previous[$key] ?? $entries->newEmptyEntity();
@@ -272,9 +325,11 @@ final class Register
             $project,
             $changes,
             $previous,
+            $stages,
         ): void {
             $changed = $spaces->updateAll(
-                ['generation' => $space->generation + 1, 'scanned' => DateTime::now()],
+                ['generation' => $space->generation + 1, 'scanned' => DateTime::now()] +
+                    ($stages === $space->stages ? [] : ['stages' => $stages]),
                 $project + ['generation' => $space->generation, 'location_key' => $space->location_key],
             );
             if (!$changed) {

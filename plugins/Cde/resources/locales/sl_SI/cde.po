@@ -451,8 +451,32 @@ msgstr "Čakanje na prvi pregled izvozov"
 msgid "Creates WIP, Shared and Published folders for each stage and project-wide revision storage. Existing files are kept."
 msgstr "Za vsako fazo ustvari mape WIP, Shared in Published ter skupno shrambo revizij za projekt. Obstoječe datoteke se ohranijo."
 
-msgid "Save deliverables in 05_EXPORT. A stable export can be submitted for review."
-msgstr "Datoteke za oddajo shranite v mapo 05_EXPORT. Ko je izvoz stabilen, ga lahko oddate v pregled."
+msgid "Exports include files in selected WIP folders and their subfolders."
+msgstr "Izvozi vključujejo datoteke iz označenih map WIP in njihovih podmap."
+
+msgid "Use the folder menu in WIP to select export folders."
+msgstr "Izvozne mape določite v meniju mape v WIP."
+
+msgid "Export folders"
+msgstr "Izvozne mape"
+
+msgid "Export folder"
+msgstr "Izvozna mapa"
+
+msgid "Remove from exports"
+msgstr "Odstrani iz izvozov"
+
+msgid "Set as export folder"
+msgstr "Določi kot mapo za izvoze"
+
+msgid "Folder not found."
+msgstr "Mape ni mogoče najti."
+
+msgid "Export folder added. Files will appear after the next scan."
+msgstr "Izvozna mapa je dodana. Datoteke bodo vidne po naslednjem skeniranju."
+
+msgid "Export folder removed. Files and revisions are unchanged."
+msgstr "Oznaka izvozne mape je odstranjena. Datoteke in revizije so nespremenjene."
 
 msgid "Submission"
 msgstr "Oddaja"
@@ -538,8 +562,11 @@ msgstr "Drugo"
 msgid "Check the document number, title and location."
 msgstr "Preverite oznako, naziv in lokacijo dokumenta."
 
-msgid "Enter a document number and title."
-msgstr "Vnesite oznako in naziv dokumenta."
+msgid "Enter a document number."
+msgstr "Vnesite oznako dokumenta."
+
+msgid "e.g. Ground floor plan"
+msgstr "npr. Tloris pritličja"
 
 msgid "Choose a document type."
 msgstr "Izberite vrsto dokumenta."
@@ -569,7 +596,10 @@ msgid "Responsible designer"
 msgstr "Odgovorni projektant"
 
 msgid "Location"
-msgstr "Lokacija"
+msgstr "Del objekta / lokacija"
+
+msgid "e.g. ground floor, north facade, building A"
+msgstr "npr. pritličje, severna fasada, objekt A"
 
 msgid "Source document"
 msgstr "Izvorni dokument"
@@ -625,8 +655,11 @@ msgstr "Odpri WIP"
 msgid "Document details"
 msgstr "Podatki dokumenta"
 
-msgid "Download working file"
-msgstr "Prenesi delovno datoteko"
+msgid "Download WIP"
+msgstr "Prenesi WIP"
+
+msgid "Download published revision {0}"
+msgstr "Prenesi objavljeno revizijo {0}"
 
 msgid "Register a PDF drawing or IFC model in WIP. Only submitting an export creates a revision."
 msgstr "V WIP lahko registrirate na primer tloris PDF ali model IFC. Revizija nastane šele ob oddaji izvoza."
@@ -1095,3 +1128,9 @@ msgstr "Odobri za objavo"
 
 msgid "Direct publication leaves the current shared revision unchanged."
 msgstr "Pri neposredni objavi ostane trenutna revizija v skupni rabi nespremenjena."
+
+msgid "File details"
+msgstr "Podatki o datoteki"
+
+msgid "Edit details"
+msgstr "Uredi podatke"

@@ -9,6 +9,7 @@ use Cde\Lib\Workflow;
 /** @var \App\View\AppView $this */
 $labels = DocumentCatalog::labels();
 $types = DocumentMetadata::types();
+$history = $tab === 'history';
 ?>
 <?php if (isset($filters)) : ?>
     <?= $this->element('Cde.filters', [
@@ -20,8 +21,8 @@ $types = DocumentMetadata::types();
 <?php endif; ?>
 <table class="revisions">
     <thead><tr>
-        <th><?= h(__d('cde', 'Document')) ?></th>
-        <th><?= h(__d('cde', 'Rev.')) ?></th>
+        <th><?= h($history ? __d('cde', 'Rev.') : __d('cde', 'Document')) ?></th>
+        <th><?= h($history ? __d('cde', 'Submitted') : __d('cde', 'Rev.')) ?></th>
         <th><?= h(__d('cde', 'State')) ?></th>
     </tr></thead>
     <tbody>
@@ -34,20 +35,29 @@ $types = DocumentMetadata::types();
         ?>
         <tr>
             <td>
-                <?= $this->Html->link(Workflow::destination($doc), ['action' => 'review', $id, $revision->id]) ?>
-                <?php if ($tab !== 'history') : ?>
-                    <div><?= $this->Html->link(
-                        $meta['document_no'] . ' · ' . __d('cde', 'Document details'),
-                        ['action' => 'document', $id, $doc->id],
-                    ) ?></div>
+                <?php if ($history) : ?>
+                    <strong><?= $this->Html->link(
+                        sprintf('R%02d · %s', $number, Issue::purpose($revision)),
+                        ['action' => 'review', $id, $revision->id],
+                    ) ?></strong>
+                <?php else : ?>
+                    <?= $this->element('Cde.document_label', [
+                        'meta' => $meta, 'path' => Workflow::destination($doc),
+                        'target' => ['action' => 'review', $id, $revision->id],
+                        'attributes' => [Issue::purpose($revision)],
+                        'documentUrl' => ['action' => 'document', $id, $doc->id],
+                    ]) ?>
                 <?php endif; ?>
-                <div><?= h(Issue::purpose($revision)) ?></div>
                 <small><?= h(Issue::usage($revision)) ?></small>
                 <details>
                     <summary><?= h(__d('cde', 'Revision details')) ?></summary>
-                    <?= h(__d('cde', 'Document ID')) ?> · <?= h($doc->id) ?><br>
+                    <?php if ($history) : ?>
+                        <?= h(DocumentMetadata::label($meta)) ?><br>
+                    <?php else : ?>
+                        <?= h(__d('cde', 'Document ID')) ?> · <?= h($doc->id) ?><br>
+                    <?php endif; ?>
                     <?= h(implode(' · ', array_filter([
-                        $meta['document_no'], $meta['title'], $types[$meta['document_type']], $meta['location'],
+                        $types[$meta['document_type']], $meta['location'],
                         $names[$meta['responsible_id'] ?? ''] ?? $meta['responsible_id'],
                     ]))) ?><br>
                     SHA-256 · <?= h($revision->checksum) ?><br>
@@ -60,7 +70,7 @@ $types = DocumentMetadata::types();
                     <?php endif; ?>
                 </details>
             </td>
-            <td><?= sprintf('R%02d', $number) ?></td>
+            <td><?= $history ? h($revision->created) : sprintf('R%02d', $number) ?></td>
             <td class="state">
                 <?= h(implode(' · ', $states)) ?>
             </td>

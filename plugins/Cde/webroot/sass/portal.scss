@@ -15,6 +15,7 @@
 $accent: #2e62f0;
 
 :root[data-theme="light"] {
+    background: #fafafa;
     --pico-font-size: 14px;
     --pico-border-radius: 8px;
     --pico-primary-background: #{$accent};
@@ -29,7 +30,6 @@ $accent: #2e62f0;
 body {
     margin: 0;
     padding: 14px 8px;
-    background: #fafafa;
     color: #202124;
     font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
 }
@@ -252,6 +252,22 @@ th:last-child { width: 24%; }
 .file svg { color: #616161; }
 small { color: #6a6e78; margin-left: 6px; font-size: 11px; }
 .state { color: #667790; }
+.export-badge {
+    display: inline-block;
+    border-radius: 6px;
+    background: #e6f5ee;
+    color: #156443;
+    font-size: 12px;
+    padding: 3px 8px;
+}
+.export-folders {
+    margin-bottom: 14px;
+    summary { color: #2456ce; }
+    div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; }
+    a { overflow-wrap: anywhere; }
+    form { margin: 0; flex: none; }
+    button[type="submit"] { padding: 4px 8px; background: #edf3ff; border: 0; color: #2456ce; font-size: 12px; }
+}
 .working, .revisions {
     th:first-child { width: 46%; }
     th:last-child { width: 30%; }
@@ -264,6 +280,15 @@ small { color: #6a6e78; margin-left: 6px; font-size: 11px; }
     input { font: inherit; margin-bottom: 5px; }
 }
 .revisions th:first-child { width: 54%; }
+.revisions details[open] {
+    margin-top: 6px;
+    padding: 4px 12px 10px;
+    border: 1px solid #dce4f2;
+    border-radius: 8px;
+    background: #f5f8ff;
+    line-height: 1.6;
+    summary { margin-bottom: 6px; border-bottom: 1px solid #dce4f2; }
+}
 .working {
     th:first-child { width: 45%; }
     th:nth-child(2) { width: 20%; }
@@ -359,10 +384,69 @@ small { color: #6a6e78; margin-left: 6px; font-size: 11px; }
     grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)) auto;
     gap: 8px;
     margin: 14px 0;
+    input[type="search"], select, button[type="submit"] { height: 36px; margin: 0; min-width: 0; }
     input, select { font-size: 13px; width: 100%; }
 }
 .document-card {
-    .document-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+    .document-trail { color: #606979; font-size: 13px; margin: 0 0 18px; }
+    .document-heading { display: flow-root; }
+    .document-thumbnail {
+        float: right;
+        margin: 0 0 18px 22px;
+        display: grid;
+        justify-items: center;
+        align-items: center;
+        width: 220px;
+        gap: 8px;
+        padding: 10px;
+        font-size: 13px;
+        background: #f5f8ff;
+        border: 1px solid #dce4f2;
+        border-radius: 10px;
+        box-shadow: 0 4px 14px #203d7512;
+        &:hover, &:focus-visible { border-color: #2456ce; box-shadow: 0 5px 16px #203d7526; }
+        strong { font-weight: 500; }
+        .thumbnail-page { display: grid; place-items: center; width: 100%; height: 144px; }
+        canvas { max-width: 100%; max-height: 144px; box-shadow: 0 1px 5px #14243426; }
+        [data-notice] { color: #606979; }
+    }
+    .document-facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+        gap: 12px;
+        margin: 16px 0;
+    }
+    dt { color: #606979; font-size: 12px; }
+    dd { margin: 3px 0 0; font-size: 14px; }
+    .document-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 16px 0;
+        a { padding: 7px 12px; border-radius: 7px; background: #edf3ff; font-size: 13px; }
+        a:hover { background: #dce8ff; }
+        .published-download { background: #2456ce; color: #fff; font-weight: 500; }
+        .published-download:hover { background: #1944ac; }
+    }
+    .document-section {
+        clear: both;
+        border-top: 1px solid #e4e6ec;
+        > summary { padding: 10px 0; color: #2456ce; font-size: 14px; }
+        > summary::before { content: "+"; width: 12px; }
+        &[open] > summary::before { content: "−"; }
+    }
+    .document-paths { margin: 0 0 16px 20px; }
+    .document-paths dt { margin-top: 10px; }
+    > h2 { margin: 20px 0 8px; }
+    > h2:last-of-type { margin-top: 36px; border-top: 1px solid #dce4f2; padding-top: 22px; }
+    .revisions th:first-child { width: 48%; }
+    .revisions th:last-child { width: 26%; }
+    @media (max-width: 640px) {
+        .document-heading { display: flex; flex-direction: column; }
+        .document-heading h1 { order: -1; margin-bottom: 14px; }
+        .document-thumbnail { float: none; width: 100%; margin: 0; }
+        .revisions td, .revisions th { font-size: 12px; padding-right: 4px; }
+    }
     .metadata {
         padding: 18px;
         margin: 16px 0 24px;

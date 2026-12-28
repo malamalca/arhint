@@ -50,7 +50,7 @@ final class DocumentMetadata
         };
 
         return [
-            'document_no' => mb_substr($stem, 0, 100), 'title' => $stem, 'document_type' => $type,
+            'document_no' => mb_substr($stem, 0, 100), 'title' => '', 'document_type' => $type,
             'location' => '', 'responsible_id' => null, 'source_document_id' => null, 'reference_revision_id' => null,
         ];
     }
@@ -65,7 +65,7 @@ final class DocumentMetadata
             $values[$key] = $doc->get($key) ?? $default;
         }
 
-        return $values;
+        return self::withoutDuplicateTitle($values);
     }
 
     /**
@@ -73,7 +73,21 @@ final class DocumentMetadata
      */
     public static function submitted(EntityInterface $revision): array
     {
-        return $revision->document_metadata ?? self::defaults($revision->storage_path);
+        return self::withoutDuplicateTitle($revision->document_metadata ?? self::defaults($revision->storage_path));
+    }
+
+    private static function withoutDuplicateTitle(array $metadata): array
+    {
+        if (($metadata['title'] ?? null) === null || $metadata['title'] === $metadata['document_no']) {
+            $metadata['title'] = '';
+        }
+
+        return $metadata;
+    }
+
+    public static function label(array $metadata): string
+    {
+        return $metadata['document_no'] . ($metadata['title'] === '' ? '' : ' · ' . $metadata['title']);
     }
 
     /**
@@ -89,8 +103,8 @@ final class DocumentMetadata
             }
             $result[$field] = trim($value);
         }
-        if ($result['document_no'] === '' || $result['title'] === '') {
-            throw new StorageException(__d('cde', 'Enter a document number and title.'));
+        if ($result['document_no'] === '') {
+            throw new StorageException(__d('cde', 'Enter a document number.'));
         }
         $type = $data['document_type'] ?? '';
         if (!is_string($type) || !isset(self::types()[$type])) {
@@ -110,6 +124,6 @@ final class DocumentMetadata
             $result[$field] = $id === '' ? null : $id;
         }
 
-        return $result;
+        return self::withoutDuplicateTitle($result);
     }
 }

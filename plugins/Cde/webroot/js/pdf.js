@@ -1,14 +1,18 @@
 // A single page at a time keeps large drawings usable on small screens.
 (async () => {
-    const reader = document.querySelector('.pdf-reader');
+    const reader = document.querySelector('.pdf-reader, .document-thumbnail');
     if (!reader) return;
     const find = name => reader.querySelector('[data-' + name + ']');
     const pane = reader.querySelector('.pdf-window');
-    const canvas = pane.querySelector('canvas');
+    const canvas = reader.querySelector('canvas');
     const notice = find('notice');
     const input = find('page');
     const fail = () => {
         canvas.hidden = true;
+        if (!pane) {
+            notice.parentElement.remove();
+            return;
+        }
         notice.textContent = reader.dataset.error;
         notice.hidden = false;
     };
@@ -27,6 +31,21 @@
             data: new Uint8Array(await response.arrayBuffer()),
             isEvalSupported: false,
         }).promise;
+        if (!pane) {
+            try {
+                const page = await file.getPage(1);
+                const base = page.getViewport({scale: 1});
+                const viewport = page.getViewport({scale: Math.min(480 / base.width, 320 / base.height)});
+                canvas.width = Math.ceil(viewport.width);
+                canvas.height = Math.ceil(viewport.height);
+                await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+                notice.hidden = true;
+                canvas.hidden = false;
+            } finally {
+                await file.destroy();
+            }
+            return;
+        }
         let number = 1;
         let zoom = 1;
         let sequence = 0;

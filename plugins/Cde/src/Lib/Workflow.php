@@ -110,11 +110,17 @@ final class Workflow
      * Preserve the original filename. Reserve a single SMB destination for a document
      * even if files with the same name appear in different export subfolders.
      */
-    public static function destination(EntityInterface $document): string
+    public static function destination(EntityInterface $document, ?array $stage = null): string
     {
         if ($document->release_path) {
             return $document->release_path;
         }
+        if (!$document->latest && $stage !== null && Register::isExport($document->path, $stage)) {
+            $discipline = DocumentMetadata::discipline($document->path, $stage);
+
+            return ltrim($discipline . '/' . basename($document->path), '/');
+        }
+        // Preserve the original destination for older releases without a stored release_path.
         $first = explode('/', $document->path, 2)[0];
         $prefix = !str_contains($document->path, '/') || in_array($first, ['EXPORT', '05_EXPORT'], true)
             ? '' : $first . '/';
@@ -127,7 +133,7 @@ final class Workflow
      */
     public function submit(
         EntityInterface $entry,
-        string $folder,
+        array $stage,
         string $purpose,
         string $author,
         ?string $reviewer = null,
@@ -137,7 +143,7 @@ final class Workflow
         $documents = $this->fetchTable('Cde.Documents');
         $revisions = $this->fetchTable('Cde.Revisions');
         $code = Issue::code($entry->stage, $purpose);
-        $source = $this->projectRoot . '/' . $folder . '/01_WIP/' . $entry->path;
+        $source = $this->projectRoot . '/' . $stage['folder'] . '/01_WIP/' . $entry->path;
         $stream = $this->station->download($source, $entry->size, $entry->mtime);
         try {
             $checksum = FileStation::checksum($stream, $entry->size);
@@ -148,6 +154,7 @@ final class Workflow
             }
             $documents->getConnection()->transactional(function () use (
                 $entry,
+                $stage,
                 $documents,
                 $revisions,
                 $stream,
@@ -168,7 +175,7 @@ final class Workflow
                 ) {
                     throw new StorageException(__d('cde', 'Document changed. Reload and try again.'));
                 }
-                $target = self::destination($doc);
+                $target = self::destination($doc, $stage);
                 $stem = pathinfo($target, PATHINFO_FILENAME);
                 if (!Location::validName($stem) || !Location::validPath($target)) {
                     throw new StorageException(__d('cde', 'Check the document name and submission purpose.'));

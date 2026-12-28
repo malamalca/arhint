@@ -220,7 +220,7 @@ class DocumentsControllerTest extends TestCase
         $this->assertRedirect();
         $this->assertContains(self::ROOT . '/ARC', $this->created);
         $this->assertContains('/Projects/Building/_CDE_STORAGE', $this->created);
-        $this->assertContains(self::ROOT . '/ARC/05_EXPORT', $this->created);
+        $this->assertNotContains(self::ROOT . '/ARC/05_EXPORT', $this->created);
         $this->assertNotContains('/Projects/Building/02_DGD/04_ARCHIVE', $this->created);
     }
 
@@ -232,6 +232,111 @@ class DocumentsControllerTest extends TestCase
         $space = $this->fetchTable('Cde.Spaces')->get(self::PROJECT);
 
         return (new FileStation())->run(fn($fs) => (new Register($fs, new Location(COMPANY_FIRST)))->scan($space, $now));
+    }
+
+    private function linkLegacy(): void
+    {
+        $this->link();
+        $spaces = $this->fetchTable('Cde.Spaces');
+        $stages = $spaces->get(self::PROJECT)->stages;
+        foreach (array_keys($stages) as $code) {
+            unset($stages[$code]['exports']);
+        }
+        $spaces->updateAll(['stages' => $stages], ['project_id' => self::PROJECT]);
+    }
+
+    public function testLegacyExportsAreDetectedOnce(): void
+    {
+        $this->linkLegacy();
+        $this->tree[self::ROOT . '/EXPORT'] = ['Top.pdf' => 4];
+        $this->tree[self::ROOT . '/ARC/05_EXPORT'] = [];
+        $this->scan(1000);
+        $spaces = $this->fetchTable('Cde.Spaces');
+        $this->assertSame(['EXPORT', 'ARC/05_EXPORT'], $spaces->get(self::PROJECT)->stages['PZI']['exports']);
+        $this->post(self::URL . 'export-folder/' . self::PROJECT . '/PZI', ['path' => 'EXPORT', 'enabled' => '0']);
+        $this->assertRedirect();
+        $this->assertSame(0, $this->scan(1060));
+        $this->assertSame(['ARC/05_EXPORT'], $spaces->get(self::PROJECT)->stages['PZI']['exports']);
+        $this->assertSame(['Top.pdf' => 4], $this->tree[self::ROOT . '/EXPORT']);
+    }
+
+    public function testTopLevelExportFolderAndStageSettings(): void
+    {
+        $this->link();
+        $this->tree[self::ROOT]['Final plans'] = null;
+        $this->tree[self::ROOT . '/Final plans'] = ['Plan.pdf' => 4];
+        $action = self::URL . 'export-folder/' . self::PROJECT . '/PZI';
+        $this->post($action, ['path' => 'Final plans', 'enabled' => '1']);
+        $this->assertRedirect();
+        $this->scan(1000);
+        $this->assertSame(1, $this->scan(1060));
+        $entry = $this->fetchTable('Cde.Entries')->find()->firstOrFail();
+        $this->post(self::URL . 'submit/' . self::PROJECT . '/' . $entry->id, [
+            'purpose' => 'tender', 'checksum' => $entry->checksum,
+        ]);
+        $doc = $this->fetchTable('Cde.Documents')->find()->firstOrFail();
+        $this->assertSame('Plan.pdf', $doc->release_path);
+        $spaces = $this->fetchTable('Cde.Spaces');
+        $layout = $spaces->get(self::PROJECT)->stages;
+        $this->post(self::URL . 'setup/' . self::PROJECT, [
+            'version' => hash('sha256', json_encode($layout, JSON_THROW_ON_ERROR)),
+            'stages' => ['PZI' => 'PZI', 'DGD' => 'DGD'],
+            'disciplines' => array_map(static fn($stage) => $stage['disciplines'], $layout),
+            'status' => ['PZI' => 'hold'],
+        ]);
+        $this->assertSame(['Final plans'], $spaces->get(self::PROJECT)->stages['PZI']['exports']);
+        $this->post($action, ['path' => 'Final plans', 'enabled' => '0']);
+        $this->assertResponseCode(403);
+    }
+
+    public function testExportFolders(): void
+    {
+        $this->link();
+        $root = self::ROOT . '/ARC';
+        $this->tree[$root]['Plans'] = null;
+        $this->tree[$root . '/Plans'] = ['PDF' => null, 'PDF-old' => null];
+        $this->tree[$root . '/Plans/PDF'] = ['A.pdf' => 4];
+        $this->tree[$root . '/Plans/PDF-old'] = ['B.pdf' => 4];
+        $this->tree[$root . '/05_EXPORT'] = ['Ignored.pdf' => 4];
+        $action = self::URL . 'export-folder/' . self::PROJECT . '/PZI';
+        $index = self::URL . 'index/' . self::PROJECT . '?stage=PZI';
+        $path = 'ARC/Plans/PDF';
+        $this->post($action, ['path' => 'ARC/../STR', 'enabled' => '1']);
+        $this->assertResponseCode(403);
+        $this->post($action, ['path' => 'ARC/Plan.pdf', 'enabled' => '1']);
+        $this->assertRedirect();
+        $this->post($action, ['path' => $path, 'enabled' => '1']);
+        $this->assertRedirect();
+        $this->get($index . '&folder=ARC/Plans');
+        $this->assertResponseContains('class="export-badge"');
+        $this->assertResponseContains('export-folder/');
+        $this->scan(1000);
+        $this->assertSame(1, $this->scan(1060));
+        $entry = $this->fetchTable('Cde.Entries')->find()->firstOrFail();
+        $this->assertSame($path . '/A.pdf', $entry->path);
+        $this->get($index . '&tab=exports');
+        $this->assertResponseContains('A.pdf');
+        $this->assertResponseNotContains('B.pdf');
+        $submit = self::URL . 'submit/' . self::PROJECT . '/' . $entry->id;
+        $data = ['purpose' => 'tender', 'checksum' => $entry->checksum];
+        $this->post($submit, $data);
+        $this->assertRedirect();
+        $this->post($action, ['path' => 'ARC/Plans', 'enabled' => '1']);
+        $this->scan(1120);
+        $this->assertSame(2, $this->scan(1180));
+        $this->post($action, ['path' => 'ARC/Plans', 'enabled' => '0']);
+        $this->post($action, ['path' => $path, 'enabled' => '0']);
+        $this->post($submit, $data);
+        $this->assertResponseCode(403);
+        $this->assertSame(0, $this->scan(1240));
+        $this->assertSame(1, $this->fetchTable('Cde.Revisions')->find()->count());
+        $this->assertSame([], $this->deleted);
+        $this->post('/projects/projects/user/' . self::PROJECT . '/' . USER_COMMON, [
+            'cde_role' => 'contributor', 'cde_discipline' => 'ARC', 'cde_stages' => ['PZI'],
+        ]);
+        $this->login(USER_COMMON);
+        $this->post($action, ['path' => $path, 'enabled' => '1']);
+        $this->assertResponseCode(403);
     }
 
     /**
@@ -477,7 +582,7 @@ class DocumentsControllerTest extends TestCase
         ]);
         $this->assertRedirect(['action' => 'index', self::PROJECT]);
         $this->assertSame([
-            self::ROOT . '/GEO', self::ROOT . '/GEO/05_EXPORT', '/Projects/Building/03_PZI/02_SHARED/GEO',
+            self::ROOT . '/GEO', '/Projects/Building/03_PZI/02_SHARED/GEO',
         ], $this->created);
         $this->get('/projects/projects/user/' . self::PROJECT . '/' . USER_COMMON);
         $this->assertResponseContains('value="GEO"');
@@ -757,7 +862,7 @@ class DocumentsControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('Building');
         $this->assertResponseNotContains('README.pdf');
-        $this->link();
+        $this->linkLegacy();
         $this->get(self::URL . 'index/' . self::PROJECT . '?stage=PZI&folder=ARC');
         $this->assertResponseOk();
         $this->assertResponseContains('portal.css');
@@ -805,7 +910,7 @@ class DocumentsControllerTest extends TestCase
      */
     public function testPurposeReissueAndSiteAccess(): void
     {
-        $this->link();
+        $this->linkLegacy();
         $this->tree[self::ROOT . '/ARC/05_EXPORT'] = ['Plan.pdf' => 4];
         $this->tree['/Projects/Building/02_DGD/01_WIP/ARC/05_EXPORT'] = ['Permit.pdf' => 4];
         $this->scan(1000);
@@ -899,7 +1004,7 @@ class DocumentsControllerTest extends TestCase
      */
     public function testReviewMailAndAudit(): void
     {
-        $this->link();
+        $this->linkLegacy();
         $this->post('/projects/projects/user/' . self::PROJECT . '/' . USER_COMMON, [
             'cde_role' => 'reviewer', 'cde_stages' => ['PZI'],
         ]);
@@ -1155,7 +1260,7 @@ class DocumentsControllerTest extends TestCase
      */
     public function testNonPdfRevisionViewer(): void
     {
-        $this->link();
+        $this->linkLegacy();
         $this->tree[self::ROOT . '/ARC/05_EXPORT'] = ['House.ifc' => 4];
         $this->scan(1000);
         $this->scan(1060);
@@ -1235,6 +1340,13 @@ class DocumentsControllerTest extends TestCase
         $third = $table->get($third->id, contain: ['Documents']);
         $this->assertSame(2, $third->document->shared);
         $this->assertSame(3, $third->document->published);
+        $this->get(self::URL . 'document/' . self::PROJECT . '/' . $third->document_id);
+        $this->assertResponseOk();
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $button = $page->querySelector('.document-links > a:first-child.published-download');
+        $this->assertStringContainsString('R03', $button->textContent);
+        $this->assertStringContainsString('snapshot/' . self::PROJECT . '/' . $third->id, $button->getAttribute('href'));
+        $this->assertNotNull($page->querySelector('.document-links a[href*="/download/"]'));
         $this->assertNull($third->shared_at);
         $this->assertNull($third->shared_by);
         $this->assertSame(USER_ADMIN, $third->published_by);
@@ -1259,7 +1371,7 @@ class DocumentsControllerTest extends TestCase
      */
     public function testAssignedReviewAndReplacement(): void
     {
-        $this->link();
+        $this->linkLegacy();
         $folder = self::ROOT . '/ARC/05_EXPORT';
         $this->tree[$folder] = ['A101.pdf' => 4];
         $this->scan(1000);
@@ -1361,7 +1473,7 @@ class DocumentsControllerTest extends TestCase
      */
     public function testSubmissionAndIndependentReleases(): void
     {
-        $this->link();
+        $this->linkLegacy();
         $folder = self::ROOT . '/ARC/05_EXPORT';
         $source = $folder . '/A101.pdf';
         $this->tree[$folder] = ['A101.pdf' => 4];
@@ -1444,7 +1556,7 @@ class DocumentsControllerTest extends TestCase
      */
     public function testRevisionAccessAndStageIsolation(): void
     {
-        $this->link();
+        $this->linkLegacy();
         $this->tree[self::ROOT . '/ARC/05_EXPORT'] = ['A101.pdf' => 4];
         $this->tree['/Projects/Building/02_DGD/01_WIP/ARC/05_EXPORT'] = ['A101.pdf' => 4];
         $this->scan(1000);
@@ -1542,6 +1654,15 @@ class DocumentsControllerTest extends TestCase
         $this->assertResponseContains('value="Plan"');
         $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
         $this->assertNotNull($page->querySelector('.metadata-fields label + input[name=document_no]'));
+        $title = $page->querySelector('.metadata-fields input[name=title]');
+        $this->assertFalse($title->hasAttribute('required'));
+        $this->assertSame('', $title->getAttribute('value') ?? '');
+        $this->assertSame('Plan', $page->querySelector('.document-card h1')->textContent);
+        $thumbnail = $page->querySelector('.document-thumbnail');
+        $this->assertStringContainsString('download/' . self::PROJECT . '/PZI', $thumbnail->getAttribute('data-pdf'));
+        $this->assertStringContainsString('preview/' . self::PROJECT, $thumbnail->getAttribute('href'));
+        $this->assertNull($page->querySelector('details[open] .metadata'));
+        $this->assertNull($page->querySelector('.published-download'));
         $this->assertNotNull($page->querySelector('.metadata-fields label + select[name=document_type]'));
         $data = [
             'edit_version' => '0', 'document_no' => 'A101', 'title' => 'Ground floor',
@@ -1567,7 +1688,7 @@ class DocumentsControllerTest extends TestCase
         foreach (
             [
             ['path' => 'ARC/Missing.pdf'], ['path' => 'STR/Other.pdf'], ['document_type' => 'invalid'],
-            ['responsible_id' => self::OTHER], ['title' => ' '], ['reference_revision_id' => self::OTHER],
+            ['responsible_id' => self::OTHER], ['document_no' => ' '], ['reference_revision_id' => self::OTHER],
             ] as $invalid
         ) {
             $this->post($url, $invalid + $data);
@@ -1576,8 +1697,9 @@ class DocumentsControllerTest extends TestCase
         }
         unset($this->tree[self::ROOT . '/ARC']['Plan.pdf']);
         $this->tree[self::ROOT . '/ARC']['Moved.pdf'] = 4;
-        $this->post($url, ['path' => 'ARC/Moved.pdf'] + $data);
+        $this->post($url, ['path' => 'ARC/Moved.pdf', 'title' => ''] + $data);
         $this->assertRedirect();
+        $this->assertSame('', $table->get($doc->id)->title);
         $this->post($register, ['path' => 'ARC/Moved.pdf']);
         $this->assertRedirect($url);
         $this->assertSame(1, $table->find()->count());
@@ -1594,7 +1716,7 @@ class DocumentsControllerTest extends TestCase
      */
     public function testSourceLinksAndRevisionMetadata(): void
     {
-        $this->link();
+        $this->linkLegacy();
         $this->tree[self::ROOT . '/ARC']['Design.pln'] = 4;
         $this->tree[self::ROOT . '/ARC/05_EXPORT'] = ['Plan.pdf' => 4];
         $register = self::URL . 'register/' . self::PROJECT . '/PZI';
@@ -1632,6 +1754,10 @@ class DocumentsControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('Draft title');
         $this->assertResponseContains('Issued title');
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $thumbnail = $page->querySelector('.document-thumbnail');
+        $this->assertStringContainsString('snapshot/' . self::PROJECT . '/' . $revision->id, $thumbnail->getAttribute('data-pdf'));
+        $this->assertStringContainsString('review/' . self::PROJECT . '/' . $revision->id, $thumbnail->getAttribute('href'));
         $this->post(self::URL . 'release/' . self::PROJECT . '/' . $revision->id . '/shared');
         $this->assertSame('data', $this->contents['/Projects/Building/03_PZI/02_SHARED/ARC/Plan.pdf']);
         $this->get(self::URL . 'index/' . self::PROJECT . '?stage=PZI&tab=catalog&state=shared');

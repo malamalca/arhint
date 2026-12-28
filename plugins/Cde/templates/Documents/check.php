@@ -9,7 +9,7 @@ $valid = $current && $current->id === $printed->id;
 ?>
 <section class="document-card site-check" data-online>
     <p><?= h(__d('cde', 'Drawing verification')) ?> · PZI</p>
-    <h1><?= h($meta['document_no'] . ' · ' . $meta['title']) ?></h1>
+    <h1><?= h(DocumentMetadata::label($meta)) ?></h1>
     <p><?= h(__d('cde', 'Printed revision')) ?> · <?= sprintf('R%02d', $printed->number) ?></p>
     <?= $this->element('Cde.online') ?>
     <div data-result>
