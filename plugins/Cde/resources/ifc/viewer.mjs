@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {IfcAPI} from 'web-ifc';
 import {geometry, unpack} from './geometry.mjs';
+import {createDisplay, sectionPlane} from './display.mjs';
+import {createWalk} from './walk.mjs';
+import {createGround, walkable} from './ground.mjs';
+import {createMeasurements} from './measurements.mjs';
 
 const root = document.querySelector('.ifc-reader');
 const get = selector => root.querySelector(selector);
@@ -11,6 +15,27 @@ const status = text => {
     notice.textContent = text;
 };
 
+// Capture only the first fitted frame, before interaction or additional layers.
+function capture(canvas, ticket) {
+    const form = root.querySelector('[data-capture]');
+    if (!ticket || !form || !canvas.width || !canvas.height) return;
+    const scale = Math.min(1, 480 / Math.max(canvas.width, canvas.height));
+    const still = document.createElement('canvas');
+    still.width = Math.max(1, Math.round(canvas.width * scale));
+    still.height = Math.max(1, Math.round(canvas.height * scale));
+    const context = still.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(canvas, 0, 0, still.width, still.height);
+    still.toBlob(blob => {
+        if (!blob) return;
+        const data = new FormData(form);
+        data.set('ticket', ticket);
+        data.set('image', blob, 'thumbnail.png');
+        fetch(form.action, {method: 'POST', mode: 'same-origin', redirect: 'error', body: data})
+            .catch(() => {}); // A later preview can retry without interrupting the viewer.
+    });
+}
+
 async function start() {
     status(root.dataset.loading);
     const api = new IfcAPI();
@@ -19,13 +44,36 @@ async function start() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xe9eff5);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xbfcbd9, 1.9));
-    const sun = new THREE.DirectionalLight(0xfffcf4, 2.1);
-    sun.position.set(6, 12, 4);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xdde2ea, 1.55));
+    const sun = new THREE.DirectionalLight(0xfffcf4, 1.95);
+    sun.position.set(8, 10, 3);
     scene.add(sun);
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100000);
+    const defaultFov = 42;
+    const camera = new THREE.PerspectiveCamera(defaultFov, 1, 0.01, 100000);
     const controls = new OrbitControls(camera, canvas);
-    const draw = () => renderer.render(scene, camera);
+    const draw = () => {
+        renderer.render(scene, camera);
+        measurements.redraw();
+    };
+    const layers = new Map();
+    const origin = new THREE.Vector3();
+    const visibleModels = () => [...layers.values()].map(layer => layer.model).filter(model => model.visible);
+    const ray = new THREE.Raycaster();
+    function pick(x, y, skipOpenings = false) {
+        camera.updateMatrixWorld();
+        ray.setFromCamera(new THREE.Vector2(x, y), camera);
+        return ray.intersectObjects(visibleModels(), true)
+            .find(h => h.distance >= camera.near && (!skipOpenings || !h.object.userData.passable) &&
+                renderer.clippingPlanes.every(p => p.distanceToPoint(h.point) >= 0));
+    }
+    function orbitTarget() {
+        const hit = pick(0, 0);
+        return hit?.point ?? ray.ray.at(3, new THREE.Vector3());
+    }
+    const walk = createWalk(root, camera, controls, draw,
+        () => createGround(visibleModels(), -origin.y, () => renderer.clippingPlanes), orbitTarget,
+        () => measurements.stop());
+    const measurements = createMeasurements(root, camera, controls, walk, visibleModels, () => renderer.clippingPlanes);
     controls.addEventListener('change', draw);
     const resize = () => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -37,27 +85,34 @@ async function start() {
     };
     new ResizeObserver(resize).observe(canvas);
     resize();
-    const layers = new Map();
-    const origin = new THREE.Vector3();
-    const axis = get('[data-axis]'), cut = get('[data-cut]');
+    const axes = get('.ifc-axes'), cut = get('[data-cut]'), flip = get('[data-flip]');
+    const edges = get('[data-edges]'), transparent = get('[data-transparent]');
+    function displayOptions() {
+        return {edges: edges.checked, transparent: transparent.checked};
+    }
+    function updateDisplay() {
+        const options = displayOptions();
+        for (const {model, display} of layers.values()) if (model.visible) display(options);
+        draw();
+    }
+    edges.onchange = transparent.onchange = updateDisplay;
     const box = new THREE.Box3();
     function section() {
-        cut.disabled = !axis.value;
-        renderer.clippingPlanes = [];
-        if (axis.value && !box.isEmpty()) {
-            const dir = {X:[1,0,0], Y:[0,0,-1], Z:[0,1,0]}[axis.value];
-            const normal = new THREE.Vector3(...dir);
-            const center = box.getCenter(new THREE.Vector3());
-            const extent = Math.abs(box.getSize(new THREE.Vector3()).dot(normal));
-            const offset = center.dot(normal) + extent * (cut.valueAsNumber / 100 - 0.5);
-            renderer.clippingPlanes = [new THREE.Plane(normal.negate(), offset)];
-        }
+        const axis = axes.querySelector(':checked').value;
+        cut.disabled = flip.disabled = !axis;
+        get('output[for="ifc-cut"]').value = cut.value + '%';
+        renderer.clippingPlanes = axis && !box.isEmpty()
+            ? [sectionPlane(box, axis, cut.valueAsNumber, flip.checked)] : [];
         draw();
     }
     function fit() {
+        walk.stop();
+        resize();
         box.makeEmpty();
-        for (const layer of layers.values()) if (layer.visible) box.expandByObject(layer);
+        for (const {model} of layers.values()) if (model.visible) box.expandByObject(model);
+        get('[data-walk]').disabled = box.isEmpty();
         if (!box.isEmpty()) {
+            camera.fov = defaultFov;
             const radius = Math.max(0.1, box.getSize(new THREE.Vector3()).length() / 2);
             const half = THREE.MathUtils.degToRad(camera.fov / 2);
             const distance = radius * 1.08 / Math.sin(Math.atan(Math.tan(half) * Math.min(camera.aspect, 1)));
@@ -70,7 +125,7 @@ async function start() {
         }
         section();
     }
-    axis.onchange = section;
+    axes.onchange = flip.onchange = section;
     cut.oninput = section;
     get('[data-fit]').onclick = fit;
     const toggles = [...root.querySelectorAll('[data-src]')];
@@ -89,7 +144,10 @@ async function start() {
     async function toggleLayer(toggle) {
         clear();
         if (layers.has(toggle)) {
-            layers.get(toggle).visible = toggle.checked;
+            const {model, display} = layers.get(toggle);
+            model.visible = toggle.checked;
+            if (model.visible) display(displayOptions());
+            measurements.layersChanged();
             fit();
             return;
         }
@@ -97,8 +155,10 @@ async function start() {
         for (const item of toggles) item.disabled = true;
         let id = -1;
         try {
+            const headers = {'X-CDE-Preview':'ifc'};
+            if (toggle === toggles[0]) headers['X-CDE-Capture'] = '1';
             const response = await fetch(toggle.dataset.src, {
-                mode:'same-origin', cache:'no-store', redirect:'error', headers:{'X-CDE-Preview':'ifc'},
+                mode:'same-origin', cache:'no-store', redirect:'error', headers,
             });
             if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/octet-stream')) {
                 throw Error('Download failed');
@@ -113,9 +173,30 @@ async function start() {
             if (!layers.size) new THREE.Box3().setFromObject(layer).getCenter(origin);
             layer.position.copy(origin).negate();
             layer.updateMatrixWorld(true);
-            layers.set(toggle, layer);
+            const display = createDisplay(layer);
+            display(displayOptions());
+            layers.set(toggle, {model: layer, display});
             scene.add(layer);
+            measurements.layersChanged();
             fit();
+            if (toggle === toggles[0]) {
+                try {
+                    capture(canvas, response.headers.get('X-CDE-Capture'));
+                } catch { /* Still generation is optional. */ }
+                const checksum = response.headers.get('X-CDE-Checksum');
+                const copy = checksum && toggles.find(item => item.dataset.checksum === checksum);
+                if (copy) {
+                    // Identical bytes do not turn a working file into a protected revision.
+                    const label = copy.closest('label');
+                    const match = label.querySelector('.ifc-match');
+                    if (match) {
+                        match.hidden = false;
+                        toggle.closest('label').after(match);
+                    }
+                    label.remove();
+                    toggles.splice(toggles.indexOf(copy), 1);
+                }
+            }
             status('');
         } catch {
             if (id >= 0) api.CloseModel(id);
@@ -131,17 +212,22 @@ async function start() {
         row.textContent = key + ' · ' + value;
         props.append(row);
     }
-    const ray = new THREE.Raycaster();
     let down;
     canvas.addEventListener('pointerdown', e => { down = [e.clientX,e.clientY]; });
     canvas.addEventListener('click', async e => {
         if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 5) return;
-        clear();
+        if (measurements.active) return measurements.click(e);
+        // Clearing a long properties list can scroll the page and move the canvas.
+        // Pick against the rectangle that was under the pointer before any DOM changes.
         const rect = canvas.getBoundingClientRect();
-        ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1, 1-(e.clientY-rect.top)/rect.height*2), camera);
-        const hit = ray.intersectObjects([...layers.values()].filter(g => g.visible), true)
-            .find(h => renderer.clippingPlanes.every(p => p.distanceToPoint(h.point) >= 0));
+        const hit = pick((e.clientX-rect.left)/rect.width*2-1, 1-(e.clientY-rect.top)/rect.height*2, walk.active);
+        if (!walk.active) clear();
         if (!hit) { draw(); return; }
+        if (walk.active) {
+            // Ignore walls and ceilings instead of placing the camera inside them.
+            if (walkable(hit) && ray.ray.direction.y < 0) walk.place(hit.point);
+            return;
+        }
         const {id, express} = hit.object.userData;
         const model = hit.object.parent;
         for (const part of model.children) {

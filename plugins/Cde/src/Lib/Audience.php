@@ -38,6 +38,14 @@ final class Audience
     }
 
     /**
+     * These events stay visible to their recipients even after the snapshot becomes private.
+     */
+    public static function withdrawal(string $action): bool
+    {
+        return in_array($action, ['unshared', 'revoked'], true);
+    }
+
+    /**
      * Avoid sending obsolete review requests or forwarding private comments to release-only readers.
      */
     public static function interested(
@@ -47,6 +55,15 @@ final class Audience
         string $id,
         ?string $discipline,
     ): bool {
+        // A withdrawal notice reaches the release audience without granting access to the snapshot.
+        if ($action === 'unshared') {
+            return $role !== CdeRole::Viewer && $revision->shared_at &&
+                $revision->document->shared !== $revision->number;
+        }
+        if ($action === 'revoked') {
+            return $revision->published_at && $revision->document->published !== $revision->number &&
+                ($role !== CdeRole::Viewer || Issue::issuedForConstruction($revision));
+        }
         if (!self::canRead($revision, $role, $id, $discipline)) {
             return false;
         }

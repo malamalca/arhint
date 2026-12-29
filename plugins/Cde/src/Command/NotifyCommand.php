@@ -41,7 +41,12 @@ class NotifyCommand extends Command
             return static::CODE_ERROR;
         }
         $queue = $this->fetchTable('Cde.Notifications');
+        // An expired final claim must not trigger another delivery after a worker crash.
+        $queue->updateAll(['status' => 'failed'], [
+            'status IN' => ['pending', 'sending'], 'available <=' => DateTime::now(), 'attempts >=' => 5,
+        ]);
         $pending = $queue->find()->where([
+            'attempts <' => 5,
             'status IN' => ['pending', 'sending'], 'available <=' => DateTime::now(),
         ])->orderByAsc('id')->limit(100)->all()->toList();
         $result = static::CODE_SUCCESS;
@@ -84,10 +89,11 @@ class NotifyCommand extends Command
             return false;
         }
         $project = $this->fetchTable('Projects.Projects')->get($event->project_id);
-        $url = $base . Router::url([
-            'plugin' => 'Cde', 'controller' => 'Documents', 'action' => 'review',
-            $event->project_id, $event->revision_id,
-        ]);
+        $withdrawal = Audience::withdrawal($event->action);
+        $route = $withdrawal
+            ? ['action' => 'index', $event->project_id, '?' => ['stage' => $event->stage, 'tab' => 'notifications']]
+            : ['action' => 'review', $event->project_id, $event->revision_id];
+        $url = $base . Router::url(['plugin' => 'Cde', 'controller' => 'Documents'] + $route);
         $label = Journal::labels()[$event->action];
         $text = implode("\n", [
             $project->no . ' · ' . $project->title,
@@ -96,7 +102,7 @@ class NotifyCommand extends Command
             __d('cde', 'Purpose') . ' · ' . Issue::purpose($revision),
             Issue::usage($revision),
             '',
-            __d('cde', 'Open revision') . ' · ' . $url,
+            ($withdrawal ? __d('cde', 'Notifications') : __d('cde', 'Open revision')) . ' · ' . $url,
         ]);
         (new Mailer('default'))->setEmailFormat('text')
             ->setFrom([Configure::read('App.fromEmail.from') => Configure::read('App.fromEmail.name')])

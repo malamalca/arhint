@@ -6,6 +6,7 @@ namespace Cde\Lib;
 use Cake\Datasource\EntityInterface;
 use Cake\I18n\DateTime;
 use Cake\ORM\Locator\LocatorAwareTrait;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 
 /**
  * Working paths identify registrations. Only explicit submissions create protected files.
@@ -139,7 +140,7 @@ final class Workflow
         ?string $reviewer = null,
         ?string $reissue = null,
         bool $direct = false,
-    ): void {
+    ): EntityInterface {
         $documents = $this->fetchTable('Cde.Documents');
         $revisions = $this->fetchTable('Cde.Revisions');
         $code = Issue::code($entry->stage, $purpose);
@@ -152,7 +153,8 @@ final class Workflow
             } elseif ($checksum !== $entry->checksum) {
                 throw new StorageException(__d('cde', 'The export changed. Scan again before submitting.'));
             }
-            $documents->getConnection()->transactional(function () use (
+
+            return $documents->getConnection()->transactional(function () use (
                 $entry,
                 $stage,
                 $documents,
@@ -163,17 +165,22 @@ final class Workflow
                 $reissue,
                 $author,
                 $reviewer,
-            ): void {
+            ): EntityInterface {
                 $doc = $this->register($entry->project_id, $entry->stage, $entry->path, $author);
                 $last = $doc->latest ? $revisions->find()->where([
                     'document_id' => $doc->id, 'number' => $doc->latest,
                 ])->firstOrFail() : null;
-                // Identical bytes can be reissued only for a different purpose, from the exact latest revision.
-                if (
-                    ($reissue !== null && (!$last || $last->id !== $reissue)) ||
-                    ($last && $last->checksum === $entry->checksum && (!$reissue || $code === $last->purpose_code))
-                ) {
+                if ($reissue !== null && (!$last || $last->id !== $reissue)) {
                     throw new StorageException(__d('cde', 'Document changed. Reload and try again.'));
+                }
+                if (
+                    $last && $last->checksum === $entry->checksum &&
+                    !Review::canResubmit($last, $doc) && (!$reissue || $code === $last->purpose_code)
+                ) {
+                    throw new StorageException(__d(
+                        'cde',
+                        'Identical content is already in review or issued for this purpose.',
+                    ));
                 }
                 $target = self::destination($doc, $stage);
                 $stem = pathinfo($target, PATHINFO_FILENAME);
@@ -213,11 +220,52 @@ final class Workflow
                 if ($reviewer) {
                     (new Review())->record($revision, $author, 'assigned', '', $reviewer);
                 }
-                $this->station->uploadStream($this->projectRoot . '/' . dirname($path), basename($path), $stream, true);
-                fclose($this->content($revision));
+                $this->saveCopy($this->projectRoot . '/' . $path, $stream, $revision);
+
+                return $revision;
             });
         } finally {
             fclose($stream);
+        }
+    }
+
+    /**
+     * Adopt a leftover copy after rollback only if size and checksum match.
+     *
+     * @param resource $stream
+     */
+    private function saveCopy(string $target, $stream, EntityInterface $revision, bool $replace = false): void
+    {
+        $collision = false;
+        try {
+            $this->station->uploadStream(dirname($target), basename($target), $stream, true, $replace);
+        } catch (StorageException $e) {
+            if ($replace || $e->getCode() !== 414) {
+                throw $e;
+            }
+            $collision = true;
+        }
+        if (!$collision && $target !== $this->projectRoot . '/' . $revision->storage_path) {
+            return;
+        }
+        try {
+            $copy = $this->station->download($target, $revision->size, null);
+            try {
+                if (FileStation::checksum($copy, $revision->size) !== $revision->checksum) {
+                    throw new StorageException(__d('cde', 'The saved revision failed verification.'));
+                }
+            } finally {
+                fclose($copy);
+            }
+        } catch (StorageException | ExceptionInterface $e) {
+            if (!$collision) {
+                throw $e;
+            }
+            throw new StorageException(__d(
+                'cde',
+                'Existing file could not be verified. Ask an administrator to reconcile {0} before retrying.',
+                substr($target, strlen($this->projectRoot) + 1),
+            ));
         }
     }
 
@@ -242,6 +290,46 @@ final class Workflow
     }
 
     /**
+     * Resolve the live copy from the registered release path for both issuance and withdrawal.
+     */
+    private function mirrorPath(EntityInterface $doc, string $folder, string $state): string
+    {
+        $directory = match ($state) {
+            'shared' => '02_SHARED',
+            'published' => '03_PUBLISHED',
+            default => throw new StorageException(__d('cde', 'This revision cannot be released.')),
+        };
+        $path = self::destination($doc);
+        if (!Location::validPath($path)) {
+            throw new StorageException(__d('cde', 'Invalid revision path.'));
+        }
+
+        return $this->projectRoot . '/' . $folder . '/' . $directory . '/' . $path;
+    }
+
+    /**
+     * Move only the verified mirror, outside both live folders and the restorable WIP trash.
+     */
+    public function retireMirror(EntityInterface $revision, string $folder, string $state): void
+    {
+        $source = $this->mirrorPath($revision->document, $folder, $state);
+        [$size, $mtime] = $this->station->metadata($source);
+        if ($size !== $revision->size) {
+            throw new StorageException(__d('cde', 'The saved revision failed verification.'));
+        }
+        $stream = $this->station->download($source, $size, $mtime);
+        try {
+            if (FileStation::checksum($stream, $size) !== $revision->checksum) {
+                throw new StorageException(__d('cde', 'The saved revision failed verification.'));
+            }
+        } finally {
+            fclose($stream);
+        }
+        $destination = $this->projectRoot . '/_CDE_STORAGE/_WITHDRAWN/' . $revision->id . '/' . $state;
+        $this->station->moveFile($source, $destination, $size, $mtime);
+    }
+
+    /**
      * Advance one current pointer and record its authorization once. Never modify storage.
      */
     public function release(
@@ -252,13 +340,10 @@ final class Workflow
         string $comment = '',
         bool $confirmed = false,
         bool $direct = false,
+        mixed $confirmedNewer = null,
     ): void {
         $doc = $revision->document;
-        $directory = match ($state) {
-            'shared' => '02_SHARED',
-            'published' => '03_PUBLISHED',
-            default => throw new StorageException(__d('cde', 'This revision cannot be released.')),
-        };
+        $target = $this->mirrorPath($doc, $folder, $state);
         if (
             $revision->number <= $doc->get($state) ||
             ($state === 'published' ? !Review::publishable($revision, $direct) : !Review::pending($revision))
@@ -266,7 +351,6 @@ final class Workflow
             throw new StorageException(__d('cde', 'This revision cannot be released.'));
         }
         $use = Issue::grant($revision, $state, $confirmed);
-        $target = $this->projectRoot . '/' . $folder . '/' . $directory . '/' . self::destination($doc);
         $documents = $this->fetchTable('Cde.Documents');
         $stream = $this->content($revision);
         try {
@@ -281,6 +365,7 @@ final class Workflow
                 $target,
                 $stream,
                 $direct,
+                $confirmedNewer,
             ): void {
                 $current = $doc->get($state);
                 $guard = ['id' => $doc->id, $state => $current];
@@ -289,11 +374,17 @@ final class Workflow
                     throw new StorageException(__d('cde', 'Document changed. Reload and try again.'));
                 }
                 $review = new Review();
+                if ($state === 'published' && !$direct) {
+                    $newer = $review->newerPublication($revision);
+                    if ($newer !== null && $confirmedNewer !== (string)$newer) {
+                        throw new StorageException(__d('cde', 'Confirm publication of the older revision first.'));
+                    }
+                }
                 $review->update($revision, [
                     $state . '_by' => $actor, $state . '_at' => DateTime::now(), 'suitability' => $use,
                 ]);
                 $review->record($revision, $actor, $state, $comment);
-                $this->station->uploadStream(dirname($target), basename($target), $stream, true, $current > 0);
+                $this->saveCopy($target, $stream, $revision, $current > 0);
             });
         } finally {
             fclose($stream);

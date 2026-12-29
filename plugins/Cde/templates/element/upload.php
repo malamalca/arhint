@@ -24,7 +24,9 @@ $this->Form->getFormProtector()?->addField('file');
     data-limit="<?= $limit ?>" data-invalid="<?= h(__d('cde', 'Check the file name, type and upload size.')) ?>"
     data-single="<?= h(__d('cde', 'Upload one file at a time.')) ?>"
     data-busy="<?= h(__d('cde', 'Uploading…')) ?>">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>
+    </svg>
     <strong><?= h(__d('cde', 'Drop a file here or click to choose')) ?></strong>
     <span><?= h(__d('cde', 'Up to {0}', $this->Number->toReadableSize($limit))) ?></span>
 </button>

@@ -5,42 +5,36 @@ namespace Cde\Controller;
 
 use App\AppPluginsEnum;
 use App\Controller\AppController;
-use App\Model\Entity\User;
+use App\Lib\PopplerTools;
+use Cake\Cache\Cache;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
-use Cake\I18n\DateTime;
-use Cde\Lib\Audience;
 use Cde\Lib\DocumentCatalog;
 use Cde\Lib\DocumentMetadata;
 use Cde\Lib\FileStation;
+use Cde\Lib\ImagePreview;
 use Cde\Lib\Issue;
 use Cde\Lib\Journal;
 use Cde\Lib\Location;
-use Cde\Lib\PermissionPlan;
+use Cde\Lib\ProjectActionsTrait;
 use Cde\Lib\Register;
 use Cde\Lib\Review;
 use Cde\Lib\StageLayout;
 use Cde\Lib\StorageException;
-use Cde\Lib\SyncPlan;
 use Cde\Lib\Workflow;
 use Laminas\Diactoros\Stream;
 use Projects\Lib\CdeRole;
-use Projects\Model\Entity\Project;
 use Psr\Http\Message\UploadedFileInterface;
+use RuntimeException;
 
 class DocumentsController extends AppController
 {
+    use ProjectActionsTrait;
     use ProjectToolsTrait;
-
-    private Project $project;
-    private CdeRole $role;
-    private ?string $discipline = null;
-    private ?EntityInterface $space;
-    private array $stages = [];
 
     /**
      * @inheritDoc
@@ -60,57 +54,11 @@ class DocumentsController extends AppController
      */
     private function openProject(string $id): void
     {
-        $user = $this->getCurrentUser();
         /** @var \Projects\Model\Table\ProjectsTable $projects */
         $projects = $this->fetchTable('Projects.Projects');
         $this->project = $projects->get($id);
         $this->Authorization->authorize($this->project, 'view');
-        $this->space = $this->fetchTable('Cde.Spaces')->find()->where(['project_id' => $id])->first();
-        $this->stages = StageLayout::read($this->space->stages ?? []);
-        if ($user->hasRole('admin')) {
-            $this->role = CdeRole::Administrator;
-
-            return;
-        }
-
-        $member = $this->fetchTable('Projects.ProjectsUsers')->find()
-            ->where(['project_id' => $id, 'user_id' => $user->id])->firstOrFail();
-        $this->role = CdeRole::tryFrom((string)$member->cde_role) ?? throw new ForbiddenException();
-        $this->discipline = $member->cde_discipline;
-        $this->stages = array_intersect_key($this->stages, array_flip((array)$member->cde_stages));
-        if ($this->role === CdeRole::Contributor) {
-            $this->stages = array_filter(
-                $this->stages,
-                fn($stage) => in_array($this->discipline, $stage['disciplines'], true),
-            );
-        }
-    }
-
-    /**
-     * Resolve a permitted stage code to its saved directory.
-     */
-    private function stage(string $code): string
-    {
-        if (!isset($this->stages[$code])) {
-            throw new ForbiddenException();
-        }
-
-        return $this->stages[$code]['folder'];
-    }
-
-    /**
-     * Check an exact, case-sensitive discipline boundary on a relative WIP path.
-     */
-    private function permits(string $code, string $path, bool $isFolder = false): bool
-    {
-        if (!Location::validPath($path) || !StageLayout::allows($this->stages[$code], $path, $isFolder)) {
-            return false;
-        }
-
-        return $this->role->managesFiles() || (
-            $this->role === CdeRole::Contributor &&
-            (($isFolder && $path === $this->discipline) || str_starts_with($path, $this->discipline . '/'))
-        );
+        $this->loadMembership(!$this->request->is(['get', 'head']));
     }
 
     /**
@@ -119,47 +67,8 @@ class DocumentsController extends AppController
      */
     private function feed(string $stage, bool $audit): void
     {
-        if ($audit && !$this->role->managesFiles()) {
-            throw new ForbiddenException();
-        }
-        $userId = $this->getCurrentUser()->id;
-        $query = $this->fetchTable('Cde.ActivityLogs')->find()->contain(['Revisions.Documents'])
-            ->where(['ActivityLogs.project_id' => $this->project->id, 'ActivityLogs.stage' => $stage])
-            ->orderByDesc('ActivityLogs.id');
-        if (!$audit) {
-            $mine = $this->fetchTable('Cde.Notifications')->find()->select(['activity_id'])
-                ->where(['user_id' => $userId, 'status !=' => 'skipped']);
-            $query->where(['ActivityLogs.id IN' => $mine]);
-        }
-        $cursor = $this->request->getQuery('before');
-        if (is_string($cursor) && ctype_digit($cursor)) {
-            $query->where(['ActivityLogs.id <' => (int)$cursor]);
-        }
-        $events = $actors = [];
-        $next = null;
-        $batch = $query->limit(51)->all()->toList();
-        if (count($batch) > 50) {
-            array_pop($batch);
-            $next = $batch[49]->id;
-        }
-        foreach ($batch as $event) {
-            $r = $event->revision;
-            if ($r && !$this->canReadRevision($r)) {
-                continue;
-            }
-            if (!$r && !$this->permits($stage, $event->path)) {
-                continue;
-            }
-            if (
-                !$audit && (!$r || !Audience::interested($r, $event->action, $this->role, $userId, $this->discipline))
-            ) {
-                continue;
-            }
-            $events[] = $event;
-            $actors[] = $event->actor_id;
-        }
-        $this->set(compact('events', 'audit', 'next'));
-        $this->set('names', $this->names($actors));
+        [$events, $names, $next] = $this->activity($stage, $audit, $this->request->getQuery('before'));
+        $this->set(compact('events', 'audit', 'next', 'names'));
     }
 
     /**
@@ -197,8 +106,8 @@ class DocumentsController extends AppController
             'space' => $this->space,
             'role' => $this->role,
             'memberDiscipline' => $this->discipline,
-            'readOnly' => is_string($stage) && isset($this->stages[$stage]) &&
-                !StageLayout::active($this->stages[$stage]),
+            'readOnly' => !$this->project->active || (is_string($stage) && isset($this->stages[$stage]) &&
+                !StageLayout::active($this->stages[$stage])),
             'stage' => is_string($stage) && isset($this->stages[$stage]) ? $stage : array_key_first($this->stages),
         ]);
     }
@@ -240,7 +149,8 @@ class DocumentsController extends AppController
         $tab = match ($tab) {
             'team' => 'overview',
             'overview', 'storage', 'notifications', 'audit', 'published', 'site' => $tab,
-            'documents', 'models', 'exports', 'trash' => $canWork ? $tab : $landing,
+            'exports' => $canWork ? 'catalog' : $landing,
+            'documents', 'models', 'trash' => $canWork ? $tab : $landing,
             'reviews' => $canApprove ? $tab : $landing,
             'catalog', 'archive', 'activity', 'shared' => $canWork || $canApprove ? $tab : $landing,
             default => $landing,
@@ -257,6 +167,18 @@ class DocumentsController extends AppController
             $revisions = $this->fetchTable('Cde.Revisions')->find()->contain(['Documents'])
                 ->where(['Documents.project_id' => $id, 'Documents.stage' => $stage])
                 ->orderByDesc('Revisions.created')->orderByDesc('Revisions.number');
+            // History and archive need superseded revisions. Other views need current pointers
+            // and the latest review for the navigation counter.
+            if (!in_array($tab, ['archive', 'activity', 'catalog'], true)) {
+                $pointers = ['Revisions.number = Documents.latest'];
+                if (in_array($tab, ['documents', 'models', 'shared'], true)) {
+                    $pointers[] = 'Revisions.number = Documents.shared';
+                }
+                if (in_array($tab, ['documents', 'models', 'published', 'site'], true)) {
+                    $pointers[] = 'Revisions.number = Documents.published';
+                }
+                $revisions->where(['OR' => $pointers]);
+            }
             foreach ($revisions as $revision) {
                 if ($this->canReadRevision($revision)) {
                     $history[] = $revision;
@@ -271,22 +193,43 @@ class DocumentsController extends AppController
                     }
                 }
             }
-            if ($canWork && in_array($tab, ['documents', 'models', 'exports', 'catalog'], true)) {
+            if ($canWork && in_array($tab, ['documents', 'models', 'catalog'], true)) {
                 foreach ($this->fetchTable('Cde.Documents')->find()->where($scope) as $document) {
                     if ($this->permits($stage, $document->path)) {
                         $documents[$document->path] = $document;
                     }
                 }
             }
-            if ($canWork && $tab === 'exports') {
-                foreach ($this->fetchTable('Cde.Entries')->find()->where($scope)->orderByAsc('path') as $entry) {
+            if ($canWork && $tab === 'catalog') {
+                $matches = $scanFailures = [];
+                $layout = $this->stages[$stage];
+                foreach ($this->fetchTable('Cde.Entries')->find()->where($scope) as $entry) {
                     if (
-                        !$entry->is_folder && Register::isExport($entry->path, $this->stages[$stage]) &&
-                        $this->permits($stage, $entry->path) && Register::workingFile($entry->path)
+                        !$this->permits($stage, $entry->path) || !Register::isExport($entry->path, $layout) ||
+                        $entry->is_folder || !Register::workingFile($entry->path)
                     ) {
+                        continue;
+                    }
+                    if ($entry->read_failed) {
+                        $scanFailures[] = $entry->path;
+                    }
+                    if ($entry->ready && $entry->checksum && !isset($documents[$entry->path])) {
+                        $key = Register::matchKey($stage, $layout, $entry->path, $entry->checksum);
+                        $matches[$key][] = $entry->path;
+                    }
+                    if (isset($documents[$entry->path])) {
                         $exports[$entry->path] = $entry;
                     }
                 }
+                $suggestions = [];
+                foreach ($documents as $doc) {
+                    $last = $latest[$doc->id] ?? null;
+                    if ($last && !isset($exports[$doc->path]) && Register::isExport($doc->path, $layout)) {
+                        $key = Register::matchKey($stage, $layout, $doc->path, $last->checksum);
+                        $suggestions[$doc->id] = $matches[$key] ?? [];
+                    }
+                }
+                $this->set(compact('scanFailures', 'suggestions'));
             }
             if ($canWork && in_array($tab, ['documents', 'models', 'trash'], true)) {
                 if ($folder !== '' ? !$this->permits($stage, $folder, true) : !$this->role->managesFiles()) {
@@ -297,8 +240,28 @@ class DocumentsController extends AppController
                 try {
                     $location = new Location($this->project->owner_id);
                     $root = $this->fileRoot($stage, $tab === 'trash');
-                    $visible = (new FileStation())->run(fn(FileStation $fs) => (new Register($fs, $location))
-                        ->browse($root, $this->stages[$stage], $folder, $recursive));
+                    [$folder, $visible] = (new FileStation())->run(function (FileStation $fs) use (
+                        $location,
+                        $root,
+                        $stage,
+                        $folder,
+                        $recursive,
+                    ): array {
+                        $register = new Register($fs, $location);
+                        $layout = $this->stages[$stage];
+                        $items = $register->browse($root, $layout, $folder, $recursive);
+                        if (!$recursive && $folder === '') {
+                            $folders = array_filter($items, function ($item) use ($stage) {
+                                return $item->is_folder && $this->permits($stage, $item->path, true);
+                            });
+                            if (count($folders) === 1) {
+                                $folder = reset($folders)->path;
+                                $items = $register->browse($root, $layout, $folder, false);
+                            }
+                        }
+
+                        return [$folder, $items];
+                    });
                     if (!$recursive && $folder !== '') {
                         $uploadFolder = $folder;
                     }
@@ -311,7 +274,7 @@ class DocumentsController extends AppController
             }
         }
         $reviews = array_filter($history, fn($r) => Review::mine($r, $this->role, $user->id));
-        $reviewers = $stage && $canWork && in_array($tab, ['documents', 'models', 'exports'], true)
+        $reviewers = $stage && $canWork && in_array($tab, ['documents', 'models', 'catalog'], true)
             ? $this->participants($stage) : [];
         $this->set(compact('reviews', 'reviewers'));
         if (in_array($tab, ['audit', 'notifications'], true) && $stage !== null) {
@@ -332,23 +295,49 @@ class DocumentsController extends AppController
             usort($rows, static fn($a, $b) => $b->published_at <=> $a->published_at);
             $this->response = $this->response->withHeader('Cache-Control', 'private, no-store');
         }
-        if ($stage !== null && ($site || in_array($tab, ['catalog', 'activity', 'archive'], true))) {
-            $filters = [];
-            foreach (['q', 'state', 'discipline', 'type', 'purpose'] as $key) {
-                $value = $this->request->getQuery($key);
-                $filters[$key] = is_string($value) ? $value : '';
-            }
+        $lists = ['catalog', 'activity', 'archive', 'shared', 'published', 'reviews'];
+        if ($stage !== null && ($site || in_array($tab, $lists, true))) {
             $layout = $this->stages[$stage];
-            $this->set('filters', $filters);
+            $filters = array_fill_keys(['q', 'state', 'discipline', 'type', 'purpose'], '');
+            if ($tab !== 'reviews') {
+                $fields = array_keys($filters);
+                if (!$site && in_array($tab, ['shared', 'published'], true)) {
+                    $fields = array_diff($fields, ['state']);
+                }
+                foreach ($fields as $key) {
+                    $value = $this->request->getQuery($key);
+                    $filters[$key] = is_string($value) ? $value : '';
+                }
+                $this->set('filters', $filters);
+            }
             if ($tab === 'catalog') {
-                $catalog = DocumentCatalog::rows($documents, $history, $layout, $filters['state']);
+                $catalog = DocumentCatalog::rows(
+                    $documents,
+                    $history,
+                    $layout,
+                    $filters['state'],
+                    $exports,
+                    $this->space?->scanned !== null,
+                );
                 $names = $this->names(array_map(static fn($row) => $row['metadata']['responsible_id'], $catalog));
                 $catalog = DocumentCatalog::filter($catalog, $filters, $names);
-                $this->set(compact('catalog', 'names'));
+                $conflicts = DocumentCatalog::conflicts($documents, $layout);
+                $this->set(compact('catalog', 'names', 'conflicts'));
             } else {
-                $designers = array_map(static fn($r) => $r->document_metadata['responsible_id'] ?? null, $rows);
-                $names = $this->names($designers);
-                $rows = DocumentCatalog::filterRevisions($rows, $layout, $filters, $names);
+                $actors = [];
+                foreach ($rows as $revision) {
+                    $actors[] = $revision->document_metadata['responsible_id'] ?? null;
+                    if (!$site) {
+                        array_push($actors, $revision->author_id, $revision->shared_by, $revision->published_by);
+                    }
+                }
+                $names = $this->names($actors);
+                if (!$site || array_diff($filters, [''])) {
+                    $rows = DocumentCatalog::filter(DocumentCatalog::revisionRows($rows, $layout), $filters, $names);
+                    if ($site) {
+                        $rows = array_column($rows, 'revision');
+                    }
+                }
                 $this->set('names', $names);
             }
         }
@@ -410,10 +399,10 @@ class DocumentsController extends AppController
         $this->openProject($id);
         $this->Authorization->authorize($this->project, 'user');
         $space = $this->space;
-        if (!$space && !$this->project->active) {
+        if (!$this->project->active) {
             throw new ForbiddenException();
         }
-        $version = hash('sha256', json_encode($this->stages, JSON_THROW_ON_ERROR));
+        $version = $this->settingsVersion();
         $folders = [];
         $setupError = null;
         try {
@@ -434,11 +423,13 @@ class DocumentsController extends AppController
                         $selection = StageLayout::withAdditional($codes, (array)$selection, (array)$additional);
                     }
                     $statuses = (array)$this->request->getData('status', []);
+                    $independent = $this->request->getData('independent_review', (int)$space?->independent_review);
+                    $independent = (string)$independent === '1';
                     if ($space) {
-                        $register->updateStages($space, $codes, (array)$selection, $statuses);
+                        $register->updateStages($space, $codes, (array)$selection, $statuses, $independent);
                     } else {
                         $folder = (string)$this->request->getData('folder');
-                        $register->link($id, $folder, $codes, $selection, $statuses);
+                        $register->link($id, $folder, $codes, $selection, $statuses, $independent);
                     }
                 });
                 $this->Flash->success($space
@@ -480,22 +471,8 @@ class DocumentsController extends AppController
             throw new NotFoundException();
         }
         try {
-            $path = (new Location($this->project->owner_id))->project($this->space);
-            $rows = (new PermissionPlan())->participants($this->project, $this->stages);
-            $space = $this->space;
-            $plan = SyncPlan::project($space, $rows);
-            $configured = SyncPlan::key($this->project->owner_id) !== null;
-            $report = $space->smb_report ?? [];
-            $fresh = $configured && ($report['version'] ?? '') === $plan['version'] &&
-                ($report['time'] ?? 0) >= time() - 300;
-            $ready = $fresh && (array)$plan['groups'] && in_array($report['mode'], ['preview', 'disabled'], true);
-            foreach ($plan['groups'] as $group) {
-                foreach ($group['accounts'] as $accountId) {
-                    if (($report['accounts'][$accountId] ?? '') !== 'verified') {
-                        $ready = false;
-                    }
-                }
-            }
+            $permissions = $this->permissionPlan();
+            ['rows' => $rows, 'plan' => $plan, 'ready' => $ready, 'space' => $space] = $permissions;
             if ($this->request->is('post')) {
                 $data = $this->request->getData();
                 if ($userId === null) {
@@ -529,7 +506,7 @@ class DocumentsController extends AppController
 
             return $this->redirect(isset($rows) ? ['action' => 'permissions', $id] : ['action' => 'index', $id]);
         }
-        $this->set(compact('path', 'rows', 'configured', 'fresh', 'report', 'ready', 'plan', 'space'));
+        $this->set($permissions);
         $this->set('project', $this->project);
 
         return null;
@@ -554,16 +531,16 @@ class DocumentsController extends AppController
         try {
             $location = new Location($this->project->owner_id);
             (new FileStation())->run(fn(FileStation $fs) => (new Register($fs, $location))
-                ->setExportFolder($this->space, $code, $path, $enabled === '1'));
+                ->setExportFolder($this->linkedSpace(), $code, $path, $enabled === '1'));
             $this->Flash->success($enabled === '1'
-                ? __d('cde', 'Export folder added. Files will appear after the next scan.')
+                ? __d('cde', 'Export folder added. Stable files will appear in the register.')
                 : __d('cde', 'Export folder removed. Files and revisions are unchanged.'));
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
         }
 
-        $back = $this->request->getQuery('from') === 'exports'
-            ? ['tab' => 'exports']
+        $back = in_array($this->request->getQuery('from'), ['exports', 'catalog'], true)
+            ? ['tab' => 'catalog']
             : ['tab' => 'documents', 'folder' => dirname($path) === '.' ? '' : dirname($path)];
 
         return $this->redirect(['action' => 'index', $id, '?' => ['stage' => $code] + $back]);
@@ -580,13 +557,11 @@ class DocumentsController extends AppController
         if (!$this->getCurrentUser()->hasRole('admin') || !$space) {
             throw new ForbiddenException();
         }
-        try {
-            $location = new Location($this->project->owner_id);
-            (new FileStation())->run(fn(FileStation $fs) => (new Register($fs, $location))->scan($space, time(), true));
-            $this->Flash->success(__d('cde', 'Scan complete. New or changed files need a second stable scan.'));
-        } catch (StorageException $e) {
-            $this->Flash->error($e->getMessage());
-        }
+        // Invalidate a scan already in flight so it cannot clear this new request.
+        $this->fetchTable('Cde.Spaces')->updateAll([
+            'scan_requested' => true, 'generation' => new QueryExpression('generation + 1'),
+        ], ['project_id' => $id]);
+        $this->Flash->success(__d('cde', 'Full export scan queued for the next scheduled run.'));
 
         return $this->redirect(['action' => 'index', $id, '?' => [
             'stage' => $this->request->getQuery('stage'), 'tab' => 'storage',
@@ -629,17 +604,6 @@ class DocumentsController extends AppController
     }
 
     /**
-     * Resolve only WIP or its protected mirror, never a caller-supplied root.
-     */
-    private function fileRoot(string $stage, bool $trash): string
-    {
-        $folder = $this->stage($stage);
-        $root = $this->stageRoot($folder);
-
-        return $trash ? dirname($root) . '/_CDE_STORAGE/_TRASH/' . $folder : $root . '/01_WIP';
-    }
-
-    /**
      * Move one current file to Trash or restore it at its original relative path.
      */
     public function recycle(string $id, string $code, string $operation): ?Response
@@ -655,189 +619,19 @@ class DocumentsController extends AppController
             throw new ForbiddenException();
         }
         try {
-            $source = $this->fileRoot($code, $restore) . '/' . $path;
-            $destination = dirname($this->fileRoot($code, !$restore) . '/' . $path);
-            (new FileStation())->run(fn(FileStation $fs) => $fs->moveFile($source, $destination, $size, $mtime));
-            $spaces = $this->fetchTable('Cde.Spaces');
-            $spaces->getConnection()->transactional(function () use ($spaces, $id, $code, $path, $restore): void {
-                // Invalidate in-flight export scans and require a new stable scan after restoration.
-                $spaces->updateAll(['generation' => new QueryExpression('generation + 1')], ['project_id' => $id]);
-                $key = ['project_id' => $id, 'path_key' => hash('sha256', $code . '/' . $path)];
-                $this->fetchTable('Cde.Entries')->deleteAll($key);
-                $document = $this->fetchTable('Cde.Documents')->find()->where($key)->first();
-                (new Journal())->log(
-                    $id,
-                    $code,
-                    $this->getCurrentUser()->id,
-                    $restore ? 'restored' : 'trashed',
-                    $path,
-                    $document?->id,
-                );
-            });
+            $this->moveWorking($code, $path, $size, $mtime, $restore);
             $this->Flash->success($restore ? __d('cde', 'Restored to WIP') : __d('cde', 'Moved to Trash'));
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
         }
         $back = match ($data['from'] ?? '') {
-            'models', 'exports', 'trash' => ['tab' => $data['from']],
+            'exports' => ['tab' => 'catalog'],
+            'models', 'trash' => ['tab' => $data['from']],
             'all' => ['tab' => 'documents', 'all' => 1],
             default => ['tab' => 'documents', 'folder' => dirname($path) === '.' ? '' : dirname($path)],
         };
 
         return $this->redirect(['action' => 'index', $id, '?' => ['stage' => $code] + $back]);
-    }
-
-    /**
-     * Build the remote path from the saved project and stage mapping.
-     */
-    private function stageRoot(string $stage): string
-    {
-        $location = new Location($this->project->owner_id);
-
-        return $location->project($this->space ?? throw new NotFoundException()) . '/' . $stage;
-    }
-
-    /**
-     * Site viewers see only current PZI construction releases. Other disciplines can use the
-     * current shared and published copies without gaining access to private WIP.
-     */
-    private function canReadRevision(EntityInterface $revision): bool
-    {
-        $doc = $revision->document;
-        $this->stage($doc->stage);
-        if (!StageLayout::allows($this->stages[$doc->stage], $doc->path, false)) {
-            return false;
-        }
-
-        return Audience::canRead($revision, $this->role, $this->getCurrentUser()->id, $this->discipline);
-    }
-
-    /**
-     * Resolve names only for visible documents and their approval history.
-     */
-    private function names(array $ids): array
-    {
-        $ids = array_unique(array_filter($ids));
-        if (!$ids) {
-            return [];
-        }
-
-        return $this->fetchTable('App.Users')->find()->select(['id', 'name'])
-            ->where(['company_id' => $this->project->owner_id, 'id IN' => array_values($ids)])
-            ->all()->combine('id', 'name')->toArray();
-    }
-
-    /**
-     * A discipline selects designers with working access. Otherwise list stage reviewers.
-     */
-    private function participants(string $stage, ?string $discipline = null): array
-    {
-        $members = $this->fetchTable('Projects.ProjectsUsers')->find()->where(['project_id' => $this->project->id]);
-        $eligible = [];
-        foreach ($members as $member) {
-            $role = CdeRole::tryFrom((string)$member->cde_role);
-            $eligibleRole = $discipline === null ? $role === CdeRole::Reviewer :
-                ($role === CdeRole::Contributor && $member->cde_discipline === $discipline);
-            if (in_array($stage, (array)$member->cde_stages, true) && ($role?->managesFiles() || $eligibleRole)) {
-                $eligible[] = $member->user_id;
-            }
-        }
-        $filter = ['privileges <=' => 5];
-        if ($eligible) {
-            $filter['id IN'] = $eligible;
-        }
-        $people = [];
-        $users = $this->fetchTable('App.Users')->find()
-            ->select(['id', 'name', 'privileges', 'access'])
-            ->where(['company_id' => $this->project->owner_id, 'active' => true, 'OR' => $filter])->orderByAsc('name');
-        foreach ($users as $user) {
-            if ($user instanceof User && $user->hasAccess(AppPluginsEnum::Projects)) {
-                $people[$user->id] = $user->name;
-            }
-        }
-
-        return $people;
-    }
-
-    /**
-     * An export can point to one registered working source. A source may have multiple exports.
-     */
-    private function relatedFiles(EntityInterface $doc, array $layout, string $discipline): array
-    {
-        $sources = $outputs = [];
-        $export = Register::isExport($doc->path, $layout);
-        $conditions = ['project_id' => $doc->project_id, 'stage' => $doc->stage, 'id !=' => $doc->id];
-        if (!$export) {
-            $conditions['source_document_id'] = $doc->id;
-        }
-        foreach ($this->fetchTable('Cde.Documents')->find()->where($conditions)->orderByAsc('path') as $other) {
-            if (
-                !$this->permits($doc->stage, $other->path) ||
-                DocumentMetadata::discipline($other->path, $layout) !== $discipline ||
-                Register::isExport($other->path, $layout) === $export
-            ) {
-                continue;
-            }
-            $meta = DocumentMetadata::current($other);
-            $label = DocumentMetadata::label($meta) . ' (' . $other->path . ')';
-            if ($export) {
-                $sources[$other->id] = $label;
-            } else {
-                $outputs[$other->id] = $label;
-            }
-        }
-
-        return [$sources, $outputs];
-    }
-
-    /**
-     * A reference pins one authorized revision, never a moving latest-version pointer.
-     */
-    private function references(EntityInterface $doc): array
-    {
-        $references = [];
-        $query = $this->fetchTable('Cde.Revisions')->find()->contain(['Documents'])
-            ->where([
-                'Documents.project_id' => $doc->project_id, 'Documents.id !=' => $doc->id,
-                'Documents.stage IN' => array_keys($this->stages),
-                'OR' => ['Revisions.shared_at IS NOT' => null, 'Revisions.published_at IS NOT' => null],
-            ])->orderByAsc('Documents.stage')->orderByDesc('Revisions.number');
-        foreach ($query as $revision) {
-            if ($this->canReadRevision($revision)) {
-                $meta = DocumentMetadata::submitted($revision);
-                $references[$revision->id] = sprintf(
-                    '%s · %s · %s · R%02d',
-                    $revision->document->stage,
-                    $meta['document_no'],
-                    Workflow::destination($revision->document),
-                    $revision->number,
-                );
-            }
-        }
-
-        return $references;
-    }
-
-    /**
-     * Relink after an SMB move, keeping discipline, type of working area and released filenames.
-     */
-    private function relinkPath(EntityInterface $doc, mixed $path, array $layout, string $discipline): string
-    {
-        $path = $this->workingPath($doc->stage, $path);
-        if ($path === $doc->path) {
-            return $path;
-        }
-        if (
-            DocumentMetadata::discipline($path, $layout) !== $discipline ||
-            Register::isExport($path, $layout) !== Register::isExport($doc->path, $layout) ||
-            strcasecmp(pathinfo($path, PATHINFO_EXTENSION), pathinfo($doc->path, PATHINFO_EXTENSION)) !== 0
-        ) {
-            throw new StorageException(__d('cde', 'Keep the same discipline, working area and file extension.'));
-        }
-        $source = $this->stageRoot($layout['folder']) . '/01_WIP/' . $path;
-        (new FileStation())->run(fn(FileStation $fs) => $fs->metadata($source));
-
-        return $path;
     }
 
     /**
@@ -873,6 +667,17 @@ class DocumentsController extends AppController
         if (!$editable && (!$rows || $this->request->is('post'))) {
             throw new ForbiddenException();
         }
+        $proposed = $this->request->getQuery('relink');
+        if (
+            !$editable || !is_string($proposed) || !$this->permits($stage, $proposed) || !$rows ||
+            !$this->fetchTable('Cde.Entries')->exists([
+                'project_id' => $id, 'stage' => $stage, 'path_key' => hash('sha256', $stage . '/' . $proposed),
+                'ready' => true, 'checksum' => $rows[0]->checksum,
+            ])
+        ) {
+            $proposed = null;
+        }
+        $this->set('proposed', $proposed);
         $metadata = $editable ? DocumentMetadata::current($doc) : DocumentMetadata::submitted($rows[0]);
         $actors[] = $metadata['responsible_id'];
         $names = $this->names($actors);
@@ -889,19 +694,9 @@ class DocumentsController extends AppController
                 if ((string)$doc->edit_version !== ($data['edit_version'] ?? null)) {
                     throw new StorageException(__d('cde', 'Document changed. Reload and try again.'));
                 }
-                $values = DocumentMetadata::validate($data, $people, $sources, $references);
+                $values = DocumentMetadata::validate($data, $people, $sources, $references, $metadata);
                 $path = $this->relinkPath($doc, $data['path'] ?? $doc->path, $layout, $discipline);
-                $table->getConnection()->transactional(function () use ($table, $doc, $values, $path): void {
-                    $table->saveMetadata($doc, $values, $path);
-                    (new Journal())->log(
-                        $doc->project_id,
-                        $doc->stage,
-                        $this->getCurrentUser()->id,
-                        $doc->path === $path ? 'edited' : 'relinked',
-                        $path,
-                        $doc->id,
-                    );
-                });
+                $this->saveDetails($doc, $values, $path);
                 $this->Flash->success(__d('cde', 'Document details saved.'));
 
                 return $this->redirect(['action' => 'document', $id, $doc->id]);
@@ -930,22 +725,6 @@ class DocumentsController extends AppController
         ]);
 
         return null;
-    }
-
-    /**
-     * Enforce stage, discipline and exclusions even for direct requests.
-     */
-    private function workingPath(string $code, mixed $path): string
-    {
-        $this->stage($code);
-        if ($this->request->is('post')) {
-            $this->requireActive($code);
-        }
-        if (!is_string($path) || !Register::workingFile($path) || !$this->permits($code, $path)) {
-            throw new ForbiddenException();
-        }
-
-        return $path;
     }
 
     /**
@@ -994,8 +773,8 @@ class DocumentsController extends AppController
             $entry->patch(['project_id' => $id] + compact('stage', 'path', 'size', 'mtime'));
             $folder = $this->stage($stage);
             $root = dirname($this->stageRoot($folder));
-            $reviewer = $this->reviewer($stage, false);
-            (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->submit(
+            $reviewer = $this->reviewer($stage, false, $this->request->getData('reviewer_id'));
+            $revision = (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->submit(
                 $entry,
                 $this->stages[$stage],
                 is_string($data['purpose'] ?? null) ? trim($data['purpose']) : '',
@@ -1006,7 +785,7 @@ class DocumentsController extends AppController
             ));
             $this->Flash->success(__d('cde', 'Revision submitted for review.'));
 
-            return $this->redirect(['action' => 'index', $id, '?' => ['stage' => $stage, 'tab' => 'activity']]);
+            return $this->redirect(['action' => 'review', $id, $revision->id]);
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
 
@@ -1030,7 +809,6 @@ class DocumentsController extends AppController
         if (!Register::isExport($entry->path, $this->stages[$entry->stage])) {
             throw new ForbiddenException();
         }
-        $tab = 'exports';
         try {
             if (!$entry->ready || !$entry->checksum || $entry->checksum !== $this->request->getData('checksum')) {
                 throw new StorageException(__d('cde', 'The export changed. Scan again before submitting.'));
@@ -1038,9 +816,9 @@ class DocumentsController extends AppController
             $folder = $this->stage($entry->stage);
             $root = dirname($this->stageRoot($folder));
             $purpose = $this->request->getData('purpose');
-            $reviewer = $this->reviewer($entry->stage, false);
+            $reviewer = $this->reviewer($entry->stage, false, $this->request->getData('reviewer_id'));
             $reissue = $this->request->getData('reissue');
-            (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->submit(
+            $revision = (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->submit(
                 $entry,
                 $this->stages[$entry->stage],
                 is_string($purpose) ? trim($purpose) : '',
@@ -1048,13 +826,14 @@ class DocumentsController extends AppController
                 $reviewer,
                 is_string($reissue) ? $reissue : null,
             ));
-            $tab = 'activity';
             $this->Flash->success(__d('cde', 'Revision submitted for review.'));
+
+            return $this->redirect(['action' => 'review', $id, $revision->id]);
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
-        }
 
-        return $this->redirect(['action' => 'index', $id, '?' => ['stage' => $entry->stage, 'tab' => $tab]]);
+            return $this->redirect(['action' => 'index', $id, '?' => ['stage' => $entry->stage, 'tab' => 'catalog']]);
+        }
     }
 
     /**
@@ -1063,46 +842,50 @@ class DocumentsController extends AppController
     private function revision(string $id, string $revisionId): EntityInterface
     {
         $this->openProject($id);
-        $revision = $this->fetchTable('Cde.Revisions')->find()->contain(['Documents'])
-            ->where(['Revisions.id' => $revisionId, 'Documents.project_id' => $id])->firstOrFail();
-        if (!$this->canReadRevision($revision)) {
-            throw new ForbiddenException();
-        }
 
-        return $revision;
+        return $this->readableRevision($revisionId);
     }
 
     /**
-     * Select only active reviewers with access to this project and stage.
+     * Bind the signed form and the preview download to the same working file version.
+     * Register rows without a scan request this form only when the user expands the action.
      */
-    private function reviewer(string $stage, bool $required): ?string
+    private function workingSubmission(string $stage, array &$query): ?array
     {
-        $id = $this->request->getData('reviewer_id', '');
-        if (!$required && ($id === '' || $id === null)) {
+        if (isset($query['trash']) || !$this->project->active || !StageLayout::active($this->stages[$stage])) {
             return null;
         }
-        if (!is_string($id) || !isset($this->participants($stage)[$id])) {
-            throw new StorageException(__d('cde', 'Choose an eligible reviewer for this stage.'));
+        $path = $query['path'];
+        $key = ['project_id' => $this->project->id, 'path_key' => hash('sha256', $stage . '/' . $path)];
+        $doc = $this->fetchTable('Cde.Documents')->find()->where($key)->first();
+        $last = $doc?->latest ? $this->fetchTable('Cde.Revisions')->find()->contain(['Documents'])
+            ->where(['Revisions.document_id' => $doc->id, 'Revisions.number' => $doc->latest])->firstOrFail() : null;
+        if (!isset($query['size'], $query['mtime'])) {
+            $source = $this->fileRoot($stage, false) . '/' . $path;
+            [$query['size'], $query['mtime']] = (new FileStation())->run(fn($fs) => $fs->metadata($source));
         }
-
-        return $id;
-    }
-
-    /**
-     * Require an explanation for negative decisions. Never silently truncate a review.
-     */
-    private function reviewComment(EntityInterface $revision, bool $required): string
-    {
-        $version = $this->request->getData('review_version', '0');
-        if ((!is_string($version) && !is_int($version)) || (string)$version !== (string)$revision->review_version) {
-            throw new StorageException(__d('cde', 'Review changed. Reload and try again.'));
+        $size = (int)$query['size'];
+        $mtime = (int)$query['mtime'];
+        $unchanged = $last && $last->size === $size && $last->mtime === $mtime;
+        $entry = null;
+        if (Register::isExport($path, $this->stages[$stage])) {
+            $entry = $this->fetchTable('Cde.Entries')->find()->where($key + ['is_folder' => false])->first();
+            if (
+                $entry && (!$entry->ready || $entry->read_failed || !$entry->checksum ||
+                $entry->size !== $size || $entry->mtime !== $mtime)
+            ) {
+                return null;
+            }
+            if ($entry && $last) {
+                $unchanged = $last->checksum === $entry->checksum;
+            }
         }
-        $text = $this->request->getData('comment', '');
-        if (!is_string($text) || mb_strlen($text) > 4000 || ($required && trim($text) === '')) {
-            throw new StorageException(__d('cde', 'Enter a review comment of up to 4000 characters.'));
+        if ($size < 1 || ($unchanged && !Review::canResubmit($last, $doc))) {
+            return null;
         }
+        $item = $entry ?? (object)compact('path', 'size', 'mtime');
 
-        return trim($text);
+        return compact('item', 'last') + ['direct' => !$entry, 'reviewers' => $this->participants($stage)];
     }
 
     /**
@@ -1123,6 +906,24 @@ class DocumentsController extends AppController
                 $query[$key] = $value;
             }
         }
+        $formOnly = $this->request->getQuery('submission') === '1';
+        try {
+            $submission = $this->workingSubmission($code, $query);
+        } catch (StorageException $e) {
+            // A metadata failure must not block opening the preview or download link.
+            $submission = null;
+        }
+        $this->set(compact('submission'));
+        if ($formOnly) {
+            if (!$submission) {
+                throw new NotFoundException();
+            }
+            $this->response = $this->response->withHeader('Cache-Control', 'private, no-store');
+            $this->viewBuilder()->disableAutoLayout()->setTemplate('submission');
+            $this->set(['id' => $id, 'stage' => $code]);
+
+            return;
+        }
         $this->modelLayers($code, $path);
         $this->set([
             'id' => $id, 'project' => $this->project, 'stage' => $code, 'path' => $path,
@@ -1137,33 +938,7 @@ class DocumentsController extends AppController
     {
         $this->request->allowMethod(['post']);
         $revision = $this->revision($id, $revisionId);
-        $actor = $this->getCurrentUser()->id;
-        $doc = $revision->document;
-        $queue = $this->fetchTable('Cde.Notifications');
-        $notice = $queue->find()->contain(['ActivityLogs'])->where([
-            'Notifications.user_id' => $actor, 'ActivityLogs.revision_id' => $revisionId,
-            'ActivityLogs.action' => 'published', 'ActivityLogs.project_id' => $id,
-        ])->first();
-        if (!$notice || $doc->published !== $revision->number) {
-            throw new ForbiddenException();
-        }
-        $queue->getConnection()->transactional(function () use ($queue, $notice, $actor, $doc, $revisionId): void {
-            $changed = $queue->updateAll(
-                ['acknowledged' => DateTime::now()],
-                ['id' => $notice->id, 'acknowledged IS' => null],
-            );
-            if ($changed) {
-                (new Journal())->log(
-                    $doc->project_id,
-                    $doc->stage,
-                    $actor,
-                    'acknowledged',
-                    Workflow::destination($doc),
-                    $doc->id,
-                    $revisionId,
-                );
-            }
-        });
+        $this->acknowledgeRevision($revision);
         $this->Flash->success(__d('cde', 'Receipt acknowledged'));
 
         return $this->redirect(['action' => 'review', $id, $revisionId]);
@@ -1178,55 +953,12 @@ class DocumentsController extends AppController
         $revision = $this->revision($id, $revisionId);
         $doc = $revision->document;
         $stage = $doc->stage;
-        $manager = $this->role->managesFiles();
-        $userId = $this->getCurrentUser()->id;
-        $internal = $this->permits($stage, $doc->path) ||
-            ($this->role === CdeRole::Reviewer && $revision->reviewer_id === $userId);
-        $events = [];
-        $actors = [$revision->author_id, $revision->shared_by, $revision->published_by];
-        if ($internal) {
-            $actors[] = $revision->reviewer_id;
-            $events = $this->fetchTable('Cde.ReviewEvents')->find()->where(['revision_id' => $revisionId])
-                ->orderByAsc('id')->all()->toList();
-            foreach ($events as $event) {
-                array_push($actors, $event->actor_id, $event->reviewer_id);
-            }
-        }
-        $receipts = [];
-        $mine = null;
-        if ($revision->published_at) {
-            $query = $this->fetchTable('Cde.Notifications')->find()->contain(['ActivityLogs'])->where([
-                'ActivityLogs.revision_id' => $revisionId, 'ActivityLogs.action' => 'published',
-                'ActivityLogs.project_id' => $id,
-            ]);
-            if (!$manager) {
-                $query->where(['Notifications.user_id' => $userId]);
-            }
-            foreach ($query as $item) {
-                if ($manager) {
-                    $receipts[] = $item;
-                    $actors[] = $item->user_id;
-                }
-                if ($item->user_id === $userId && $doc->published === $revision->number) {
-                    $mine = $item;
-                }
-            }
-        }
-        $this->set(compact('id', 'revision', 'doc', 'stage', 'internal', 'events', 'receipts', 'mine'));
-        $active = StageLayout::active($this->stages[$stage]);
-        $this->set('targets', $manager && Review::issued($revision) ? $this->transferTargets($stage) : []);
-        $this->set('qr', $this->revisionQr($revision));
-        $this->modelLayers($stage, $revision->storage_path, $revisionId);
-        $canDecide = $active && Review::mine($revision, $this->role, $userId);
-        $this->set([
-            'project' => $this->project, 'names' => $this->names($actors),
+        $this->set($this->reviewDetails($revision) + compact('id', 'revision', 'doc', 'stage') + [
+            'project' => $this->project,
             'download' => ['action' => 'snapshot', $id, $revisionId],
-            'reviewers' => $active && $manager && Review::pending($revision) ? $this->participants($stage) : [],
-            'canDecide' => $canDecide,
-            'canPublishDirectly' => $canDecide && $manager && Review::publishable($revision, true),
-            'canReview' => $manager || $this->role === CdeRole::Reviewer,
-            'canPublish' => $active && $manager && Review::publishable($revision),
+            'qr' => $this->revisionQr($revision),
         ]);
+        $this->modelLayers($stage, $revision->storage_path, $revision->checksum);
     }
 
     /**
@@ -1240,19 +972,8 @@ class DocumentsController extends AppController
             return $this->authorizeRelease($id, $revisionId, $action, $action === 'published');
         }
         $revision = $this->revision($id, $revisionId);
-        $actor = $this->getCurrentUser()->id;
-        $this->requireActive($revision->document->stage);
-        $assign = $action === 'assigned';
-        if (
-            !in_array($action, ['assigned', 'comment', 'returned', 'rejected'], true) ||
-            ($assign ? !$this->role->managesFiles() : !Review::mine($revision, $this->role, $actor))
-        ) {
-            throw new ForbiddenException();
-        }
         try {
-            $comment = $this->reviewComment($revision, !$assign);
-            $reviewer = $assign ? $this->reviewer($revision->document->stage, true) : null;
-            (new Review())->decide($revision, $actor, $action, $comment, $reviewer);
+            $this->decideReview($revision, $this->request->getData());
             $this->Flash->success(__d('cde', 'Review saved.'));
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
@@ -1277,30 +998,8 @@ class DocumentsController extends AppController
     private function authorizeRelease(string $id, string $revisionId, string $state, bool $direct): ?Response
     {
         $revision = $this->revision($id, $revisionId);
-        $actor = $this->getCurrentUser()->id;
-        $deciding = $state === 'shared' || $direct;
-        if (
-            !in_array($state, ['shared', 'published'], true) ||
-            ($state === 'published' && !$this->role->managesFiles()) ||
-            ($deciding && !Review::mine($revision, $this->role, $actor))
-        ) {
-            throw new ForbiddenException();
-        }
-        $code = $revision->document->stage;
-        $this->requireActive($code);
         try {
-            $comment = $deciding ? $this->reviewComment($revision, false) : '';
-            $folder = $this->stage($code);
-            $root = dirname($this->stageRoot($folder));
-            (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->release(
-                $revision,
-                $folder,
-                $state,
-                $actor,
-                $comment,
-                $this->request->getData('construction') === '1',
-                $direct,
-            ));
+            $this->releaseRevision($revision, $state, $direct, $this->request->getData());
             $this->Flash->success(__d('cde', 'Revision authorized.'));
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
@@ -1310,16 +1009,141 @@ class DocumentsController extends AppController
     }
 
     /**
-     * @param resource $stream
+     * Withdraw only the channel and revision shown on the signed form.
      */
-    private function attachment($stream, string $path, int $size): Response
+    public function withdraw(string $id, string $revisionId, string $state): ?Response
     {
-        return $this->response->withBody(new Stream($stream))
+        $this->request->allowMethod(['post']);
+        $revision = $this->revision($id, $revisionId);
+        try {
+            $removed = $this->withdrawRevision($revision, $state, $this->request->getData());
+            if ($removed) {
+                $this->Flash->success($state === 'shared'
+                    ? __d('cde', 'Withdrawn from Shared') : __d('cde', 'Publication revoked'));
+            } else {
+                $this->Flash->error(__d('cde', 'Withdrawn in CDE. Check the copy in File Station immediately.'));
+            }
+        } catch (StorageException $e) {
+            $this->Flash->error($e->getMessage());
+        }
+
+        return $this->redirect(['action' => 'review', $id, $revisionId]);
+    }
+
+    /**
+     * A short-lived ticket binds the rendered frame to a user, project and verified IFC version.
+     */
+    public function capture(string $id): Response
+    {
+        $this->request->allowMethod(['post']);
+        $this->openProject($id);
+        $cache = Cache::pool('cde_thumbnails');
+        $ticket = $this->request->getData('ticket');
+        if (!is_string($ticket) || !preg_match('/^[a-f0-9]{48}$/D', $ticket)) {
+            throw new ForbiddenException();
+        }
+        $grant = $cache->get('capture_' . $ticket);
+        if (!$grant || $grant['user'] !== $this->getCurrentUser()->id || $grant['project'] !== $id) {
+            throw new ForbiddenException();
+        }
+        $file = $this->request->getUploadedFile('image');
+        if (!$file || $file->getError() !== UPLOAD_ERR_OK || !$file->getSize() || $file->getSize() > 1048576) {
+            return $this->response->withStatus(400);
+        }
+        try {
+            $png = ImagePreview::capture((string)$file->getStream());
+        } catch (RuntimeException) {
+            return $this->response->withStatus(400);
+        }
+        $cache->delete('capture_' . $ticket);
+        $cache->set($grant['key'], $png);
+
+        return $this->response->withStatus(204);
+    }
+
+    /**
+     * Check the cache only after authorization. Defer the full download until needed.
+     *
+     * @param callable(): resource $download
+     */
+    private function attachment(
+        string $path,
+        int $size,
+        int|string $version,
+        callable $download,
+    ): Response {
+        $response = $this->response->withHeader('Cache-Control', 'private, no-store')
+            ->withHeader('X-Content-Type-Options', 'nosniff');
+        $thumbnail = $this->request->getHeaderLine('X-CDE-Preview') === 'thumbnail';
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $model = in_array($extension, ['ifc', 'ifczip'], true);
+        $viewer = $model && $this->request->getHeaderLine('X-CDE-Preview') === 'ifc';
+        if ($model && $thumbnail) {
+            $cache = Cache::pool('cde_thumbnails');
+            $checksum = is_int($version) ? $cache->get($this->modelCacheKey([$path, $size, $version])) : $version;
+            $png = $checksum ? $cache->get($this->modelCacheKey([$checksum])) : null;
+
+            return $png ? $response->withType('png')->withStringBody($png) : $response->withStatus(204);
+        }
+        if ($thumbnail && ($extension === 'pdf' || ImagePreview::supports($path))) {
+            $cache = Cache::pool('cde_thumbnails');
+            $key = hash('sha256', $this->project->id . "\0" . $this->linkedSpace()->location_key . "\0" . $path);
+            $cached = $cache->get($key);
+            if (($cached['version'] ?? null) === [$size, $version]) {
+                return $response->withType('png')->withStringBody($cached['png']);
+            }
+
+            $stream = $download();
+            try {
+                $png = $extension === 'pdf'
+                    ? (new PopplerTools())->thumbnail($stream) : ImagePreview::thumbnail($stream, $size);
+                $cache->set($key, ['version' => [$size, $version], 'png' => $png]);
+
+                return $response->withType('png')->withStringBody($png);
+            } catch (RuntimeException) {
+                // Fall back to the browser decoder or PDF.js.
+                rewind($stream);
+            }
+        } else {
+            $stream = $download();
+        }
+
+        if ($viewer) {
+            $checksum = $version;
+            if (is_int($version)) {
+                $checksum = FileStation::checksum($stream, $size);
+                $response = $response->withHeader('X-CDE-Checksum', $checksum);
+            }
+            if ($this->request->getHeaderLine('X-CDE-Capture') === '1' && function_exists('imagecreatefromstring')) {
+                $cache = Cache::pool('cde_thumbnails');
+                if (is_int($version)) {
+                    $cache->set($this->modelCacheKey([$path, $size, $version]), $checksum);
+                }
+                $key = $this->modelCacheKey([$checksum]);
+                if (!$cache->has($key)) {
+                    $ticket = bin2hex(random_bytes(24));
+                    $cache->set('capture_' . $ticket, [
+                        'user' => $this->getCurrentUser()->id, 'project' => $this->project->id, 'key' => $key,
+                    ], 600);
+                    $response = $response->withHeader('X-CDE-Capture', $ticket);
+                }
+            }
+        }
+
+        return $response->withBody(new Stream($stream))
             ->withDownload(basename($path))
             ->withType('application/octet-stream')
-            ->withLength($size)
-            ->withHeader('Cache-Control', 'private, no-store')
-            ->withHeader('X-Content-Type-Options', 'nosniff');
+            ->withLength($size);
+    }
+
+    /**
+     * Share the still for identical WIP and revision bytes, only within the capturing user's project.
+     */
+    private function modelCacheKey(array $source): string
+    {
+        return 'ifc_' . hash('sha256', serialize([
+            $this->getCurrentUser()->id, $this->project->id, $this->linkedSpace()->location_key, $source,
+        ]));
     }
 
     /**
@@ -1332,7 +1156,15 @@ class DocumentsController extends AppController
         $code = $revision->document->stage;
         try {
             $root = dirname($this->stageRoot($this->stage($code)));
-            $stream = (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->content($revision));
+            $response = $this->attachment(
+                $revision->storage_path,
+                $revision->size,
+                $revision->checksum,
+                fn() => (new FileStation())->run(fn(FileStation $fs) => (new Workflow($fs, $root))->content($revision)),
+            );
+            if ($response->getStatusCode() === 204) {
+                return $response;
+            }
 
             (new Journal())->log(
                 $id,
@@ -1344,7 +1176,7 @@ class DocumentsController extends AppController
                 $revision->id,
             );
 
-            return $this->attachment($stream, $revision->storage_path, $revision->size);
+            return $response;
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
 
@@ -1358,7 +1190,10 @@ class DocumentsController extends AppController
     private function transferAction(): string
     {
         return match ($this->request->getHeaderLine('X-CDE-Preview')) {
-            'pdf' => 'preview', 'ifc' => 'model', default => 'download',
+            'pdf', 'image' => 'preview',
+            'thumbnail' => 'thumbnail',
+            'ifc' => 'model',
+            default => 'download',
         };
     }
 
@@ -1372,20 +1207,28 @@ class DocumentsController extends AppController
         $path = $this->workingPath($code, $this->request->getQuery('path'));
         try {
             $source = $this->fileRoot($code, $this->request->getQuery('trash') === '1') . '/' . $path;
-            [$stream, $size] = (new FileStation())->run(function (FileStation $fs) use ($source): array {
+            $response = (new FileStation())->run(function (FileStation $fs) use ($source): Response {
                 $size = $this->request->getQuery('size');
                 $mtime = $this->request->getQuery('mtime');
-                if ($size === null && $mtime === null) {
-                    // A register link identifies the current file, without a cached directory listing.
+                $thumbnail = $this->request->getHeaderLine('X-CDE-Preview') === 'thumbnail';
+                if ($thumbnail || ($size === null && $mtime === null)) {
+                    // Never use client-supplied metadata to validate a cached thumbnail.
                     [$size, $mtime] = $fs->metadata($source);
                 }
 
-                return [$fs->download($source, (int)$size, (int)$mtime), (int)$size];
+                return $this->attachment(
+                    $source,
+                    (int)$size,
+                    (int)$mtime,
+                    fn() => $fs->download($source, (int)$size, (int)$mtime),
+                );
             });
 
-            (new Journal())->log($id, $code, $this->getCurrentUser()->id, $this->transferAction(), $path);
+            if ($response->getStatusCode() !== 204) {
+                (new Journal())->log($id, $code, $this->getCurrentUser()->id, $this->transferAction(), $path);
+            }
 
-            return $this->attachment($stream, $path, $size);
+            return $response;
         } catch (StorageException $e) {
             $this->Flash->error($e->getMessage());
 

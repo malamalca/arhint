@@ -1,72 +1,50 @@
 <?php
 declare(strict_types=1);
 
-use Cde\Lib\DocumentCatalog;
-use Cde\Lib\DocumentMetadata;
-use Cde\Lib\Issue;
+use Cde\Lib\StageLayout;
 
 /** @var \App\View\AppView $this */
-$types = DocumentMetadata::types();
-$labels = DocumentCatalog::labels();
+$exportFolders = StageLayout::exportFolders($stages[$stage]);
 ?>
 <section class="catalog">
     <?= $this->element('Cde.filters', [
         'id' => $id, 'url' => $url, 'activeDisciplines' => $activeDisciplines,
         'heading' => __d('cde', 'Document register'), 'count' => count($catalog),
     ]) ?>
+    <?php foreach ($scanFailures ?? [] as $failedPath) : ?>
+        <p class="message error"><?= h(__d('cde', 'Skipped unreadable export: {0}', $failedPath)) ?></p>
+    <?php endforeach; ?>
     <?php if (!$catalog) : ?>
         <div class="empty">
             <?= h(__d('cde', 'No matching documents.')) ?>
             <?php if ($canWork && !array_filter($filters)) : ?>
-                <p><?= h(__d('cde', 'Submit a revision from the WIP file menu or Exports. Saving alone creates no revision.')) ?></p>
+                <p>
+                    <?= h(__d(
+                        'cde',
+                        'Stable PDF, IFC, IFCZIP and DWG files in export folders are registered ' .
+                        'automatically. Submit revisions manually.',
+                    )) ?>
+                </p>
                 <?= $this->Html->link(__d('cde', 'Browse WIP'), $url(['tab' => 'documents'])) ?>
             <?php endif; ?>
         </div>
     <?php else : ?>
-        <table>
-            <thead><tr>
-                <th><?= h(__d('cde', 'Document')) ?></th>
-                <th><?= h(__d('cde', 'Responsible designer')) ?></th>
-                <th><?= h(__d('cde', 'State')) ?></th>
-                <th><?= h(__d('cde', 'Purpose')) ?></th>
-            </tr></thead>
-            <tbody>
-            <?php foreach ($catalog as $row) : ?>
-                <?php
-                $meta = $row['metadata'];
-                $revision = $filters['state'] === '' ? $row['revision'] : $row['states'][$filters['state']];
-                $link = ['action' => 'document', $id, $row['doc']->id];
-                $preview = $row['working']
-                    ? ['action' => 'preview', $id, $stage, '?' => ['path' => $row['filename'], 'from' => 'catalog']]
-                    : ['action' => 'review', $id, $revision->id];
-                ?>
-                <tr>
-                    <td>
-                        <?= $this->element('Cde.document_label', [
-                            'meta' => $meta, 'path' => $row['filename'], 'target' => $link,
-                            'attributes' => [$row['discipline'], $types[$meta['document_type']], $meta['location']],
-                            'previewUrl' => $preview,
-                        ]) ?>
-                    </td>
-                    <td><?= h($names[$meta['responsible_id'] ?? ''] ?? '—') ?></td>
-                    <td>
-                        <?= $this->element('Cde.states', ['id' => $id, 'versions' => $row['states']]) ?>
-                    </td>
-                    <td>
-                        <?php if ($revision) : ?>
-                            <?= h(Issue::purpose($revision)) ?>
-                            <small><?= h(Issue::usage($revision)) ?></small>
-                            <small><?= $this->Html->link(sprintf('R%02d', $revision->number) . ' · ' .
-                                __d('cde', 'Open revision'), [
-                                'action' => 'review', $id, $revision->id,
-                            ], ['title' => h(basename($revision->storage_path))]) ?></small>
-                        <?php else : ?>
-                            —
-                        <?php endif; ?>
-                    </td>
-                </tr>
+        <?= $this->element('Cde.document_table', ['id' => $id, 'items' => $catalog, 'tab' => $tab]) ?>
+    <?php endif; ?>
+    <?php if ($canWork) : ?>
+        <?= $this->element('Cde.scan_status') ?>
+    <?php endif; ?>
+    <?php if ($role->managesFiles() && !$readOnly && isset($stages[$stage]['exports']) && $exportFolders) : ?>
+        <details class="export-folders">
+            <summary><?= h(__d('cde', 'Export folders')) ?> (<?= count($exportFolders) ?>)</summary>
+            <?php foreach ($exportFolders as $exportFolder) : ?>
+                <div>
+                    <?= $this->Html->link($exportFolder, $url(['tab' => 'documents', 'folder' => $exportFolder])) ?>
+                    <?= $this->Form->postButton(__d('cde', 'Remove from exports'), [
+                        'action' => 'exportFolder', $id, $stage, '?' => ['from' => 'catalog'],
+                    ], ['data' => ['path' => $exportFolder, 'enabled' => '0']]) ?>
+                </div>
             <?php endforeach; ?>
-            </tbody>
-        </table>
+        </details>
     <?php endif; ?>
 </section>

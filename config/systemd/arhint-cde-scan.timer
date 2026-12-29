@@ -1,0 +1,11 @@
+# Runs arhint-cde-scan.service every minute; see README.md (CDE scheduled tasks).
+
+[Unit]
+Description=Run the ARHINT CDE export scan every minute
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

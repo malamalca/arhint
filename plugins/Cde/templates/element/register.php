@@ -2,19 +2,20 @@
 declare(strict_types=1);
 
 use Cde\Lib\DocumentMetadata;
+use Cde\Lib\FileSort;
 use Cde\Lib\StageLayout;
 
 /** @var \App\View\AppView $this */
 $request = $this->getRequest();
 $q = $request->getQuery('q', '');
 $q = is_string($q) ? trim($q) : '';
-$exportView = $tab === 'exports';
 $trash = $tab === 'trash';
 $flat = $trash || $request->getQuery('all') === '1' || $q !== '' || $tab === 'models';
 $from = $tab === 'documents' && $flat ? 'all' : $tab;
-$rows = $exportView ? $exports : $visible;
+$rows = $visible;
 $isModel = static fn($path) => in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['ifc', 'ifczip'], true);
 foreach ($rows as $path => $item) {
+    $path = $item->path;
     $document = $documents[$path] ?? null;
     $searchable = $path;
     if ($document && $q !== '') {
@@ -28,86 +29,79 @@ foreach ($rows as $path => $item) {
         unset($rows[$path]);
     }
 }
+$sort = new FileSort($request->getQueryParams());
+$sort->apply($rows);
+$sortParams = $sort->params();
+$wipUrl = static fn(array $query) => $url($query + $sortParams);
+$context = array_filter([
+    'folder' => $folder,
+    'all' => $request->getQuery('all') === '1' ? '1' : '',
+    'q' => $q,
+], 'strlen');
+$columns = ['name' => __d('cde', 'Name'), 'date' => __d('cde', 'Date'), 'size' => __d('cde', 'Size')];
 $home = $role->managesFiles() ? '' : $discipline;
 $exportFolders = StageLayout::exportFolders($stages[$stage]);
 $manageExports = $role->managesFiles() && !$readOnly;
 ?>
 <div class="tools file-tools">
-    <?php if ($exportView) : ?>
-        <h2><?= h($tabs['exports']) ?> <small><?= count($rows) ?></small></h2>
-    <?php else : ?>
-        <nav class="views" aria-label="WIP">
-            <?= $this->Html->link(__d('cde', 'Folders'), $url(['tab' => 'documents']), [
-                'aria-current' => !$flat ? 'page' : null,
-            ]) ?>
-            <?= $this->Html->link(__d('cde', 'All files'), $url(['tab' => 'documents', 'all' => 1]), [
-                'aria-current' => $from === 'all' ? 'page' : null,
-            ]) ?>
-            <?= $this->Html->link(__d('cde', 'Models'), $url(['tab' => 'models']), [
-                'aria-current' => $tab === 'models' ? 'page' : null,
-            ]) ?>
-            <?= $this->Html->link(__d('cde', 'Trash'), $url(['tab' => 'trash']), [
-                'aria-current' => $trash ? 'page' : null,
-            ]) ?>
-        </nav>
-    <?php endif; ?>
+    <nav class="views" aria-label="WIP">
+        <?= $this->Html->link(__d('cde', 'Folders'), $wipUrl(['tab' => 'documents']), [
+            'aria-current' => !$flat ? 'page' : null,
+        ]) ?>
+        <?= $this->Html->link(__d('cde', 'All files'), $wipUrl(['tab' => 'documents', 'all' => 1]), [
+            'aria-current' => $from === 'all' ? 'page' : null,
+        ]) ?>
+        <?= $this->Html->link(__d('cde', 'Models'), $wipUrl(['tab' => 'models']), [
+            'aria-current' => $tab === 'models' ? 'page' : null,
+        ]) ?>
+        <?= $this->Html->link(__d('cde', 'Trash'), $wipUrl(['tab' => 'trash']), [
+            'aria-current' => $trash ? 'page' : null,
+        ]) ?>
+    </nav>
     <div class="file-controls">
-        <form id="file-search" role="search" action="<?= $this->Url->build(['action' => 'index', $id]) ?>" method="get" hidden>
+        <form id="file-search" role="search"
+            action="<?= $this->Url->build(['action' => 'index', $id]) ?>" method="get" hidden>
             <input type="hidden" name="stage" value="<?= h($stage) ?>">
             <input type="hidden" name="tab" value="<?= h($tab) ?>">
             <?php if ($tab === 'documents' && $flat) : ?>
                 <input type="hidden" name="all" value="1">
             <?php endif; ?>
+            <?php foreach ($sortParams as $key => $value) : ?>
+                <input type="hidden" name="<?= h($key) ?>" value="<?= h($value) ?>">
+            <?php endforeach; ?>
             <input type="search" name="q" value="<?= h($q) ?>" aria-label="<?= h(__d('cde', 'Search')) ?>"
                 placeholder="<?= h(__d('cde', 'Search')) ?>">
             <button type="submit"><?= h(__d('cde', 'Search')) ?></button>
         </form>
         <button type="button" class="icon lens" aria-controls="file-search" aria-expanded="false"
             aria-label="<?= h(__d('cde', 'Search')) ?>"><svg aria-hidden="true"><use href="#lens"/></svg></button>
-        <?php if (!$exportView && !$trash && !$readOnly) : ?>
-            <button type="button" class="btn" aria-expanded="false" aria-controls="upload">+ <?= h(__d('cde', 'Upload')) ?></button>
+        <?php if (!$trash && !$readOnly) : ?>
+            <button type="button" class="btn" aria-expanded="false" aria-controls="upload">+
+                <?= h(__d('cde', 'Upload')) ?>
+            </button>
         <?php endif; ?>
     </div>
 </div>
 <?php if ($uploadFolder !== null && !$readOnly) : ?>
     <?= $this->element('Cde.upload', compact('id', 'uploadFolder')) ?>
-<?php elseif (!$exportView && !$trash && !$readOnly) : ?>
+<?php elseif (!$trash && !$readOnly) : ?>
     <div id="upload" class="message upload-notice" role="status" hidden tabindex="-1">
         <?= h($folder === '' && !$flat
             ? __d('cde', 'You cannot upload directly to WIP. Open a subfolder first.')
             : __d('cde', 'To upload a file, first open a writable folder in WIP.')) ?>
         <?php if ($flat) : ?>
-            <?= $this->Html->link(__d('cde', 'Folders'), $url(['tab' => 'documents'])) ?>
+            <?= $this->Html->link(__d('cde', 'Folders'), $wipUrl(['tab' => 'documents'])) ?>
         <?php endif; ?>
         <button type="button" class="close-upload" aria-label="<?= h(__d('cde', 'Close')) ?>">×</button>
     </div>
 <?php endif; ?>
-<?php if ($exportView) : ?>
-    <p><?= h(__d('cde', 'Exports include files in selected WIP folders and their subfolders.')) ?>
-        <?php if ($manageExports) : ?>
-            <?= h(__d('cde', 'Use the folder menu in WIP to select export folders.')) ?>
-        <?php endif; ?>
-    </p>
-    <?php if ($manageExports && isset($stages[$stage]['exports']) && $exportFolders) : ?>
-        <details class="export-folders">
-            <summary><?= h(__d('cde', 'Export folders')) ?> (<?= count($exportFolders) ?>)</summary>
-            <?php foreach ($exportFolders as $exportFolder) : ?>
-                <div>
-                    <?= $this->Html->link($exportFolder, $url(['tab' => 'documents', 'folder' => $exportFolder])) ?>
-                    <?= $this->Form->postButton(__d('cde', 'Remove from exports'), [
-                        'action' => 'exportFolder', $id, $stage, '?' => ['from' => 'exports'],
-                    ], ['data' => ['path' => $exportFolder, 'enabled' => '0']]) ?>
-                </div>
-            <?php endforeach; ?>
-        </details>
-    <?php endif; ?>
-<?php elseif (!$flat) : ?>
+<?php if (!$flat) : ?>
     <p>
-        <?= $this->Html->link('WIP' . ($home ? ' / ' . $home : ''), $url([])) ?>
+        <?= $this->Html->link('WIP' . ($home ? ' / ' . $home : ''), $wipUrl([])) ?>
         <?php $part = $home; ?>
         <?php foreach (array_filter(explode('/', substr($folder, strlen($home))), 'strlen') as $name) : ?>
             <?php $part = ltrim($part . '/' . $name, '/'); ?>
-            / <?= $this->Html->link($name, $url(['folder' => $part])) ?>
+            / <?= $this->Html->link($name, $wipUrl(['folder' => $part])) ?>
         <?php endforeach; ?>
         <?php if (in_array($folder, $exportFolders, true)) : ?>
             <span class="export-badge"><?= h(__d('cde', 'Export folder')) ?></span>
@@ -115,13 +109,28 @@ $manageExports = $role->managesFiles() && !$readOnly;
     </p>
 <?php endif; ?>
 <?php if ($q !== '') : ?>
-    <p><?= h($q) ?> · <?= $this->Html->link(__d('cde', 'Clear filters'), $url($tab === 'documents' ? ['all' => 1] : [])) ?></p>
+    <p><?= h($q) ?>
+        · <?= $this->Html->link(__d('cde', 'Clear filters'), $wipUrl($tab === 'documents' ? ['all' => 1] : [])) ?></p>
 <?php endif; ?>
 <table class="working">
     <thead><tr>
-        <th><?= h(__d('cde', 'Document')) ?></th>
-        <th><?= h(__d('cde', 'Modified')) ?></th>
-        <th><?= h(__d('cde', 'Size')) ?></th>
+        <?php foreach ($columns as $key => $label) : ?>
+            <?php
+            $active = $sort->key === $key;
+            $direction = $sort->descending ? 'descending' : 'ascending';
+            $arrow = $active ? ($sort->descending ? '↓' : '↑') : '↕';
+            $next = $sort->next($key);
+            $field = $key === 'date' ? __d('cde', 'Modified') : $label;
+            $title = $next['direction'] === 'asc'
+                ? __d('cde', '{0} – sort ascending', $field)
+                : __d('cde', '{0} – sort descending', $field);
+            ?>
+            <th scope="col"<?= $active ? ' aria-sort="' . $direction . '"' : '' ?>>
+                <a href="<?= $this->Url->build($url($next + $context)) ?>" title="<?= h($title) ?>">
+                    <?= h($label) ?><span aria-hidden="true"><?= $arrow ?></span>
+                </a>
+            </th>
+        <?php endforeach; ?>
         <?php if (!$trash) : ?>
             <th><?= h(__d('cde', 'State')) ?></th>
         <?php endif; ?>
@@ -132,15 +141,12 @@ $manageExports = $role->managesFiles() && !$readOnly;
         $path = (string)$path;
         $marked = $item->is_folder && in_array($path, $exportFolders, true);
         $doc = $documents[$path] ?? null;
-        $last = $exportView && $doc ? ($latest[$doc->id] ?? null) : null;
-        $ready = $exportView && $item->ready && $item->checksum;
-        $same = $ready && $last && $last->checksum === $item->checksum;
-        $target = $item->is_folder ? $url(['folder' => $path]) : [
+        $target = $item->is_folder ? $wipUrl(['folder' => $path]) : [
             'action' => 'preview', $id, $stage,
             '?' => [
                 'path' => $path, 'size' => $item->size, 'mtime' => $item->mtime,
                 'from' => $from, 'q' => $q !== '' ? $q : null,
-            ],
+            ] + $sortParams,
         ];
         $symbol = $item->is_folder ? 'folder' : ($isModel($path) ? 'cube' : 'file');
         ?>
@@ -150,7 +156,7 @@ $manageExports = $role->managesFiles() && !$readOnly;
                     aria-haspopup="dialog" aria-keyshortcuts="Shift+F10">
                     <svg aria-hidden="true"><use href="#<?= $symbol ?>"/></svg>
                     <span><?= h(basename($path)) ?>
-                        <?php if (($flat || $exportView) && dirname($path) !== '.') : ?>
+                        <?php if ($flat && dirname($path) !== '.') : ?>
                             <small><?= h(dirname($path)) ?></small>
                         <?php endif; ?>
                     </span>
@@ -166,7 +172,12 @@ $manageExports = $role->managesFiles() && !$readOnly;
                         ) ?>
                     <?php elseif (!$item->is_folder) : ?>
                         <?= $this->element('Cde.file_actions', compact(
-                            'id', 'path', 'item', 'doc', 'from', 'trash', 'ready', 'same', 'last',
+                            'id',
+                            'path',
+                            'item',
+                            'doc',
+                            'from',
+                            'trash',
                         )) ?>
                     <?php endif; ?>
                 </template>
@@ -177,12 +188,6 @@ $manageExports = $role->managesFiles() && !$readOnly;
                 <td class="state">
                     <?php if ($marked) : ?>
                         <span class="export-badge"><?= h(__d('cde', 'Export folder')) ?></span>
-                    <?php elseif ($exportView) : ?>
-                        <?php if (!$ready) : ?>
-                            <?= h(__d('cde', 'Waiting for stable scan')) ?>
-                        <?php elseif (!$same) : ?>
-                            <?= h($last ? __d('cde', 'Changed') : __d('cde', 'New export')) ?>
-                        <?php endif; ?>
                     <?php elseif ($doc && empty($currentStates[$doc->id])) : ?>
                         <?= $this->Html->link(__d('cde', 'Registered'), [
                             'action' => 'document', $id, $doc->id,
@@ -201,6 +206,3 @@ $manageExports = $role->managesFiles() && !$readOnly;
     </tbody>
 </table>
 <div id="file-actions" popover="auto" role="dialog" aria-label="<?= h(__d('cde', 'File actions')) ?>"></div>
-<?php if ($exportView) : ?>
-    <?= $this->element('Cde.scan_status') ?>
-<?php endif; ?>

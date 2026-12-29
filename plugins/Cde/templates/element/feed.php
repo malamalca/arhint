@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Cde\Lib\Audience;
 use Cde\Lib\Issue;
 use Cde\Lib\Journal;
 
@@ -21,7 +22,10 @@ $labels = Journal::labels();
             <?php $revision = $event->revision; ?>
             <tr>
                 <td>
-                    <?php if ($revision) : ?>
+                    <?php if ($revision && !$audit && Audience::withdrawal($event->action)) : ?>
+                        <?= h($event->path . sprintf(' · R%02d', $revision->number)) ?>
+                        <small><?= h(Issue::usage($revision)) ?></small>
+                    <?php elseif ($revision) : ?>
                         <?= $this->Html->link($event->path . sprintf(' · R%02d', $revision->number), [
                             'action' => 'review', $id, $revision->id,
                         ]) ?>
@@ -33,7 +37,10 @@ $labels = Journal::labels();
                     <?php endif; ?>
                 </td>
                 <td><?= h($labels[$event->action]) ?></td>
-                <td><?= h($names[$event->actor_id] ?? $event->actor_id) ?></td>
+                <td>
+                    <?= h($event->actor_id === Journal::SCANNER
+                        ? 'SimpleCDE' : ($names[$event->actor_id] ?? $event->actor_id)) ?>
+                </td>
                 <td><?= h($event->created->i18nFormat('dd.MM.yyyy HH:mm:ss')) ?></td>
             </tr>
         <?php endforeach; ?>

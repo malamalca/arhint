@@ -14,6 +14,9 @@ final class Journal
 {
     use LocatorAwareTrait;
 
+    // Scheduled scans have no signed-in actor. Never attribute a NAS edit to a project member.
+    public const SCANNER = '00000000-0000-0000-0000-000000000000';
+
     /**
      * @return array<string, string>
      */
@@ -28,11 +31,13 @@ final class Journal
             'relinked' => __d('cde', 'Working file relinked'),
             'submitted' => __d('cde', 'Submitted for review'),
             'download' => __d('cde', 'Download'),
-            'preview' => __d('cde', 'PDF preview'),
+            'thumbnail' => __d('cde', 'Document thumbnail'),
+            'preview' => __d('cde', 'Document preview'),
             'model' => __d('cde', 'IFC preview'),
             'copied' => __d('cde', 'Copied to WIP'),
             'linked' => __d('cde', 'Stage reference added'),
             'acknowledged' => __d('cde', 'Receipt acknowledged'),
+            'mirror_failed' => __d('cde', 'File Station withdrawal not confirmed'),
         ] + Review::labels();
     }
 

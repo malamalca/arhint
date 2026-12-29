@@ -7,10 +7,7 @@ use Cake\Core\Configure;
 use RuntimeException;
 
 /**
- * Thin wrapper around the poppler `pdftotext` command line utility.
- *
- * The executable is read from the `Poppler.pdftotext` configuration key. By default it is just
- * the program name, which is looked up in PATH.
+ * Thin wrapper around the Poppler command line utilities.
  */
 class PopplerTools
 {
@@ -27,6 +24,29 @@ class PopplerTools
     public function getExecutable(): string
     {
         return (string)Configure::read('Poppler.pdftotext', 'pdftotext') ?: 'pdftotext';
+    }
+
+    /**
+     * Render only the first page, preserving its aspect ratio.
+     *
+     * @param resource $stream Seekable PDF, positioned at the start.
+     */
+    public function thumbnail($stream): string
+    {
+        $directory = dirname($this->getExecutable());
+        $default = ($directory === '.' ? '' : $directory . DIRECTORY_SEPARATOR) . 'pdftoppm';
+        $executable = (string)Configure::read('Poppler.pdftoppm', $default);
+        if ($executable === '' || !function_exists('proc_open')) {
+            throw new RuntimeException('PDF thumbnail rendering unavailable.');
+        }
+        $png = $this->run([
+            $executable, '-singlefile', '-f', '1', '-l', '1', '-scale-to', '480', '-png', '-',
+        ], $stream);
+        if (!str_starts_with($png, "\x89PNG\r\n\x1a\n") || !str_ends_with($png, "IEND\xaeB\x60\x82")) {
+            throw new RuntimeException('Invalid PDF thumbnail.');
+        }
+
+        return $png;
     }
 
     /**
@@ -60,16 +80,19 @@ class PopplerTools
      * Run a command without a shell and return its stdout.
      *
      * @param list<string> $command Executable followed by its arguments.
+     * @param resource|null $input Standard input.
      * @return string
      * @throws \RuntimeException When the process cannot be started, times out or exits with an error.
      */
-    protected function run(array $command): string
+    protected function run(array $command, $input = null): string
     {
-        $process = proc_open(
-            $command,
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-        );
+        $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        if ($input !== null) {
+            $descriptors[0] = $input;
+        }
+        // A missing executable can also emit a warning on Windows. Report it via the exception below.
+        // phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
+        $process = @proc_open($command, $descriptors, $pipes);
         if (!is_resource($process)) {
             throw new RuntimeException('Could not start ' . basename($command[0]) . '.');
         }

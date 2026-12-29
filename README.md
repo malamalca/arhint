@@ -84,6 +84,36 @@ It runs as `www-data`; never run `bin/cake hourly` as root, or the lock files in
 service is oneshot, so `bin/deploy.sh` does not restart it; it pauses the timer
 during the deployment, and a run missed meanwhile follows when the timer resumes.
 
+### CDE scheduled tasks
+
+The Cde plugin has three commands for the timers in `config/systemd/`:
+
+| Timer | Runs | Command |
+| --- | --- | --- |
+| `arhint-cde-scan.timer` | every minute | `bin/cake cde scan` indexes the export folders on the Synology |
+| `arhint-cde-notify.timer` | every minute | `bin/cake cde notify` sends the queued workflow e-mails |
+| `arhint-cde-verify.timer` | nightly at 02:30 | `bin/cake cde verify` checks protected copies and releases, read-only |
+
+First set these in `config/app_local.php`: the `Cde` section, the default e-mail
+transport, `App.fromEmail` and `App.fullBaseUrl` (`cde notify` fails without it).
+The services do not see environment variables of php-fpm. Write the values into
+the file, or add an `EnvironmentFile=` to the installed services.
+
+```sh
+sudo install -m 0644 config/systemd/arhint-cde-*.service config/systemd/arhint-cde-*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now arhint-cde-scan.timer arhint-cde-notify.timer arhint-cde-verify.timer
+systemctl list-timers --all 'arhint-*.timer'
+sudo journalctl -u arhint-cde-scan.service -n 50 --no-pager
+```
+
+As with Marketing, adjust the paths, PHP and user in the installed copies first.
+The notify timer sends real e-mails. The verify service ends as failed when it
+finds issues or when no project is linked; its journal lists the issues.
+`bin/deploy.sh` waits for a running job, at most `TIMER_WAIT_SECONDS`, so avoid
+deploying during a long verification. The permission sync runs on the NAS, see
+[its instructions](plugins/Cde/nas/README.md).
+
 ### Marketing campaigns
 
 The Marketing plugin (admins only) sends e-mail campaigns to subscribers chosen

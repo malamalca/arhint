@@ -23,6 +23,28 @@ final class Review
     }
 
     /**
+     * A negative decision or a full withdrawal permits a fresh review of identical content.
+     */
+    public static function canResubmit(EntityInterface $revision, EntityInterface $doc): bool
+    {
+        return $revision->number === $doc->latest &&
+            !in_array($revision->number, [$doc->shared, $doc->published], true) &&
+            ($revision->review_result || self::issued($revision));
+    }
+
+    /**
+     * Return the exact newer authorization the manager must acknowledge.
+     */
+    public function newerPublication(EntityInterface $revision): ?int
+    {
+        $newer = $this->fetchTable('Cde.Revisions')->find()->select(['number'])->where([
+            'document_id' => $revision->document_id, 'number >' => $revision->number, 'published_at IS NOT' => null,
+        ])->orderByDesc('number')->first();
+
+        return $newer?->number;
+    }
+
+    /**
      * Unassigned submissions belong to the coordinators until explicitly delegated.
      */
     public static function mine(EntityInterface $revision, CdeRole $role, string $userId): bool
@@ -57,6 +79,76 @@ final class Review
     }
 
     /**
+     * Only live releases can be carried into another stage.
+     */
+    public static function current(EntityInterface $revision): bool
+    {
+        $doc = $revision->document;
+
+        return in_array($revision->number, [$doc->shared, $doc->published], true);
+    }
+
+    /**
+     * A reviewer may withdraw their own sharing decision. Publication belongs to project managers.
+     */
+    public static function canWithdraw(EntityInterface $revision, string $state, CdeRole $role, string $user): bool
+    {
+        return in_array($state, ['shared', 'published'], true) &&
+            $revision->document->get($state) === $revision->number &&
+            ($role->managesFiles() ||
+                ($state === 'shared' && $role === CdeRole::Reviewer && $revision->shared_by === $user));
+    }
+
+    /**
+     * Clear exactly one live release. Keep its original authorization, receipts and protected snapshot.
+     * Hold the document lock through mirror removal so a newer release cannot be moved by mistake.
+     */
+    public function withdraw(
+        EntityInterface $revision,
+        string $state,
+        string $actor,
+        string $reason,
+        callable $retireMirror,
+    ): bool {
+        $action = match ($state) {
+            'shared' => 'unshared',
+            'published' => 'revoked',
+            default => throw new StorageException(__d('cde', 'Invalid review action.')),
+        };
+        $documents = $this->fetchTable('Cde.Documents');
+
+        // Returning false from a CakePHP transaction would roll back the portal withdrawal.
+        $removed = true;
+        $documents->getConnection()->transactional(function () use (
+            $documents,
+            $revision,
+            $state,
+            $actor,
+            $action,
+            $reason,
+            $retireMirror,
+            &$removed,
+        ): void {
+            $guard = ['id' => $revision->document_id, $state => $revision->number];
+            if (!$documents->updateAll([$state => 0], $guard)) {
+                throw new StorageException(__d('cde', 'Document changed. Reload and try again.'));
+            }
+            $this->update($revision, []);
+            $this->record($revision, $actor, $action, $reason);
+            try {
+                $retireMirror();
+            } catch (StorageException) {
+                // A NAS outage must not leave the drawing authorized on the construction site.
+                (new Journal())->revision($revision->id, $actor, 'mirror_failed');
+
+                $removed = false;
+            }
+        });
+
+        return $removed;
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function labels(): array
@@ -68,6 +160,8 @@ final class Review
             'rejected' => __d('cde', 'Rejected'),
             'shared' => __d('cde', 'Approved for sharing'),
             'published' => __d('cde', 'Publication authorized'),
+            'unshared' => __d('cde', 'Withdrawn from Shared'),
+            'revoked' => __d('cde', 'Publication revoked'),
         ];
     }
 

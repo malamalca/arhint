@@ -18,7 +18,8 @@
 # restarting it would run its job). WORKERS can select a subset or instances.
 #
 # Includes arhint-marketing.timer (every minute) and arhint-hourly.timer
-# (also sends campaigns). Pause all timers before waiting for any job.
+# (also sends campaigns) and arhint-cde-*.timer (scan, notify, verify).
+# Pause all timers before waiting for any job.
 # Leave them paused on failure. Only persistent timers catch up on missed runs.
 #
 # The bin/cake commands run as APP_USER, so cache and queue files keep the

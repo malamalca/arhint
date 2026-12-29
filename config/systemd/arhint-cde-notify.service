@@ -1,0 +1,20 @@
+# E-mails of the CDE workflow: `bin/cake cde notify` sends at most 100 due notifications per run.
+# Started by arhint-cde-notify.timer; see README.md (CDE scheduled tasks).
+#
+# Set WorkingDirectory to the checkout and ExecStart to the PHP of the server.
+# CDE_* variables of php-fpm are not visible here: put the values in config/app_local.php.
+
+[Unit]
+Description=ARHINT CDE notification delivery
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The owner of the web server, so cache and logs keep one owner.
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/arhint
+ExecStart=/usr/bin/php bin/cake.php cde notify
+TimeoutStartSec=900
+Nice=10

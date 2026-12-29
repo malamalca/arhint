@@ -1,13 +1,18 @@
 <?php
 declare(strict_types=1);
 
+use Cde\Lib\StageLayout;
 use Projects\Lib\CdeRole;
 
 /** @var \App\View\AppView $this */
-$templates = array_replace(CdeRole::stages(), array_map(fn($stage) => $stage['folder'], $stages));
-$disciplines = CdeRole::disciplines($stages);
+$saved = $stages + ($space->disabled_stages ?? []);
+$templates = array_replace(CdeRole::stages(), array_map(fn($stage) => $stage['folder'], $saved));
+$disciplines = CdeRole::disciplines($saved);
 ?>
-<h1><?= h($space ? __d('cde', 'Stages and disciplines') : __d('cde', 'Link a project folder in Synology File Station')) ?></h1>
+<h1>
+    <?= h($space
+        ? __d('cde', 'Stages and disciplines') : __d('cde', 'Link a project folder in Synology File Station')) ?>
+</h1>
 <?php if ($setupError !== null) : ?>
     <p class="message error" role="alert"><?= h($setupError) ?></p>
     <code><?= h('Cde.roots.' . $project->owner_id) ?><?= $root ? ' → ' . h($root) : '' ?></code>
@@ -22,25 +27,39 @@ $disciplines = CdeRole::disciplines($stages);
             'empty' => true, 'required' => true, 'id' => 'folder',
         ]) ?>
     <?php endif; ?>
-    <p><?= h(__d('cde', 'Select the disciplines for each stage. Deselecting a stage or discipline removes only its empty standard folders. Files and custom folders stay on the NAS.')) ?></p>
+    <p>
+        <?= h(__d(
+            'cde',
+            'Select the disciplines for each stage. Deselecting a stage or discipline removes only its empty ' .
+            'standard folders. Files and custom folders stay on the NAS.',
+        )) ?>
+    </p>
+    <p>
+        <?= h(__d('cde', 'Disabled stages retain their settings. Complete a stage with current releases instead.')) ?>
+    </p>
+    <?= $this->Form->control('independent_review', [
+        'type' => 'checkbox', 'checked' => (bool)($space->independent_review ?? false),
+        'label' => __d('cde', 'Require someone other than the submitter to approve sharing and publication'),
+    ]) ?>
     <div class="stage-list">
         <?php foreach ($templates as $code => $folder) : ?>
             <fieldset class="stage-row">
                 <legend>
                     <label>
                         <?= $this->Form->checkbox('stages.' . $code, [
-                            'value' => $code, 'checked' => $space ? isset($stages[$code]) : !in_array($code, ['IDZ', 'IDP', 'PZR'], true),
+                            'value' => $code,
+                            'checked' => $space ? isset($stages[$code]) : !in_array($code, ['IDZ', 'IDP', 'PZR'], true),
                         ]) ?>
                         <?= h($folder) ?>
                     </label>
                 </legend>
                 <?= $this->Form->control('status.' . $code, [
-                    'options' => \Cde\Lib\StageLayout::statuses(), 'default' => $stages[$code]['status'] ?? 'active',
+                    'options' => StageLayout::statuses(), 'default' => $saved[$code]['status'] ?? 'active',
                     'label' => __d('cde', 'Stage status'),
                 ]) ?>
                 <div class="discipline-list" data-stage="<?= h($code) ?>">
                     <?= $this->Form->multiCheckbox('disciplines.' . $code, array_combine($disciplines, $disciplines), [
-                        'val' => $stages[$code]['disciplines'] ?? CdeRole::disciplines(),
+                        'val' => $saved[$code]['disciplines'] ?? CdeRole::disciplines(),
                     ]) ?>
                     <details class="add-discipline">
                         <summary>+ <?= h(__d('cde', 'Add discipline')) ?></summary>
@@ -50,7 +69,13 @@ $disciplines = CdeRole::disciplines($stages);
                             'data-invalid' => __d('cde', 'Enter a valid discipline code.'),
                         ]) ?>
                         <button type="button" hidden><?= h(__d('cde', 'Add discipline')) ?></button>
-                        <p><?= h(__d('cde', 'Start with a letter. Use A–Z, digits, underscores or hyphens. Save the project settings to create the folders.')) ?></p>
+                        <p>
+                            <?= h(__d(
+                                'cde',
+                                'Start with a letter. Use A–Z, digits, underscores or hyphens. Save the ' .
+                                'project settings to create the folders.',
+                            )) ?>
+                        </p>
                     </details>
                 </div>
             </fieldset>
@@ -58,7 +83,13 @@ $disciplines = CdeRole::disciplines($stages);
     </div>
     <p><?= h(__d('cde', 'Automatic project folders')) ?> · 00_PROJECT · 04_CONSTRUCTION · 06_HANDOVER</p>
     <?php if (!$space) : ?>
-        <p><?= h(__d('cde', 'Creates WIP, Shared and Published folders for each stage and project-wide revision storage. Existing files are kept.')) ?></p>
+        <p>
+            <?= h(__d(
+                'cde',
+                'Creates WIP, Shared and Published folders for each stage and project-wide revision storage. ' .
+                'Existing files are kept.',
+            )) ?>
+        </p>
     <?php endif; ?>
     <?= $this->Form->button($space ? __d('cde', 'Save changes') : __d('cde', 'Link and create folders')) ?>
     <?= $this->Form->end() ?>
@@ -66,4 +97,6 @@ $disciplines = CdeRole::disciplines($stages);
     <p><?= h(__d('cde', 'No available project folders.')) ?></p>
     <code><?= h($root) ?></code>
 <?php endif; ?>
-<?= $this->Html->link(__d('cde', 'Back to documents'), ['action' => 'index', $project->id, '?' => ['stage' => $stage]]) ?>
+<?= $this->Html->link(__d('cde', 'Back to documents'), [
+    'action' => 'index', $project->id, '?' => ['stage' => $stage],
+]) ?>

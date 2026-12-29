@@ -28,7 +28,7 @@ final class DocumentCatalog
             if ($revision->review_result) {
                 $states[] = $revision->review_result;
             }
-            if ($revision->number < $doc->latest) {
+            if ($revision->number < $doc->latest || Review::issued($revision)) {
                 $states[] = 'archive';
             }
         }
@@ -42,22 +42,54 @@ final class DocumentCatalog
     public static function labels(): array
     {
         return [
-            'wip' => 'WIP', 'review' => __d('cde', 'In review'), 'shared' => __d('cde', 'Shared'),
+            'wip' => __d('cde', 'In preparation'), 'changed' => __d('cde', 'Changed'),
+            'review' => __d('cde', 'In review'), 'shared' => __d('cde', 'Shared'),
+            'published' => __d('cde', 'Published'), 'missing' => __d('cde', 'Working file missing'),
             'returned' => __d('cde', 'Returned for correction'), 'rejected' => __d('cde', 'Rejected'),
-            'published' => __d('cde', 'Published'), 'archive' => __d('cde', 'Archived'),
+            'archive' => __d('cde', 'Archived'),
         ];
+    }
+
+    /**
+     * Flag collisions before the first submission reserves a case-insensitive release path.
+     */
+    public static function conflicts(array $documents, array $layout): array
+    {
+        $targets = [];
+        $conflicts = [];
+        foreach ($documents as $doc) {
+            $key = mb_strtolower(Workflow::destination($doc, $layout));
+            if (isset($targets[$key])) {
+                $other = $targets[$key];
+                if (!$other->latest) {
+                    $conflicts[$other->id] = $doc->path;
+                }
+                if (!$doc->latest) {
+                    $conflicts[$doc->id] = $other->path;
+                }
+            }
+            $targets[$key] = $doc;
+        }
+
+        return $conflicts;
     }
 
     /**
      * One row per UUID. For read-only users base the row on the newest visible snapshot.
      */
-    public static function rows(array $documents, array $history, array $stage, string $state): array
-    {
+    public static function rows(
+        array $documents,
+        array $history,
+        array $stage,
+        string $state,
+        array $exports,
+        bool $scanned,
+    ): array {
         $rows = [];
         foreach ($documents as $doc) {
             $rows[$doc->id] = [
                 'doc' => $doc, 'metadata' => DocumentMetadata::current($doc), 'working' => true,
-                'states' => ['wip' => null], 'revision' => null,
+                'states' => [], 'revision' => null,
             ];
         }
         foreach ($history as $revision) {
@@ -69,6 +101,20 @@ final class DocumentCatalog
             self::addRevision($rows[$doc->id], $revision);
         }
         foreach ($rows as &$row) {
+            if ($row['working']) {
+                $doc = $row['doc'];
+                $entry = $exports[$doc->path] ?? null;
+                if (!$entry && $scanned && Register::isExport($doc->path, $stage)) {
+                    $row['states']['missing'] = null;
+                } elseif (!$doc->latest) {
+                    $row['states']['wip'] = null;
+                } elseif (
+                    $entry?->ready && $entry->checksum && $row['revision']?->number === $doc->latest &&
+                    $entry->checksum !== $row['revision']->checksum
+                ) {
+                    $row['states']['changed'] = null;
+                }
+            }
             if ($state !== '' && isset($row['states'][$state])) {
                 $row['metadata'] = DocumentMetadata::submitted($row['states'][$state]);
                 $row['working'] = false;
@@ -101,18 +147,15 @@ final class DocumentCatalog
     }
 
     /**
-     * Apply the register filters to each visible snapshot without grouping versions by document.
+     * Keep each readable snapshot as a separate row with its submitted metadata.
      */
-    public static function filterRevisions(array $revisions, array $stage, array $filters, array $names): array
+    public static function revisionRows(array $revisions, array $stage): array
     {
-        if (!array_diff($filters, [''])) {
-            return $revisions;
-        }
         $rows = [];
         foreach ($revisions as $revision) {
             $doc = $revision->document;
             $rows[] = [
-                'doc' => $doc, 'revision' => $revision,
+                'doc' => $doc, 'revision' => $revision, 'working' => false,
                 'metadata' => DocumentMetadata::submitted($revision),
                 'states' => array_fill_keys(self::states($revision), $revision),
                 'discipline' => DocumentMetadata::discipline($doc->path, $stage),
@@ -120,7 +163,7 @@ final class DocumentCatalog
             ];
         }
 
-        return array_column(self::filter($rows, $filters, $names), 'revision');
+        return $rows;
     }
 
     /**
@@ -140,7 +183,7 @@ final class DocumentCatalog
             ) {
                 return false;
             }
-            $revision = $state === '' ? $row['revision'] : $row['states'][$state];
+            $revision = $row['states'][$state] ?? $row['revision'];
             if (($filters['purpose'] ?? '') !== '' && $filters['purpose'] !== ($revision->purpose_code ?? null)) {
                 return false;
             }

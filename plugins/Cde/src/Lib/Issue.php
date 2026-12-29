@@ -54,7 +54,7 @@ final class Issue
      */
     public static function purpose(EntityInterface $revision): string
     {
-        return self::options($revision->document->stage)[$revision->purpose_code] ?? $revision->purpose;
+        return self::options($revision->document->stage)[$revision->purpose_code ?? ''] ?? $revision->purpose;
     }
 
     /**
@@ -106,7 +106,7 @@ final class Issue
             if (self::construction($revision)) {
                 return __d('cde', 'Authorized for construction');
             }
-            $use = self::options($doc->stage)[$revision->suitability] ?? null;
+            $use = self::options($doc->stage)[$revision->suitability ?? ''] ?? null;
 
             return $use && $revision->suitability !== 'construction'
                 ? __d('cde', '{0} only. Not for construction.', $use)

@@ -9,6 +9,7 @@ use Cake\I18n\DateTime;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Projects\Model\Entity\Project;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
  * Browse working files live. Only export deliverables have a persistent scan index.
@@ -73,19 +74,20 @@ final class Register
         array $codes,
         ?array $selection = null,
         array $statuses = [],
+        bool $independent = false,
     ): void {
         $spaces = $this->fetchTable('Cde.Spaces');
         $stages = StageLayout::select([], $codes, $selection, $statuses);
         if ($spaces->exists(['project_id' => $projectId]) || !in_array($folder, $this->choices(), true)) {
             throw new StorageException(__d('cde', 'Choose an available folder and at least one stage.'));
         }
-        $this->attach($projectId, $folder, $stages);
+        $this->attach($projectId, $folder, $stages, $independent);
     }
 
     /**
      * Both new and manually linked folders use the same project layout.
      */
-    private function attach(string $projectId, string $folder, array $stages): void
+    private function attach(string $projectId, string $folder, array $stages, bool $independent = false): void
     {
         $spaces = $this->fetchTable('Cde.Spaces');
         $space = $spaces->newEmptyEntity();
@@ -93,6 +95,7 @@ final class Register
         $space->folder = $folder;
         $space->location_key = $this->location->key($folder);
         $space->stages = $stages;
+        $space->independent_review = $independent;
         $this->station->provision($this->location->project($space), $stages);
         $spaces->saveOrFail($space);
     }
@@ -100,17 +103,38 @@ final class Register
     /**
      * Provision additions before activating them. Invalidate any scan using the previous layout.
      */
-    public function updateStages(EntityInterface $space, array $codes, array $selection, array $statuses = []): void
-    {
+    public function updateStages(
+        EntityInterface $space,
+        array $codes,
+        array $selection,
+        array $statuses = [],
+        ?bool $independent = null,
+    ): void {
         $current = StageLayout::read($space->stages);
-        $stages = StageLayout::select($current, $codes, $selection, $statuses);
-        if ($current === $stages) {
+        $disabled = StageLayout::read($space->disabled_stages ?? []);
+        $restored = array_intersect_key($disabled, array_flip(array_filter($codes, 'is_string')));
+        $stages = StageLayout::select($current + $restored, $codes, $selection, $statuses);
+        $independent ??= (bool)$space->independent_review;
+        if ($current === $stages && $independent === (bool)$space->independent_review) {
             return;
         }
         $project = $this->location->project($space);
+        $removed = array_diff_key($current, $stages);
+        if (
+            $removed && $this->fetchTable('Cde.Documents')->exists([
+            'project_id' => $space->project_id, 'stage IN' => array_keys($removed),
+            'OR' => ['shared >' => 0, 'published >' => 0],
+            ])
+        ) {
+            throw new StorageException(__d('cde', 'A stage has current releases. Set it to Completed instead.'));
+        }
         $this->station->provision($project, $stages, $current);
         $updated = $this->fetchTable('Cde.Spaces')->updateAll(
-            ['stages' => $stages, 'generation' => $space->generation + 1],
+            [
+                'stages' => $stages, 'generation' => $space->generation + 1,
+                'disabled_stages' => array_diff_key($removed + $disabled, $stages),
+                'independent_review' => $independent,
+            ],
             ['project_id' => $space->project_id, 'generation' => $space->generation],
         );
         if (!$updated) {
@@ -177,7 +201,7 @@ final class Register
         }
         $stages[$code]['exports'] = array_values(array_unique($folders));
         $updated = $this->fetchTable('Cde.Spaces')->updateAll(
-            ['stages' => $stages, 'generation' => $space->generation + 1],
+            ['stages' => $stages, 'generation' => $space->generation + 1, 'scanned' => null],
             ['project_id' => $space->project_id, 'generation' => $space->generation],
         );
         if (!$updated) {
@@ -202,7 +226,6 @@ final class Register
     {
         $items = [];
         $this->walk($items, $root, $stage, $folder, $recursive);
-        ksort($items, SORT_NATURAL | SORT_FLAG_CASE);
 
         return $items;
     }
@@ -259,6 +282,7 @@ final class Register
                 }
                 throw $e;
             }
+            uasort($items, static fn($a, $b) => strnatcasecmp($a->path, $b->path));
             foreach ($items as $item) {
                 if ($item->is_folder) {
                     $this->walk($items, $root, $stage, $item->path, true);
@@ -273,8 +297,44 @@ final class Register
     }
 
     /**
-     * Hash newly stable exports before committing the index. Scanning never registers
-     * documents, creates revisions or writes any files on the NAS.
+     * Match only within the same stage, working discipline and file format.
+     * The checksum is a hint, never permission to reassign an ID automatically.
+     */
+    public static function matchKey(string $stage, array $layout, string $path, string $checksum): string
+    {
+        return implode('/', [
+            $stage, DocumentMetadata::discipline($path, $layout),
+            strtolower(pathinfo($path, PATHINFO_EXTENSION)), $checksum,
+        ]);
+    }
+
+    /**
+     * Find missing exports whose latest snapshot could be the new file.
+     */
+    private function missingExports(array $project, array $stages): array
+    {
+        $missing = [];
+        $query = $this->fetchTable('Cde.Documents')->find()
+            ->select(['Documents.stage', 'Documents.path', 'checksum' => 'Latest.checksum'])
+            ->innerJoin(['Latest' => 'cde_revisions'], [
+                'Latest.document_id = Documents.id', 'Latest.number = Documents.latest',
+            ])
+            ->leftJoin(['Indexed' => 'cde_entries'], [
+                'Indexed.project_id = Documents.project_id', 'Indexed.path_key = Documents.path_key',
+            ])->where(['Documents.project_id' => $project['project_id'], 'Indexed.id IS' => null]);
+        foreach ($query as $doc) {
+            $layout = $stages[$doc->stage] ?? null;
+            if ($layout && self::isExport($doc->path, $layout) && StageLayout::allows($layout, $doc->path, false)) {
+                $missing[self::matchKey($doc->stage, $layout, $doc->path, $doc->checksum)] = true;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Register stable deliverables in the same transaction as the scan index.
+     * Only an explicit submission may create a revision or write to the NAS.
      */
     public function scan(EntityInterface $space, int $now, bool $verifyAll = false): int
     {
@@ -285,7 +345,8 @@ final class Register
         $previous = $entries->find()->where($project)->all()->indexBy('path_key')->toArray();
         $wait = max(1, (int)Configure::read('Cde.stableSeconds', 60));
         $changes = [];
-        $count = 0;
+        $candidates = [];
+        $count = $outages = 0;
         $stages = StageLayout::read($space->stages);
         foreach ($stages as $code => $stage) {
             $wip = $root . '/' . $stage['folder'] . '/01_WIP';
@@ -301,15 +362,34 @@ final class Register
                     $entry->checksum = null;
                 }
                 $entry->patch($project + ['stage' => $code, 'path_key' => $key] + (array)$item);
-                $entry->ready = max($entry->observed, $entry->mtime) <= $now - $wait;
-                if ($entry->ready) {
-                    if ($verifyAll || !$entry->checksum) {
+                // Observe unchanged size and mtime for a full local interval even if the NAS clock is ahead.
+                $entry->ready = $entry->observed <= $now - $wait;
+                $entry->read_failed = false;
+                if ($entry->ready && ($verifyAll || !$entry->checksum)) {
+                    try {
                         $stream = $this->station->download($wip . '/' . $item->path, $item->size, $item->mtime);
                         try {
                             $entry->checksum = FileStation::checksum($stream, $item->size);
                         } finally {
                             fclose($stream);
                         }
+                        $outages = 0;
+                    } catch (StorageException | ExceptionInterface $e) {
+                        // A refused file is skipped. Repeated connection failures mean the NAS is down:
+                        // keep the previous index instead of waiting for a timeout on every export.
+                        $outages = $e instanceof TransportExceptionInterface ? $outages + 1 : 0;
+                        if ($outages >= 3) {
+                            throw $e;
+                        }
+                        $entry->checksum = null;
+                        $entry->ready = false;
+                        $entry->read_failed = true;
+                    }
+                }
+                if ($entry->ready) {
+                    $extension = strtolower(pathinfo($item->path, PATHINFO_EXTENSION));
+                    if (StageLayout::active($stage) && in_array($extension, ['pdf', 'ifc', 'ifczip', 'dwg'], true)) {
+                        $candidates[$key] = $entry;
                     }
                     $count++;
                 }
@@ -324,11 +404,13 @@ final class Register
             $entries,
             $project,
             $changes,
+            $candidates,
+            $root,
             $previous,
             $stages,
         ): void {
             $changed = $spaces->updateAll(
-                ['generation' => $space->generation + 1, 'scanned' => DateTime::now()] +
+                ['generation' => $space->generation + 1, 'scanned' => DateTime::now(), 'scan_requested' => false] +
                     ($stages === $space->stages ? [] : ['stages' => $stages]),
                 $project + ['generation' => $space->generation, 'location_key' => $space->location_key],
             );
@@ -340,6 +422,22 @@ final class Register
             }
             foreach (array_chunk(array_keys($previous), 500) as $keys) {
                 $entries->deleteAll($project + ['path_key IN' => $keys]);
+            }
+            if ($candidates) {
+                // Include stable exports indexed before automatic registration was introduced.
+                $documents = $this->fetchTable('Cde.Documents');
+                foreach ($documents->find()->select(['path_key'])->where($project) as $document) {
+                    unset($candidates[$document->path_key]);
+                }
+                $missing = $candidates ? $this->missingExports($project, $stages) : [];
+                $workflow = new Workflow($this->station, $root);
+                foreach ($candidates as $entry) {
+                    $key = self::matchKey($entry->stage, $stages[$entry->stage], $entry->path, $entry->checksum);
+                    if (isset($missing[$key])) {
+                        continue;
+                    }
+                    $workflow->register($entry->project_id, $entry->stage, $entry->path, Journal::SCANNER);
+                }
             }
         });
 

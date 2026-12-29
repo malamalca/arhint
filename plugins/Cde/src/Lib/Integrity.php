@@ -5,6 +5,7 @@ namespace Cde\Lib;
 
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\Locator\LocatorAwareTrait;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 
 /**
  * Read-only reconciliation. Never replace a file or infer a new authorization from a NAS listing.
@@ -16,6 +17,17 @@ final class Integrity
     private array $issues = [];
     private int $count = 0;
     private int $checked = 0;
+    private int $httpFailures = 0;
+
+    /**
+     * Stop after three consecutive HTTP failures to bound time spent on an outage.
+     */
+    private function httpFailure(ExceptionInterface $error): void
+    {
+        if (++$this->httpFailures >= 3) {
+            throw new StorageException(__d('cde', 'Check incomplete'), 0, $error);
+        }
+    }
 
     /**
      * Cap the persisted examples, keeping the total count.
@@ -41,7 +53,7 @@ final class Integrity
         try {
             foreach ($fs->listing($root . '/' . $path) as $entry) {
                 $name = $path . '/' . $entry['name'];
-                if ($name === '_CDE_STORAGE/_TRASH' && $entry['isdir']) {
+                if ($entry['isdir'] && in_array($name, ['_CDE_STORAGE/_TRASH', '_CDE_STORAGE/_WITHDRAWN'], true)) {
                     continue;
                 }
                 if ($entry['isdir']) {
@@ -50,7 +62,15 @@ final class Integrity
                     $this->problem('unregistered', $name);
                 }
             }
-        } catch (StorageException) {
+            $this->httpFailures = 0;
+        } catch (ExceptionInterface $error) {
+            $this->problem('incomplete', $path);
+            $this->httpFailure($error);
+        } catch (StorageException $error) {
+            if ($this->httpFailures >= 3) {
+                throw $error;
+            }
+            $this->httpFailures = 0;
             $this->problem('incomplete', $path);
         }
     }
@@ -127,7 +147,12 @@ final class Integrity
                 } finally {
                     fclose($stream);
                 }
+                $this->httpFailures = 0;
+            } catch (ExceptionInterface $error) {
+                $this->problem('unreadable', $path);
+                $this->httpFailure($error);
             } catch (StorageException) {
+                $this->httpFailures = 0;
                 $this->problem('unreadable', $path);
             }
         }
@@ -142,7 +167,7 @@ final class Integrity
     public function run(EntityInterface $space): array
     {
         $this->issues = [];
-        $this->checked = $this->count = 0;
+        $this->checked = $this->count = $this->httpFailures = 0;
         try {
             $root = (new Location($space->project->owner_id))->project($space);
             (new FileStation())->run(fn(FileStation $fs) => $this->inspect($fs, $space, $root));

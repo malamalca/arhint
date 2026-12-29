@@ -1,0 +1,21 @@
+# Read-only check of protected copies and release mirrors: `bin/cake cde verify` for all linked projects.
+# Fails when it finds issues or when no project is linked; the journal lists the issues.
+# Started by arhint-cde-verify.timer; see README.md (CDE scheduled tasks).
+#
+# Set WorkingDirectory to the checkout and ExecStart to the PHP of the server.
+# CDE_* variables of php-fpm are not visible here: put the values in config/app_local.php.
+
+[Unit]
+Description=ARHINT CDE integrity check
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The owner of the web server, so cache and logs keep one owner.
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/arhint
+ExecStart=/usr/bin/php bin/cake.php cde verify
+TimeoutStartSec=14400
+Nice=10

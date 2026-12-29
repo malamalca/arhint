@@ -155,6 +155,21 @@ class AgentTests(unittest.TestCase):
         self.assertEqual('error', self.sync()[self.pid]['mode'])
         self.assertFalse(self.dsm.changes)
 
+    def test_disallowed_stage_does_not_prevent_other_revocations(self):
+        self.sync()
+        path = '04_NEW/01_WIP/STR'
+        self.project['groups'] = {self.group_name(path): dict(path=path, accounts=[self.a])}
+        self.assertEqual('error', self.sync()[self.pid]['mode'])
+        self.assertFalse(self.dsm.groups[self.name][1])
+        self.assertNotIn(self.group_name(path), self.dsm.groups)
+
+    def test_missing_retired_group_does_not_block_removals(self):
+        self.sync()
+        self.plan['projects'] = []
+        self.sync()
+        del self.dsm.groups[self.name]
+        self.assertEqual({}, self.sync())
+
     def test_bad_scope_or_path_has_no_side_effects(self):
         for path in ('03_PZI/01_WIP/..', '03_PZI/02_SHARED/STR', '../01_WIP/STR', '03_PZI/01_WIP/STR/x'):
             self.project['groups'] = {self.group_name(path): dict(path=path, accounts=[self.a])}

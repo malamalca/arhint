@@ -38,7 +38,8 @@ class ScanCommand extends Command
      */
     public function execute(Arguments $args, ConsoleIo $io): int
     {
-        $query = $this->fetchTable('Cde.Spaces')->find()->contain(['Projects']);
+        $query = $this->fetchTable('Cde.Spaces')->find()->contain(['Projects'])
+            ->where(['Projects.active' => true]);
         if ($args->getArgument('project')) {
             $query->where(['Spaces.project_id' => $args->getArgument('project')]);
         }
@@ -49,8 +50,9 @@ class ScanCommand extends Command
             }
             try {
                 $location = new Location($space->project->owner_id);
+                $full = (bool)$space->scan_requested;
                 $count = (new FileStation())->run(
-                    fn(FileStation $fs): int => (new Register($fs, $location))->scan($space, time()),
+                    fn(FileStation $fs): int => (new Register($fs, $location))->scan($space, time(), $full),
                 );
                 $io->out($space->project_id . ': ' . $count . ' stable exports');
             } catch (Throwable $e) {

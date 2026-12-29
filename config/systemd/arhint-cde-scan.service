@@ -1,0 +1,20 @@
+# Indexing of the export folders on the Synology: `bin/cake cde scan` for all linked projects.
+# Started by arhint-cde-scan.timer; see README.md (CDE scheduled tasks).
+#
+# Set WorkingDirectory to the checkout and ExecStart to the PHP of the server.
+# CDE_* variables of php-fpm are not visible here: put the values in config/app_local.php.
+
+[Unit]
+Description=ARHINT CDE export scan
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The owner of the web server, so cache and logs keep one owner.
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/arhint
+ExecStart=/usr/bin/php bin/cake.php cde scan
+TimeoutStartSec=3600
+Nice=10

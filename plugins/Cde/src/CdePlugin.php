@@ -6,7 +6,9 @@ namespace Cde;
 use Cake\Core\BasePlugin;
 use Cake\Core\Configure;
 use Cake\Core\PluginApplicationInterface;
+use Cake\Event\EventManagerInterface;
 use Cake\Routing\RouteBuilder;
+use Cde\Event\CdeMcpEvents;
 
 class CdePlugin extends BasePlugin
 {
@@ -26,6 +28,16 @@ class CdePlugin extends BasePlugin
             'maxUploadBytes' => 256 * 1024 * 1024,
             'extensions' => ['pdf', 'ifc', 'ifczip', 'dwg', 'dxf', 'bcf', 'bcfzip', 'xlsx', 'docx', 'png', 'jpg'],
         ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function events(EventManagerInterface $eventManager): EventManagerInterface
+    {
+        $eventManager->on(new CdeMcpEvents());
+
+        return $eventManager;
     }
 
     /**

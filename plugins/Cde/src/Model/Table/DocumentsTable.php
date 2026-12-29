@@ -4,12 +4,16 @@ declare(strict_types=1);
 namespace Cde\Model\Table;
 
 use Cake\Datasource\EntityInterface;
+use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\ORM\Table;
+use Cde\Lib\Journal;
 use Cde\Lib\StorageException;
 use Cde\Lib\Workflow;
 
 class DocumentsTable extends Table
 {
+    use LocatorAwareTrait;
+
     /**
      * @inheritDoc
      */
@@ -29,8 +33,20 @@ class DocumentsTable extends Table
     {
         if ($path !== $doc->path) {
             $key = hash('sha256', $doc->stage . '/' . $path);
-            if ($this->exists(['project_id' => $doc->project_id, 'path_key' => $key])) {
-                throw new StorageException(__d('cde', 'This file already has a document ID.'));
+            $occupied = $this->find()->where(['project_id' => $doc->project_id, 'path_key' => $key])->first();
+            if ($occupied) {
+                // Only discard an untouched scanner placeholder in the caller's relink transaction.
+                $guard = ['id' => $occupied->id, 'path_key' => $key, 'latest' => 0, 'edit_version' => 0];
+                if (
+                    !$this->getConnection()->inTransaction() || $occupied->origin_revision_id ||
+                    !$this->fetchTable('Cde.ActivityLogs')->exists([
+                        'document_id' => $occupied->id, 'actor_id' => Journal::SCANNER, 'action' => 'registered',
+                    ]) ||
+                    $this->exists(['source_document_id' => $occupied->id]) ||
+                    !$this->deleteAll($guard)
+                ) {
+                    throw new StorageException(__d('cde', 'This file already has a document ID.'));
+                }
             }
             $metadata['path'] = $path;
             $metadata['path_key'] = $key;

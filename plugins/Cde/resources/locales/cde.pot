@@ -129,6 +129,9 @@ msgstr ""
 msgid "Project settings"
 msgstr ""
 
+msgid "Switch project"
+msgstr ""
+
 msgid "Select stages in the project settings."
 msgstr ""
 
@@ -429,7 +432,10 @@ msgstr ""
 msgid "This revision cannot be released."
 msgstr ""
 
-msgid "Exports"
+msgid "In preparation"
+msgstr ""
+
+msgid "Working file missing"
 msgstr ""
 
 msgid "Archive"
@@ -471,7 +477,7 @@ msgstr ""
 msgid "Folder not found."
 msgstr ""
 
-msgid "Export folder added. Files will appear after the next scan."
+msgid "Export folder added. Stable files will appear in the register."
 msgstr ""
 
 msgid "Export folder removed. Files and revisions are unchanged."
@@ -633,6 +639,9 @@ msgstr ""
 msgid "All disciplines"
 msgstr ""
 
+msgid "No discipline"
+msgstr ""
+
 msgid "Discipline"
 msgstr ""
 
@@ -705,6 +714,12 @@ msgstr ""
 msgid "Working copy. This file may change."
 msgstr ""
 
+msgid "Working copy"
+msgstr ""
+
+msgid "Content matches revision {0} ({1})."
+msgstr ""
+
 msgid "Superseded revision. Do not use for current work."
 msgstr ""
 
@@ -742,6 +757,12 @@ msgid "Review history"
 msgstr ""
 
 msgid "Open revision"
+msgstr ""
+
+msgid "Open working copy"
+msgstr ""
+
+msgid "State and revision"
 msgstr ""
 
 msgid "Cannot display this PDF. Refresh the list or download the file."
@@ -1005,6 +1026,9 @@ msgstr ""
 msgid "Drawing verification"
 msgstr ""
 
+msgid "Check revision"
+msgstr ""
+
 msgid "Printed revision"
 msgstr ""
 
@@ -1026,7 +1050,7 @@ msgstr ""
 msgid "Stage references"
 msgstr ""
 
-msgid "Submit a revision from the WIP file menu or Exports. Saving alone creates no revision."
+msgid "Stable PDF, IFC, IFCZIP and DWG files in export folders are registered automatically. Submit revisions manually."
 msgstr ""
 
 msgid "Download QR code"
@@ -1047,7 +1071,79 @@ msgstr ""
 msgid "Loading geometry…"
 msgstr ""
 
-msgid "Fit all"
+msgid "Measure"
+msgstr ""
+
+msgid "Distance"
+msgstr ""
+
+msgid "Area"
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Finish"
+msgstr ""
+
+msgid "Clear"
+msgstr ""
+
+msgid "Pick two points. Esc exits."
+msgstr ""
+
+msgid "Pick corners in order. Click the first point to finish. Esc exits."
+msgstr ""
+
+msgid "Use points on one plane and avoid crossing edges."
+msgstr ""
+
+msgid "Orbit"
+msgstr ""
+
+msgid "Default view"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+msgid "Show edges"
+msgstr ""
+
+msgid "Translucent"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Reverse direction"
+msgstr ""
+
+msgid "Walk"
+msgstr ""
+
+msgid "R · Stand 1.65 m above the floor"
+msgstr ""
+
+msgid "Move up"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "Left"
+msgstr ""
+
+msgid "Right"
+msgstr ""
+
+msgid "Forward"
+msgstr ""
+
+msgid "Backward"
+msgstr ""
+
+msgid "Drag to look around. Walk with WASD or arrows. Q raises the view, E lowers it. Click a floor to relocate. Esc exits."
 msgstr ""
 
 msgid "Section"
@@ -1132,4 +1228,106 @@ msgid "File details"
 msgstr ""
 
 msgid "Edit details"
+msgstr ""
+
+msgid "Withdraw from Shared"
+msgstr ""
+
+msgid "Revoke publication"
+msgstr ""
+
+msgid "Reason for revocation"
+msgstr ""
+
+msgid "Optional reason"
+msgstr ""
+
+msgid "Withdrawn from Shared"
+msgstr ""
+
+msgid "Publication revoked"
+msgstr ""
+
+msgid "Publication revoked. Do not use this revision for construction."
+msgstr ""
+
+msgid "This ends publication and site access. Shared stays unchanged. Recipients will be notified."
+msgstr ""
+
+msgid "This ends sharing. Publication stays unchanged. Recipients will be notified."
+msgstr ""
+
+msgid "File Station withdrawal not confirmed"
+msgstr ""
+
+msgid "Withdrawn in CDE. Check the copy in File Station immediately."
+msgstr ""
+
+msgid "View image"
+msgstr ""
+
+msgid "Loading preview…"
+msgstr ""
+
+msgid "Cannot display this image. Refresh the list or download the file."
+msgstr ""
+
+msgid "Document preview"
+msgstr ""
+
+msgid "Full export scan queued for the next scheduled run."
+msgstr ""
+
+msgid "Document thumbnail"
+msgstr ""
+
+msgid "A stage has current releases. Set it to Completed instead."
+msgstr ""
+
+msgid "Identical content is already in review or issued for this purpose."
+msgstr ""
+
+msgid "Existing file could not be verified. Ask an administrator to reconcile {0} before retrying."
+msgstr ""
+
+msgid "Confirm publication of the older revision first."
+msgstr ""
+
+msgid "Keep current value (no longer available)"
+msgstr ""
+
+msgid "Another person must approve your submission."
+msgstr ""
+
+msgid "A newer publication (R{0}) was revoked."
+msgstr ""
+
+msgid "I confirm publication of the older revision R{0}."
+msgstr ""
+
+msgid "Disabled stages retain their settings. Complete a stage with current releases instead."
+msgstr ""
+
+msgid "Require someone other than the submitter to approve sharing and publication"
+msgstr ""
+
+msgid "Skipped unreadable export: {0}"
+msgstr ""
+
+msgid "Release name also used by {0}"
+msgstr ""
+
+msgid "Possible move. Relink to {0}"
+msgstr ""
+
+msgid "Inactive project. Read-only access."
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "{0} – sort ascending"
+msgstr ""
+
+msgid "{0} – sort descending"
 msgstr ""

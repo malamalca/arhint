@@ -17,7 +17,7 @@ use Cde\Lib\Issue;
                 'action' => 'review', $id, $version->id,
             ], ['class' => 'tag ' . $key, 'title' => Issue::usage($version)]) ?>
         <?php else : ?>
-            <span class="tag wip"><?= h($label) ?></span>
+            <span class="tag <?= h($key) ?>"><?= h($label) ?></span>
         <?php endif; ?>
     <?php endforeach; ?>
 </div>

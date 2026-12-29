@@ -1,5 +1,28 @@
 import {unzipSync} from 'fflate';
 import * as THREE from 'three';
+import {IFCDOOR, IFCWINDOW, IFCRELAGGREGATES, IFCRELNESTS, IFCWALL, IFCBUILDINGELEMENTPROXY} from 'web-ifc';
+
+// Keep door/window meshes selectable, but let the walker pass through the entire assembly.
+function passableElements(api, id) {
+    const passable = new Set(api.GetLineIDsWithType(id, IFCDOOR, true));
+    for (const express of api.GetLineIDsWithType(id, IFCWINDOW, true)) passable.add(express);
+    if (!passable.size) return passable;
+    const children = new Map();
+    for (const type of [IFCRELAGGREGATES, IFCRELNESTS]) {
+        for (const relation of api.GetLineIDsWithType(id, type)) {
+            const line = api.GetLine(id, relation);
+            const parent = line?.RelatingObject?.value;
+            if (!parent || !line.RelatedObjects) continue;
+            if (!children.has(parent)) children.set(parent, []);
+            for (const part of line.RelatedObjects) children.get(parent).push(part.value);
+        }
+    }
+    // Set iteration also visits descendants added here, without following a cycle twice.
+    for (const express of passable) {
+        for (const child of children.get(express) ?? []) passable.add(child);
+    }
+    return passable;
+}
 
 // Never unpack an archive to disk. Select a single IFC, with a bound on the output allocation.
 export function unpack(bytes) {
@@ -15,6 +38,9 @@ export function unpack(bytes) {
 
 export function geometry(api, id) {
     const group = new THREE.Group();
+    const passable = passableElements(api, id);
+    const walls = new Set(api.GetLineIDsWithType(id, IFCWALL, true));
+    for (const express of api.GetLineIDsWithType(id, IFCBUILDINGELEMENTPROXY, true)) walls.add(express);
     const geometries = new Map(), materials = new Map();
     api.StreamAllMeshes(id, flat => {
         for (let i = 0; i < flat.geometries.size(); i++) {
@@ -39,15 +65,18 @@ export function geometry(api, id) {
             const c = shape.color;
             const key = [c.x, c.y, c.z, c.w].join(',');
             if (!materials.has(key)) {
+                // Decode the exported display colours before Three.js applies lighting in linear space.
                 materials.set(key, new THREE.MeshLambertMaterial({
-                    color: new THREE.Color(c.x, c.y, c.z), side: THREE.DoubleSide,
+                    color: new THREE.Color().setRGB(c.x, c.y, c.z, THREE.SRGBColorSpace),
+                    side: THREE.DoubleSide,
                     opacity: c.w, transparent: c.w < 1, depthWrite: c.w >= 1,
                 }));
             }
             const mesh = new THREE.Mesh(geo, materials.get(key));
             mesh.matrixAutoUpdate = false;
             mesh.matrix.fromArray(shape.flatTransformation);
-            mesh.userData = {id, express: flat.expressID};
+            const express = flat.expressID;
+            mesh.userData = {id, express, passable: passable.has(express), wall: walls.has(express)};
             group.add(mesh);
         }
     });

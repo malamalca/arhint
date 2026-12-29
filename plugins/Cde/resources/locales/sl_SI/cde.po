@@ -130,6 +130,9 @@ msgstr "Projektni dokumenti"
 msgid "Project settings"
 msgstr "Nastavitve projekta"
 
+msgid "Switch project"
+msgstr "Zamenjaj projekt"
+
 msgid "Select stages in the project settings."
 msgstr "V nastavitvah projekta izberite faze."
 
@@ -430,8 +433,11 @@ msgstr "Preverjanje shranjene revizije ni uspelo."
 msgid "This revision cannot be released."
 msgstr "Te revizije ni mogoče odobriti."
 
-msgid "Exports"
-msgstr "Izvozi"
+msgid "In preparation"
+msgstr "V pripravi"
+
+msgid "Working file missing"
+msgstr "Manjka delovna datoteka"
 
 msgid "Archive"
 msgstr "Arhiv"
@@ -472,8 +478,8 @@ msgstr "Določi kot mapo za izvoze"
 msgid "Folder not found."
 msgstr "Mape ni mogoče najti."
 
-msgid "Export folder added. Files will appear after the next scan."
-msgstr "Izvozna mapa je dodana. Datoteke bodo vidne po naslednjem skeniranju."
+msgid "Export folder added. Stable files will appear in the register."
+msgstr "Izvozna mapa je dodana. Po potrditvi stabilnosti bodo datoteke vidne v registru."
 
 msgid "Export folder removed. Files and revisions are unchanged."
 msgstr "Oznaka izvozne mape je odstranjena. Datoteke in revizije so nespremenjene."
@@ -500,7 +506,7 @@ msgid "New export"
 msgstr "Nov izvoz"
 
 msgid "Submit revision"
-msgstr "Oddaj revizijo"
+msgstr "Oddaj v revizijo"
 
 msgid "Purpose"
 msgstr "Namen"
@@ -634,6 +640,9 @@ msgstr "Oznaka, naziv ali lokacija"
 msgid "All disciplines"
 msgstr "Vse stroke"
 
+msgid "No discipline"
+msgstr "Brez stroke"
+
 msgid "Discipline"
 msgstr "Stroka"
 
@@ -706,6 +715,12 @@ msgstr "Moji pregledi"
 msgid "Working copy. This file may change."
 msgstr "Delovna kopija. Vsebina se lahko spremeni."
 
+msgid "Working copy"
+msgstr "Delovna kopija"
+
+msgid "Content matches revision {0} ({1})."
+msgstr "Vsebina se ujema z revizijo {0} ({1})."
+
 msgid "Superseded revision. Do not use for current work."
 msgstr "Revizija je zastarela. Za delo uporabite veljavno revizijo."
 
@@ -744,6 +759,12 @@ msgstr "Zgodovina pregleda"
 
 msgid "Open revision"
 msgstr "Odpri revizijo"
+
+msgid "Open working copy"
+msgstr "Odpri delovno kopijo"
+
+msgid "State and revision"
+msgstr "Stanje in revizija"
 
 msgid "Cannot display this PDF. Refresh the list or download the file."
 msgstr "PDF ni mogoče prikazati. Osvežite seznam ali prenesite datoteko."
@@ -1006,6 +1027,9 @@ msgstr "Neveljavno stanje faze."
 msgid "Drawing verification"
 msgstr "Preverjanje načrta"
 
+msgid "Check revision"
+msgstr "Preveri revizijo"
+
 msgid "Printed revision"
 msgstr "Natisnjena revizija"
 
@@ -1027,8 +1051,8 @@ msgstr "Stanje faze"
 msgid "Stage references"
 msgstr "Reference faze"
 
-msgid "Submit a revision from the WIP file menu or Exports. Saving alone creates no revision."
-msgstr "Revizijo oddate v meniju datoteke v WIP ali v zavihku Izvozi. Shranjevanje datoteke ne ustvari revizije."
+msgid "Stable PDF, IFC, IFCZIP and DWG files in export folders are registered automatically. Submit revisions manually."
+msgstr "CDE po potrditvi stabilnosti samodejno registrira datoteke PDF, IFC, IFCZIP in DWG v izvoznih mapah. Revizije oddate ročno."
 
 msgid "Download QR code"
 msgstr "Prenesi kodo QR"
@@ -1048,8 +1072,80 @@ msgstr "Modela ni mogoče odpreti. Preverite podporo za WebGL, datoteko in pravi
 msgid "Loading geometry…"
 msgstr "Nalaganje geometrije …"
 
-msgid "Fit all"
-msgstr "Prikaži vse"
+msgid "Measure"
+msgstr "Merjenje"
+
+msgid "Distance"
+msgstr "Razdalja"
+
+msgid "Area"
+msgstr "Površina"
+
+msgid "Undo"
+msgstr "Razveljavi"
+
+msgid "Finish"
+msgstr "Zaključi"
+
+msgid "Clear"
+msgstr "Počisti"
+
+msgid "Pick two points. Esc exits."
+msgstr "Izberite dve točki. Esc za izhod."
+
+msgid "Pick corners in order. Click the first point to finish. Esc exits."
+msgstr "Po vrsti izberite oglišča. Zaključite s klikom na prvo točko. Esc za izhod."
+
+msgid "Use points on one plane and avoid crossing edges."
+msgstr "Izberite točke v isti ravnini. Robovi se ne smejo križati."
+
+msgid "Orbit"
+msgstr "Orbit"
+
+msgid "Default view"
+msgstr "Osnovni pogled"
+
+msgid "Display"
+msgstr "Prikaz"
+
+msgid "Show edges"
+msgstr "Prikaži robove"
+
+msgid "Translucent"
+msgstr "Polprosojno"
+
+msgid "Off"
+msgstr "Brez"
+
+msgid "Reverse direction"
+msgstr "Obrni smer"
+
+msgid "Walk"
+msgstr "Sprehod"
+
+msgid "R · Stand 1.65 m above the floor"
+msgstr "R · Pogled 1,65 m nad tlemi"
+
+msgid "Move up"
+msgstr "Višje"
+
+msgid "Move down"
+msgstr "Nižje"
+
+msgid "Left"
+msgstr "Levo"
+
+msgid "Right"
+msgstr "Desno"
+
+msgid "Forward"
+msgstr "Naprej"
+
+msgid "Backward"
+msgstr "Nazaj"
+
+msgid "Drag to look around. Walk with WASD or arrows. Q raises the view, E lowers it. Click a floor to relocate. Esc exits."
+msgstr "Pogled obračaš z vlečenjem, hodiš z WASD ali puščicami. Q dvigne pogled, E ga spusti. S klikom na tla se prestaviš. Esc konča sprehod."
 
 msgid "Section"
 msgstr "Prerez"
@@ -1134,3 +1230,105 @@ msgstr "Podatki o datoteki"
 
 msgid "Edit details"
 msgstr "Uredi podatke"
+
+msgid "Withdraw from Shared"
+msgstr "Umakni iz skupne rabe"
+
+msgid "Revoke publication"
+msgstr "Prekliči objavo"
+
+msgid "Reason for revocation"
+msgstr "Razlog za preklic"
+
+msgid "Optional reason"
+msgstr "Razlog (neobvezno)"
+
+msgid "Withdrawn from Shared"
+msgstr "Umaknjeno iz skupne rabe"
+
+msgid "Publication revoked"
+msgstr "Objava preklicana"
+
+msgid "Publication revoked. Do not use this revision for construction."
+msgstr "Objava je preklicana. Te revizije ne uporabljajte za izvedbo."
+
+msgid "This ends publication and site access. Shared stays unchanged. Recipients will be notified."
+msgstr "Revizija ne bo več objavljena ali dostopna na gradbišču. Skupna raba ostane nespremenjena. Prejemniki bodo obveščeni."
+
+msgid "This ends sharing. Publication stays unchanged. Recipients will be notified."
+msgstr "Revizija ne bo več v skupni rabi. Objava ostane nespremenjena. Prejemniki bodo obveščeni."
+
+msgid "File Station withdrawal not confirmed"
+msgstr "Umik kopije na File Stationu ni potrjen"
+
+msgid "Withdrawn in CDE. Check the copy in File Station immediately."
+msgstr "Umik v CDE je uspel. Takoj preverite kopijo na File Stationu."
+
+msgid "View image"
+msgstr "Odpri sliko"
+
+msgid "Loading preview…"
+msgstr "Nalagam predogled…"
+
+msgid "Cannot display this image. Refresh the list or download the file."
+msgstr "Slike ni mogoče prikazati. Osvežite seznam ali prenesite datoteko."
+
+msgid "Document preview"
+msgstr "Predogled dokumenta"
+
+msgid "Full export scan queued for the next scheduled run."
+msgstr "Celoten pregled izvozov bo izveden ob naslednjem samodejnem zagonu."
+
+msgid "Document thumbnail"
+msgstr "Sličica dokumenta"
+
+msgid "A stage has current releases. Set it to Completed instead."
+msgstr "Faza ima veljavne izdaje. Namesto odstranitve jo označite kot zaključeno."
+
+msgid "Identical content is already in review or issued for this purpose."
+msgstr "Enaka vsebina je za ta namen že v pregledu ali izdana."
+
+msgid "Existing file could not be verified. Ask an administrator to reconcile {0} before retrying."
+msgstr "Obstoječe datoteke ni mogoče potrditi. Pred ponovnim poskusom naj skrbnik preveri in uskladi {0}."
+
+msgid "Confirm publication of the older revision first."
+msgstr "Najprej izrecno potrdite objavo starejše revizije."
+
+msgid "Keep current value (no longer available)"
+msgstr "Ohrani obstoječo vrednost (ni več na voljo)"
+
+msgid "Another person must approve your submission."
+msgstr "Vašo oddajo mora odobriti druga oseba."
+
+msgid "A newer publication (R{0}) was revoked."
+msgstr "Objava novejše revizije R{0} je bila preklicana."
+
+msgid "I confirm publication of the older revision R{0}."
+msgstr "Potrjujem objavo starejše revizije R{0}."
+
+msgid "Disabled stages retain their settings. Complete a stage with current releases instead."
+msgstr "Izklopljene faze ohranijo nastavitve. Fazo z veljavnimi izdajami označite kot zaključeno."
+
+msgid "Require someone other than the submitter to approve sharing and publication"
+msgstr "Deljenje in objavo mora odobriti druga oseba kot tista, ki je revizijo oddala"
+
+msgid "Skipped unreadable export: {0}"
+msgstr "Preskočen neberljiv izvoz: {0}"
+
+msgid "Release name also used by {0}"
+msgstr "Isto ime izdaje uporablja tudi {0}"
+
+msgid "Possible move. Relink to {0}"
+msgstr "Možen premik. Poveži s potjo {0}"
+
+msgid "Inactive project. Read-only access."
+msgstr "Neaktiven projekt. Dovoljeno je samo branje."
+
+msgid "Name"
+msgstr "Ime"
+
+msgid "{0} – sort ascending"
+msgstr "{0} – razvrsti naraščajoče"
+
+msgid "{0} – sort descending"
+msgstr "{0} – razvrsti padajoče"

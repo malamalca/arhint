@@ -23,6 +23,9 @@ the consent page and when creating a personal token. A client that asks only for
 | Documents — attachments | `list_attachments`, `read_attachment` (text of PDF/text/CSV, paging, OCR), `add_attachment` (base64, at most 10 MB, editor role) |
 | Expenses | `list_bank_accounts`, `search_bank_statements`, `get_bank_statement`, `search_bank_transactions`, `import_bank_statement` (camt.053 XML, editor role), `search_expenses` |
 | Projects | `search_projects`, `get_project`, `update_project`, `set_project_active`, `add_authority_case`, `add_authority_event`, `get_project_tasks`, `get_task`, `create_task`, `update_task`, `add_task_comment`, `add_project_log`, `log_workhours`, `create_milestone`, `get_project_logs`, `get_project_users`, `get_project_documents`, `get_project_knowledge_base`, `update_project_knowledge_base` |
+| CDE — projects and files | `list_cde_projects`, `get_cde_project`, `list_cde_files`, `read_cde_file`, `upload_cde_file`, `move_cde_file`, `set_cde_export_folder`, `list_cde_exports`, `list_cde_documents`, `get_cde_document`, `register_cde_document`, `update_cde_document`, `list_cde_activity` |
+| CDE — reviews and releases | `submit_cde_file`, `submit_cde_export`, `list_cde_revisions`, `get_cde_revision`, `read_cde_revision`, `review_cde_revision`, `share_cde_revision`, `publish_cde_revision`, `withdraw_cde_revision`, `acknowledge_cde_revision`, `transfer_cde_revision`, `check_cde_issue` |
+| CDE — administrators | `get_cde_settings`, `create_cde_space`, `configure_cde_space`, `scan_cde_exports`, `verify_cde_storage`, `get_cde_permissions`, `set_cde_account`, `set_cde_sync` |
 | Tasks | `list_tasks`, `list_task_folders`, `save_task`, `delete_task` |
 | Marketing — campaigns | `list_marketing_campaigns`, `get_marketing_campaign`, `list_marketing_campaign_recipients`, `preview_marketing_campaign`, `preview_marketing_campaign_recipients`, `create_marketing_campaign`, `update_marketing_campaign`, `duplicate_marketing_campaign`, `archive_marketing_campaign`, `delete_marketing_campaign` |
 | Marketing — templates | `list_marketing_templates`, `get_marketing_template`, `preview_marketing_template`, `create_marketing_template`, `update_marketing_template`, `delete_marketing_template` |
@@ -48,6 +51,37 @@ See [Project overview](../plugins/Projects/docs/knowledgeBase.md) for the schema
 With `true`, each entry in `documents` has a `summary` with the latest saved AI analysis or `null`
 when unavailable. Invoices and travel orders keep their existing fields. Use `page` (starting at 1) and `limit`
 (up to 50 per group) to page through results. It does not start a new analysis. Check requirements against the original via `read_attachment`.
+
+### CDE
+
+The [CDE portal](../plugins/Cde/README.md) and MCP use the same Projects access, company boundary,
+project membership, CDE role, stage and discipline. Existing Projects grants gain the corresponding
+CDE tools. A read grant can read files and authorized revisions. Downloads are audited. Admin tools
+require a company administrator. No File Station credentials, raw NAS roots or agent tokens are accepted.
+
+1. Find a linked project with `list_cde_projects`. Pass its `project_id` to `get_cde_project` for the
+   permitted stages, purpose codes, reviewer IDs and links. List tools support `q`, `page` and `limit`
+   (default 50, maximum 100). Activity uses `before` and `next_before` instead.
+2. Use `list_cde_files` with `stage` and optionally `recursive=true` or `trash=true`. Pass the exact
+   relative path, size and mtime to `read_cde_file`. Both file readers return base64 by default.
+   Use `format=text` for UTF-8 files up to 16 MiB or PDF text extraction. Continue with `offset=next_offset`
+   and the returned checksum until the next offset is null. Decode each binary chunk separately.
+   Each request reopens and verifies the file. Uploads take a single base64 payload within the CDE and HTTP limits.
+3. Submit WIP using the listed size and mtime or a stable export with its `entry_id` and checksum.
+   Use `list_cde_revisions` with `state=mine` for the review queue. Read the protected snapshot with
+   `read_cde_revision`. Get the current `review_version` from `get_cde_revision` before each decision.
+   Assign, comment, return or reject using `review_cde_revision`. Approve coordination with
+   `share_cde_revision`. Managers can publish a shared issue, or approve and publish a pending review
+   with `direct=true`. Self-approval is allowed by default when the user has the required rights.
+   An explicit project requirement for independent approval still applies. Construction issues require
+   `construction=true`. Revocation requires a reason in `comment`.
+4. Preview writes first. For external actions the preview checks inputs and permissions without writing
+   to the NAS. File availability and contents are checked on execution. Repeat with `dry_run=false`
+   only after approval. Re-read the project or revision if a version check fails.
+
+For a new space use a project ID from `search_projects` and `get_cde_settings`. Create a new folder
+or link an available one. Supply the returned settings version for stage changes. SMB sync requires
+the verified plan version from `get_cde_permissions`. The NAS agent applies changes on its next run.
 
 ### Marketing
 

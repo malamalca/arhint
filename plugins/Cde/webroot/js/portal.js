@@ -45,18 +45,29 @@ if (search) {
 // Keep the signed CakePHP forms inert until a row's context menu is opened.
 const actions = document.getElementById('file-actions');
 if (actions) {
-    const table = document.querySelector('table.working');
-    let activeRow, hold;
+    const table = document.querySelector('table.working, table.document-register');
+    let activeRow, trigger, hold, anchor;
     let x, y;
     function reposition() {
+        if (!actions.matches(':popover-open')) return;
+        if (anchor) {
+            x = anchor.right - actions.offsetWidth;
+            y = anchor.bottom + 4;
+            if (y + actions.offsetHeight > innerHeight - 12 && anchor.top > actions.offsetHeight + 12) {
+                y = anchor.top - actions.offsetHeight - 4;
+            }
+        }
         actions.style.left = Math.max(8, Math.min(x, innerWidth - actions.offsetWidth - 12)) + 'px';
         actions.style.top = Math.max(8, Math.min(y, innerHeight - actions.offsetHeight - 12)) + 'px';
     }
-    function showActions(row, left, top) {
+    function showActions(row, left, top, source) {
         if (!row?.querySelector('template')) return;
         if (actions.matches(':popover-open')) actions.hidePopover();
         activeRow = row;
+        trigger = source || row.querySelector('a.file');
+        anchor = source?.matches('[data-row-actions]') ? source.getBoundingClientRect() : null;
         row.classList.add('selected');
+        row.querySelector('[data-row-actions]')?.setAttribute('aria-expanded', 'true');
         actions.replaceChildren(row.querySelector('template').content.cloneNode(true));
         x = left;
         y = top;
@@ -65,8 +76,31 @@ if (actions) {
         actions.querySelector('a').focus({preventScroll: true});
     }
     actions.addEventListener('beforetoggle', event => {
-        if (event.newState === 'closed') activeRow?.classList.remove('selected');
+        if (event.newState === 'closed') {
+            activeRow?.classList.remove('selected');
+            activeRow?.querySelector('[data-row-actions]')?.setAttribute('aria-expanded', 'false');
+        }
     });
+    actions.addEventListener('toggle', async event => {
+        const panel = event.target;
+        if (!panel.open || !panel.dataset.submission || panel.hasAttribute('aria-busy')) return;
+        const status = panel.querySelector('[role="status"]');
+        panel.setAttribute('aria-busy', 'true');
+        status.textContent = '…';
+        try {
+            const response = await fetch(panel.dataset.submission, {mode: 'same-origin', redirect: 'error'});
+            if (!response.ok) throw new Error();
+            const fragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const form = fragment.querySelector('details > form');
+            if (!form) throw new Error();
+            status.replaceWith(form);
+            delete panel.dataset.submission;
+        } catch {
+            status.textContent = status.dataset.error;
+        } finally {
+            panel.removeAttribute('aria-busy');
+        }
+    }, true);
     actions.addEventListener('submit', event => {
         const prompt = event.target.dataset.confirm;
         if (prompt && !window.confirm(prompt)) event.preventDefault();
@@ -75,7 +109,8 @@ if (actions) {
         if (event.key === 'Escape') {
             event.preventDefault();
             actions.hidePopover();
-            activeRow.querySelector('a.file').focus({preventScroll: true});
+            trigger.focus({preventScroll: true});
+            return;
         }
         if (event.target.matches('input, select, textarea')) return;
         if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
@@ -97,12 +132,12 @@ if (actions) {
         if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
             event.preventDefault();
             const rect = event.target.getBoundingClientRect();
-            showActions(event.target.closest('tr'), rect.left + 12, rect.bottom);
+            showActions(event.target.closest('tr'), rect.left + 12, rect.bottom, event.target);
         }
     });
     table.addEventListener('pointerdown', event => {
         clearTimeout(hold);
-        if (event.pointerType === 'touch') {
+        if (event.pointerType === 'touch' && !event.target.closest('button')) {
             hold = setTimeout(() => showActions(event.target.closest('tr'), event.clientX, event.clientY), 550);
         }
     });
@@ -111,9 +146,12 @@ if (actions) {
     }
     table.addEventListener('click', event => {
         const row = event.target.closest('tbody tr');
+        const button = event.target.closest('[data-row-actions]');
         if (row === activeRow && actions.matches(':popover-open')) {
             event.preventDefault();
-        } else if (!event.target.closest('a') && !window.getSelection()?.toString()) {
+        } else if (button) {
+            showActions(row, 0, 0, button);
+        } else if (!event.target.closest('a, button, input, select, summary') && !window.getSelection()?.toString()) {
             row?.querySelector('a.file')?.click();
         }
     });

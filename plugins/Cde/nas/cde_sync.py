@@ -235,7 +235,7 @@ def validate(config, plan):
             require(name == expected and name not in groups and group['accounts']
                     and isinstance(group['accounts'], list)
                     and set(group['accounts']) <= set(project['accounts']), 'Invalid group')
-            require(path.split('/')[0] in config['stages'], 'Unapproved stage directory')
+            component(path.split('/')[0])
             require(len(path.split('/')) == 3 and path.split('/')[1] == '01_WIP'
                     and re.fullmatch(r'[A-Z][A-Z0-9_-]{0,23}', path.split('/')[2]), 'Invalid WIP path')
             groups.add(name)
@@ -248,6 +248,7 @@ def reconcile(config, plan, state, dsm, apply, save):
     owned, pins = state['groups'], state['uids']
     checks, reports, wanted, previews = {}, {}, {}, {}
     protected = {value.casefold() for value in config['protected']} | {'admin', 'guest', 'root'}
+    retired_errors = []
     for aid, username in users.items():
         try:
             status, uid = dsm.identity(username, protected)
@@ -264,12 +265,16 @@ def reconcile(config, plan, state, dsm, apply, save):
         statuses = {aid: checks[aid] for aid in project['accounts']}
         active = project['enabled']
         mode = ('applied' if active else 'disabled') if apply else 'preview'
-        if 'error' in statuses.values():
+        if 'error' in statuses.values() or project.get('invalid'):
             mode = 'error'
         reports[pid] = dict(version=project['version'], accounts=statuses, mode=mode)
         if project.get('protected'):
             reports[pid]['protected'] = protected_checks(config, project, root)
         for name, group in project['groups'].items():
+            if group['path'].split('/')[0] not in config['stages']:
+                print('Unapproved stage directory', pid, name, file=sys.stderr)
+                reports[pid]['mode'] = 'error'
+                continue
             members = {users[aid] for aid in group['accounts'] if checks[aid] == 'verified'}
             if len(members) != len(group['accounts']) and active:
                 reports[pid]['mode'] = 'error'
@@ -283,7 +288,7 @@ def reconcile(config, plan, state, dsm, apply, save):
         if pid in reports:
             reports[pid]['mode'] = 'error'
         else:
-            raise RuntimeError('Cannot withdraw retired group') from error
+            retired_errors.append(name)
 
     # Withdraw old membership first. Missing, disabled and replaced users never receive rights.
     failed = set()
@@ -292,6 +297,8 @@ def reconcile(config, plan, state, dsm, apply, save):
         try:
             require(re.fullmatch('cde_[a-f0-9]{11}', name), 'Invalid state group')
             current = dsm.group(name)
+            if not current and record.get('retired') and name not in wanted and name not in previews:
+                continue
             require(current and current[0] == gid, 'Missing or replaced managed group')
             target = wanted.get(name)
             require(not target or target[:2] == (pid, path), 'Managed target changed')
@@ -337,6 +344,9 @@ def reconcile(config, plan, state, dsm, apply, save):
                     dsm.members(name, owned[name]['gid'], members)
         except Exception as error:
             fail(pid, name, error)
+    if retired_errors:
+        # Keep the error visible even when the affected project no longer exists in Arhint.
+        raise RuntimeError('Cannot withdraw retired groups: ' + ', '.join(retired_errors))
     return reports
 
 

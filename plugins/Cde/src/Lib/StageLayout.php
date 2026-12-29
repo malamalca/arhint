@@ -161,8 +161,10 @@ final class StageLayout
             }
         }
 
-        return array_values(array_filter($folders, static fn($path) =>
-            is_string($path) && Location::validPath($path) && self::allows($stage, $path, true)));
+        return array_values(array_filter(
+            $folders,
+            static fn($path) => is_string($path) && Location::validPath($path) && self::allows($stage, $path, true),
+        ));
     }
 
     /**

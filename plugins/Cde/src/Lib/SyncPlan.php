@@ -64,6 +64,7 @@ final class SyncPlan
 
     /**
      * Include disabled and inactive projects so that the NAS can withdraw previous access.
+     * If no project matches the configured server and root, refuse the plan and keep existing grants.
      */
     public function company(string $company): array
     {
@@ -71,11 +72,26 @@ final class SyncPlan
         $spaces = $this->fetchTable('Cde.Spaces')->find()->contain(['Projects'])
             ->where(['Projects.owner_id' => $company])->orderByAsc('Spaces.project_id');
         $projects = [];
+        $valid = 0;
         $planner = new PermissionPlan();
         foreach ($spaces as $space) {
-            $location->project($space);
-            $rows = $planner->participants($space->project, StageLayout::read($space->stages));
-            $projects[] = self::project($space, $rows);
+            try {
+                $location->project($space);
+                $rows = $planner->participants($space->project, StageLayout::read($space->stages));
+                $projects[] = self::project($space, $rows);
+                $valid++;
+            } catch (StorageException) {
+                // A disabled, empty plan retires previous grants without sending an invalid path to DSM.
+                $projects[] = [
+                    'id' => $space->project_id, 'folder' => '_disabled_' . $space->project_id,
+                    'enabled' => false, 'invalid' => true, 'accounts' => (object)[], 'groups' => (object)[],
+                    'version' => hash('sha256', 'disabled:' . $space->project_id . $space->location_key),
+                ];
+            }
+        }
+        if ($projects && !$valid) {
+            // A mistyped URL or root must not withdraw access from the whole company.
+            throw new StorageException(__d('cde', 'Check the project folder configuration.'));
         }
 
         return [
@@ -124,7 +140,8 @@ final class SyncPlan
             }
             $updates[$project['id']] = [
                 'protected' => $checks,
-                'version' => $project['version'], 'mode' => $mode, 'accounts' => $statuses, 'time' => time(),
+                'version' => $project['version'], 'mode' => !empty($project['invalid']) ? 'error' : $mode,
+                'accounts' => $statuses, 'time' => time(),
             ];
         }
         $spaces = $this->fetchTable('Cde.Spaces');

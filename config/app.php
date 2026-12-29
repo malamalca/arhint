@@ -99,6 +99,12 @@ return [
             'path' => CACHE,
             'url' => null,
         ],
+        'cde_thumbnails' => [
+            'className' => FileEngine::class,
+            'path' => CACHE . 'cde_thumbnails' . DS,
+            'duration' => '+1 day',
+            'mask' => 0600,
+        ],
 
         /*
          * Configure the cache used for general framework caching.

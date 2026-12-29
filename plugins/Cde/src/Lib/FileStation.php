@@ -54,16 +54,7 @@ final class FileStation
     public function run(callable $operation): mixed
     {
         try {
-            $data = $this->call('SYNO.API.Auth', 'login', [
-                'account' => Configure::read('Cde.account'),
-                'passwd' => Configure::read('Cde.password'),
-                'format' => 'sid',
-                'session' => 'FileStation',
-            ]);
-            $this->sid = (string)($data['sid'] ?? '');
-            if ($this->sid === '') {
-                throw new StorageException(__d('cde', 'File Station login failed.'));
-            }
+            $this->login();
 
             return $operation($this);
         } catch (ExceptionInterface) {
@@ -77,6 +68,24 @@ final class FileStation
                 }
                 $this->sid = '';
             }
+        }
+    }
+
+    /**
+     * Discard a rejected SID before requesting a fresh session.
+     */
+    private function login(): void
+    {
+        $this->sid = '';
+        $data = $this->call('SYNO.API.Auth', 'login', [
+            'account' => Configure::read('Cde.account'),
+            'passwd' => Configure::read('Cde.password'),
+            'format' => 'sid',
+            'session' => 'FileStation',
+        ]);
+        $this->sid = (string)($data['sid'] ?? '');
+        if ($this->sid === '') {
+            throw new StorageException(__d('cde', 'File Station login failed.'));
         }
     }
 
@@ -106,14 +115,31 @@ final class FileStation
     }
 
     /**
-     * Decode a File Station response and expose only its numeric error code on failure.
+     * Downloads return a stream on success and a JSON error on session loss.
+     * Retry only an explicit SID rejection, never the surrounding workflow or a transport failure.
+     *
+     * @return ($api is 'SYNO.FileStation.Download' ? \Symfony\Contracts\HttpClient\ResponseInterface : array)
      */
-    private function call(string $api, string $method, array $params): array
+    private function call(string $api, string $method, array $params, bool $retry = true): array|ResponseInterface
     {
-        $response = $this->request($api, $method, $params)->toArray();
+        $upload = $params['file'] ?? null;
+        $offset = $upload ? ftell($upload) : null;
+        $result = $this->request($api, $method, $params);
+        if ($api === 'SYNO.FileStation.Download' && isset($result->getHeaders()['content-disposition'])) {
+            return $result;
+        }
+        $response = $result->toArray();
         if (($response['success'] ?? false) !== true) {
             $code = (int)($response['error']['code'] ?? 0);
             if ($code === 119) {
+                if ($retry && $api !== 'SYNO.API.Auth' && $this->sid !== '') {
+                    if ($upload && ($offset === false || !is_resource($upload) || fseek($upload, $offset) !== 0)) {
+                        throw new StorageException(__d('cde', 'Could not open the uploaded file.'));
+                    }
+                    $this->login();
+
+                    return $this->call($api, $method, $params, false);
+                }
                 $message = __d('cde', 'File Station could not find the session (119). Try again.');
 
                 throw new StorageException($message, $code);
@@ -121,10 +147,18 @@ final class FileStation
             if ($api === 'SYNO.FileStation.List' && $code === 408) {
                 throw new StorageException(__d('cde', 'File Station could not find the path (408).'), $code);
             }
-            if ($api === 'SYNO.FileStation.CopyMove' && in_array($code, [414, 1003], true)) {
-                throw new StorageException(__d('cde', 'A file already exists at the destination.'), $code);
+            if (
+                ($api === 'SYNO.FileStation.CopyMove' && in_array($code, [414, 1003], true)) ||
+                ($api === 'SYNO.FileStation.Upload' && in_array($code, [414, 1805], true))
+            ) {
+                // Each API reports an existing name differently. Callers recognize only the common code.
+                throw new StorageException(__d('cde', 'A file already exists at the destination.'), 414);
             }
             throw new StorageException(__d('cde', 'File Station failed ({0}).', $code));
+        }
+
+        if ($api === 'SYNO.FileStation.Download') {
+            throw new StorageException(__d('cde', 'File Station could not return the file.'));
         }
 
         return $response['data'] ?? [];
@@ -275,7 +309,7 @@ final class FileStation
         try {
             foreach ($this->listing($destination) as $entry) {
                 if ($entry['name'] === basename($source)) {
-                    throw new StorageException(__d('cde', 'A file already exists at the destination.'));
+                    throw new StorageException(__d('cde', 'A file already exists at the destination.'), 414);
                 }
             }
         } catch (StorageException $e) {
@@ -313,9 +347,9 @@ final class FileStation
     }
 
     /**
-     * Send a validated file as the final part of a multipart upload.
+     * Check the same file restrictions for uploads and previews of an MCP upload.
      */
-    public function upload(string $folder, UploadedFileInterface $file): void
+    public static function validateUpload(UploadedFileInterface $file): void
     {
         $name = (string)$file->getClientFilename();
         if (
@@ -325,6 +359,15 @@ final class FileStation
         ) {
             throw new StorageException(__d('cde', 'Check the file name, type and upload size.'));
         }
+    }
+
+    /**
+     * Send a validated file as the final part of a multipart upload.
+     */
+    public function upload(string $folder, UploadedFileInterface $file): void
+    {
+        self::validateUpload($file);
+        $name = (string)$file->getClientFilename();
         $stream = $file->getStream()->detach();
         if (!is_resource($stream)) {
             throw new StorageException(__d('cde', 'Could not open the uploaded file.'));
@@ -396,11 +439,11 @@ final class FileStation
         if ($mtime !== null) {
             $this->checkFile($path, $size, $mtime);
         }
-        $response = $this->request('SYNO.FileStation.Download', 'download', [
+        $response = $this->call('SYNO.FileStation.Download', 'download', [
             'path' => json_encode([$path], JSON_THROW_ON_ERROR), 'mode' => '"download"',
         ]);
         $stream = tmpfile();
-        if (!$stream || !isset($response->getHeaders()['content-disposition'])) {
+        if (!$stream) {
             throw new StorageException(__d('cde', 'File Station could not return the file.'));
         }
         foreach ($this->http->stream($response) as $chunk) {

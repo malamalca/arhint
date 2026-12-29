@@ -76,6 +76,9 @@ final class DocumentMetadata
         return self::withoutDuplicateTitle($revision->document_metadata ?? self::defaults($revision->storage_path));
     }
 
+    /**
+     * Keep a repeated document number out of the optional title.
+     */
     private static function withoutDuplicateTitle(array $metadata): array
     {
         if (($metadata['title'] ?? null) === null || $metadata['title'] === $metadata['document_no']) {
@@ -85,6 +88,9 @@ final class DocumentMetadata
         return $metadata;
     }
 
+    /**
+     * Format the visible document number and optional title.
+     */
     public static function label(array $metadata): string
     {
         return $metadata['document_no'] . ($metadata['title'] === '' ? '' : ' · ' . $metadata['title']);
@@ -93,8 +99,13 @@ final class DocumentMetadata
     /**
      * Validate only editable fields. All selectable IDs come from permission-filtered lists.
      */
-    public static function validate(array $data, array $people, array $sources, array $references): array
-    {
+    public static function validate(
+        array $data,
+        array $people,
+        array $sources,
+        array $references,
+        array $current = [],
+    ): array {
         $result = [];
         foreach (['document_no' => 100, 'title' => 255, 'location' => 255] as $field => $limit) {
             $value = $data[$field] ?? '';
@@ -117,8 +128,11 @@ final class DocumentMetadata
             'reference_revision_id' => $references,
         ];
         foreach ($choices as $field => $options) {
-            $id = $data[$field] ?? '';
-            if (!is_string($id) || ($id !== '' && !isset($options[$id]))) {
+            if (!array_key_exists($field, $data)) {
+                continue;
+            }
+            $id = $data[$field];
+            if (!is_string($id) || ($id !== '' && $id !== ($current[$field] ?? null) && !isset($options[$id]))) {
                 throw new StorageException(__d('cde', 'Check the responsible designer, source and reference.'));
             }
             $result[$field] = $id === '' ? null : $id;

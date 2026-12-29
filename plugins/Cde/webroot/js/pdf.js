@@ -18,15 +18,27 @@
     };
 
     try {
-        const pdf = await import(reader.dataset.module);
-        pdf.GlobalWorkerOptions.workerSrc = reader.dataset.worker;
-        // Download uses the same membership checks and checksum verification as the file link.
         const response = await fetch(reader.dataset.pdf, {
-            mode: 'same-origin', redirect: 'error', cache: 'no-store', headers: {'X-CDE-Preview': 'pdf'},
+            mode: 'same-origin', redirect: 'error', cache: 'no-store',
+            headers: {'X-CDE-Preview': pane ? 'pdf' : 'thumbnail'},
         });
-        if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/octet-stream')) {
+        const type = response.headers.get('Content-Type');
+        if (response.ok && !pane && type?.startsWith('image/png')) {
+            const image = await createImageBitmap(await response.blob());
+            canvas.width = image.width;
+            canvas.height = image.height;
+            canvas.getContext('2d').drawImage(image, 0, 0);
+            image.close();
+            notice.hidden = true;
+            canvas.hidden = false;
+            return;
+        }
+        if (!response.ok || !type?.startsWith('application/octet-stream')) {
             throw new Error('Download unavailable');
         }
+        // Full reader, or a card on a server without Poppler.
+        const pdf = await import(reader.dataset.module);
+        pdf.GlobalWorkerOptions.workerSrc = reader.dataset.worker;
         const file = await pdf.getDocument({
             data: new Uint8Array(await response.arrayBuffer()),
             isEvalSupported: false,
