@@ -8,6 +8,14 @@ use Projects\Lib\CdeRole;
 $saved = $stages + ($space->disabled_stages ?? []);
 $templates = array_replace(CdeRole::stages(), array_map(fn($stage) => $stage['folder'], $saved));
 $disciplines = CdeRole::disciplines($saved);
+$folderOptions = [];
+foreach ($folders as $path) {
+    if (str_contains($path, '/')) {
+        $folderOptions[explode('/', $path, 2)[0]][$path] = $path;
+    } else {
+        $folderOptions[$path] = $path;
+    }
+}
 ?>
 <h1>
     <?= h($space
@@ -23,15 +31,15 @@ $disciplines = CdeRole::disciplines($saved);
         <strong><?= h($space->folder) ?></strong>
     <?php else : ?>
         <label for="folder"><?= h(__d('cde', 'Project folder')) ?></label>
-        <?= $this->Form->select('folder', array_combine($folders, $folders), [
+        <?= $this->Form->select('folder', $folderOptions, [
             'empty' => true, 'required' => true, 'id' => 'folder',
         ]) ?>
     <?php endif; ?>
     <p>
         <?= h(__d(
             'cde',
-            'Select the disciplines for each stage. Deselecting a stage or discipline removes only its empty ' .
-            'standard folders. Files and custom folders stay on the NAS.',
+            'Select the disciplines for each stage. Deselecting a stage or discipline removes only empty ' .
+            'standard folders created by CDE. Existing folders and files are kept.',
         )) ?>
     </p>
     <p>
@@ -86,8 +94,7 @@ $disciplines = CdeRole::disciplines($saved);
         <p>
             <?= h(__d(
                 'cde',
-                'Creates WIP, Shared and Published folders for each stage and project-wide revision storage. ' .
-                'Existing files are kept.',
+                'CDE adds missing WIP, Shared and Published folders for each stage and a shared revision store.',
             )) ?>
         </p>
     <?php endif; ?>

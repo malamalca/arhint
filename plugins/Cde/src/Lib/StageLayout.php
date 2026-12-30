@@ -30,7 +30,7 @@ final class StageLayout
     }
 
     /**
-     * @return array<string, array{folder: string, disciplines: list<string>, excluded?: list<string>, exports?: list<string>, status?: string}>
+     * @return array<string, array{folder: string, disciplines: list<string>, excluded?: list<string>, exports?: list<string>, status?: string, managed?: list<string>}>
      */
     public static function read(array $stored): array
     {
@@ -54,6 +54,9 @@ final class StageLayout
             }
             if (is_array($stage) && isset($stage['exports'])) {
                 $result[$code]['exports'] = $stage['exports'];
+            }
+            if (isset($stage['managed'])) {
+                $result[$code]['managed'] = $stage['managed'];
             }
         }
 
@@ -137,6 +140,9 @@ final class StageLayout
             // Only pre-upgrade stages lack this key. An empty list means no exports.
             if (!isset($existing[$code]) || isset($existing[$code]['exports'])) {
                 $result[$code]['exports'] = $existing[$code]['exports'] ?? [];
+            }
+            if (isset($existing[$code]['managed'])) {
+                $result[$code]['managed'] = $existing[$code]['managed'];
             }
         }
         if (!$result && !$existing) {

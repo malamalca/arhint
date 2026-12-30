@@ -35,7 +35,7 @@ class RelocateCommand extends Command
             ->setDescription('Check a moved project against its immutable revisions before changing its location.')
             ->addArgument('project', ['required' => true, 'help' => 'Project UUID'])
             ->addArgument('previous', ['required' => true, 'help' => 'Previous HTTPS URL including folder'])
-            ->addOption('folder', ['help' => 'New folder name within the configured company root'])
+            ->addOption('folder', ['help' => 'New relative project path within the configured company root'])
             ->addOption('apply', ['boolean' => true, 'help' => 'Save the verified location and disable managed SMB']);
     }
 
@@ -44,13 +44,14 @@ class RelocateCommand extends Command
      */
     public function execute(Arguments $args, ConsoleIo $io): int
     {
+        /** @var \Cde\Model\Table\SpacesTable $spaces */
         $spaces = $this->fetchTable('Cde.Spaces');
         $id = $args->getArgument('project');
         $space = $spaces->get($id, contain: ['Projects']);
         $previous = rtrim((string)$args->getArgument('previous'), '/');
         $folder = $args->getOption('folder') ?? $space->folder;
         if (
-            !is_string($folder) || !Location::validName($folder) ||
+            !is_string($folder) || !Location::validProjectFolder($folder) ||
             hash('sha256', mb_strtolower($previous)) !== $space->location_key
         ) {
             $io->error('Previous project URL does not match the stored location or the new name is invalid.');
@@ -62,7 +63,9 @@ class RelocateCommand extends Command
             $key = $location->key($folder);
             $root = $location->root . '/' . $folder;
             $io->out('Destination: ' . FileStation::baseUrl() . $root);
-            if ($spaces->exists(['location_key' => $key])) {
+            [$linked, $parents] = $spaces->reservedLocations($location);
+            $first = explode('/', $folder, 2)[0];
+            if (isset($linked[$key]) || isset($parents[$key]) || isset($linked[$location->key($first)])) {
                 throw new StorageException('Destination already linked.');
             }
             (new FileStation())->run(function (FileStation $fs) use ($space, $root): void {

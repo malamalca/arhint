@@ -10,6 +10,7 @@ use Cake\Utility\Text;
 final readonly class Location
 {
     public string $root;
+    private string $yearPattern;
 
     /**
      * Resolve the shared folder assigned to this company.
@@ -17,11 +18,42 @@ final readonly class Location
     public function __construct(string $companyId)
     {
         $root = Configure::read('Cde.roots.' . $companyId);
+        $template = '{{year}}';
+        if (is_array($root)) {
+            $template = $root['template'] ?? $template;
+            $root = $root['path'] ?? null;
+        }
         $path = is_string($root) ? trim($root, '/') : '';
-        if (!self::validPath($path)) {
+        $separator = strrpos($path, '/');
+        if ($separator !== false && str_contains(substr($path, $separator + 1), '{{year}}')) {
+            $template = substr($path, $separator + 1);
+            $path = substr($path, 0, $separator);
+        }
+        if (
+            !self::validPath($path) || str_contains($path, '{{year}}') ||
+            !is_string($template) || substr_count($template, '{{year}}') !== 1 || !self::validName($template)
+        ) {
             throw new StorageException(__d('cde', 'Configure a File Station shared folder for this company.'));
         }
         $this->root = '/' . $path;
+        [$before, $after] = explode('{{year}}', $template);
+        $this->yearPattern = '/^' . preg_quote($before, '/') . '[0-9]{4}' . preg_quote($after, '/') . '$/D';
+    }
+
+    /**
+     * Plain years are recognized even when a company also uses a custom naming pattern.
+     */
+    public function isYearFolder(string $name): bool
+    {
+        return (bool)preg_match('/^[0-9]{4}$/D', $name) || (bool)preg_match($this->yearPattern, $name);
+    }
+
+    /**
+     * Stored paths survive template changes. Only discovery depends on the current template.
+     */
+    public static function validProjectFolder(string $folder): bool
+    {
+        return substr_count($folder, '/') <= 1 && mb_strlen($folder) <= 255 && self::validPath($folder);
     }
 
     /**
@@ -74,7 +106,7 @@ final readonly class Location
      */
     public function project(EntityInterface $space): string
     {
-        if (!self::validName($space->folder) || $space->location_key !== $this->key($space->folder)) {
+        if (!self::validProjectFolder($space->folder) || $space->location_key !== $this->key($space->folder)) {
             throw new StorageException(__d('cde', 'Check the project folder configuration.'));
         }
 

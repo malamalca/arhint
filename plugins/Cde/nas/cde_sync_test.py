@@ -116,6 +116,27 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(set(), self.dsm.groups[self.name][1])
         self.assertFalse(self.dsm.acls)
 
+    def test_year_folder_navigation_and_retirement(self):
+        self.project['folder'] = '_p2026/MyProject'
+        self.assertEqual('applied', self.sync()[self.pid]['mode'])
+        base = self.config['root'] + '/_p2026'
+        self.assertEqual('allow:r-x---a-R-c--:----', self.dsm.acls[base, self.name])
+        self.assertEqual('allow:rwxp-DaARWc--:fd--', self.dsm.acls[base + '/MyProject/' + self.path, self.name])
+        self.plan['projects'] = []
+        self.sync()
+        self.assertFalse(self.dsm.acls)
+
+    def test_reject_invalid_or_overlapping_project_folders(self):
+        for folder in ('../Project', '2026/..', '2026/Project/Child', '/Project', '2026/'):
+            self.project['folder'] = folder
+            with self.assertRaises(ValueError):
+                self.sync()
+        self.project['folder'] = '2026/MyProject'
+        self.plan['projects'].append(dict(self.project, id=str(uuid.uuid4()), folder='2026', groups={}))
+        with self.assertRaises(ValueError):
+            self.sync()
+        self.assertFalse(self.dsm.changes)
+
     def test_project_switch_and_failed_preflight(self):
         self.project['enabled'] = False
         self.assertEqual('disabled', self.sync()[self.pid]['mode'])

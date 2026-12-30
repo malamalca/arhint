@@ -146,7 +146,7 @@ trait SettingsToolsTrait
         $independent = $args['independent_review'] ?? (bool)$space?->independent_review;
         $current = $this->stages + array_intersect_key($existing, array_flip($codes));
         $layout = StageLayout::select($current, $codes, $selection, $statuses);
-        if (!$space && !Location::validName($args['folder'] ?? '')) {
+        if (!$space && !Location::validProjectFolder($args['folder'] ?? '')) {
             throw new ToolException('Choose an available folder from get_cde_settings.');
         }
         if (!$this->preview) {

@@ -216,7 +216,7 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-msgid "Select the disciplines for each stage. Deselecting a stage or discipline removes only its empty standard folders. Files and custom folders stay on the NAS."
+msgid "Select the disciplines for each stage. Deselecting a stage or discipline removes only empty standard folders created by CDE. Existing folders and files are kept."
 msgstr ""
 
 msgid "Settings saved. Some empty folders could not be removed."
@@ -453,7 +453,7 @@ msgstr ""
 msgid "Waiting for first export scan"
 msgstr ""
 
-msgid "Creates WIP, Shared and Published folders for each stage and project-wide revision storage. Existing files are kept."
+msgid "CDE adds missing WIP, Shared and Published folders for each stage and a shared revision store."
 msgstr ""
 
 msgid "Exports include files in selected WIP folders and their subfolders."

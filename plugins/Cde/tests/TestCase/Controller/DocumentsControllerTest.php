@@ -72,11 +72,14 @@ class DocumentsControllerTest extends TestCase
         ]);
         $this->tree = [
             '/Projects' => ['Building' => null, 'README.pdf' => 10],
+            '/Projects/Building' => [],
             self::ROOT => ['ARC' => null, 'STR' => null, 'draft.tmp' => 5, '~pending.pdf' => 8],
             self::ROOT . '/ARC' => ['Plan.pdf' => 4, 'Models' => null],
             self::ROOT . '/ARC/Models' => ['House.ifc' => 4],
             self::ROOT . '/STR' => ['Frame.ifc' => 4],
             '/Projects/Building/02_DGD/01_WIP' => ['Other.pdf' => 4],
+            '/Projects/Building/02_DGD/02_SHARED' => [],
+            '/Projects/Building/03_PZI/02_SHARED' => [],
         ];
         $this->enableSecurityToken();
         $this->enableCsrfToken();
@@ -143,6 +146,7 @@ class DocumentsControllerTest extends TestCase
                 foreach (json_decode($params['folder_path']) as $i => $folder) {
                     if ($folder === '/Projects') {
                         $this->assertSame('false', $params['force_parent']);
+                        $this->tree[$folder . '/' . json_decode($params['name'])[$i]] = [];
                     }
                     $this->created[] = $folder . '/' . json_decode($params['name'])[$i];
                     if (str_starts_with($folder, self::TRASH) || str_contains($folder, '/_CDE_STORAGE/_WITHDRAWN/')) {
@@ -584,6 +588,120 @@ class DocumentsControllerTest extends TestCase
         $this->assertResponseNotContains(__d('cde', 'No available project folders.'));
     }
 
+    public function testYearFolderChoicesAndLink(): void
+    {
+        $this->login(USER_ADMIN);
+        $url = self::URL . 'setup/';
+        $this->tree['/Projects'] += ['2025' => null, '_p2026' => null, '_p26' => null];
+        $this->tree['/Projects/2025'] = ['House' => null, '#recycle' => null, 'Plan.pdf' => 3];
+        $this->tree['/Projects/_p2026'] = ['House' => null, 'School' => null];
+        $this->tree['/Projects/_p2026/House'] = [];
+        $this->get($url . self::PROJECT);
+        $this->assertResponseOk();
+        $this->assertResponseContains('value="Building"');
+        $this->assertResponseContains('value="2025/House"');
+        $this->assertResponseNotContains('value="2025"');
+        $this->assertResponseNotContains('2025/Plan.pdf');
+        $this->assertResponseNotContains('#recycle');
+        $this->assertNotContains('/Projects/_p2026', $this->listed);
+        Configure::write('Cde.roots.' . COMPANY_FIRST, '/Projects/_p{{year}}');
+        $this->get($url . self::PROJECT);
+        $this->assertResponseContains('<optgroup label="_p2026"');
+        $this->assertResponseContains('value="_p2026/House"');
+        $this->assertResponseContains('value="2025/House"');
+        $this->assertNotContains('/Projects/_p26', $this->listed);
+        $this->assertNotContains('/Projects/_p2026/House', $this->listed);
+        $this->listed = [];
+        $this->post($url . self::PROJECT, ['folder' => '_p2026/House', 'stages' => ['PID']]);
+        $this->assertRedirect(['action' => 'index', self::PROJECT]);
+        $this->assertNotContains('/Projects/2025', $this->listed);
+        $this->assertContains('/Projects/_p2026/House/05_PID/01_WIP', $this->created);
+        $space = $this->fetchTable('Cde.Spaces')->get(self::PROJECT);
+        $this->assertSame('_p2026/House', $space->folder);
+        $this->assertSame('_p2026/House', (new SyncPlan())->company(COMPANY_FIRST)['projects'][0]['folder']);
+        Configure::write('Cde.roots.' . COMPANY_FIRST, ['path' => '/Projects', 'template' => '_p{{year}}']);
+        $this->get($url . self::OTHER);
+        $this->assertResponseNotContains('value="_p2026/House"');
+        $this->assertResponseContains('value="_p2026/School"');
+        Configure::write('Cde.roots.' . COMPANY_FIRST, '/Projects');
+        $this->assertSame('/Projects/_p2026/House', (new Location(COMPANY_FIRST))->project($space));
+        $this->get($url . self::OTHER);
+        $this->assertResponseNotContains('value="_p2026"');
+    }
+
+    public function testYearFolderLinkRejectsInvalidOrStaleSelection(): void
+    {
+        $this->login(USER_ADMIN);
+        $this->tree['/Projects']['2025'] = null;
+        $this->tree['/Projects/2025'] = ['House' => null, 'Plan.pdf' => 5];
+        $this->tree['/Projects/Building'] = ['House' => null];
+        foreach (['2025', '2025/Removed', '2025/Plan.pdf', '2025/House/Sub', '2025/..', 'Building/House'] as $folder) {
+            $this->post(self::URL . 'setup/' . self::PROJECT, ['folder' => $folder, 'stages' => ['PID']]);
+            $this->assertRedirect(['action' => 'setup', self::PROJECT]);
+        }
+        $this->assertEmpty($this->created);
+        $this->assertNotContains('/Projects/Building', $this->listed);
+    }
+
+    public function testExistingStageAndDisciplineFoldersArePreserved(): void
+    {
+        $this->login(USER_ADMIN);
+        $url = self::URL . 'setup/' . self::PROJECT;
+        $base = '/Projects/Building';
+        $pid = $base . '/05_PID';
+        $this->tree[$base] = ['05_PID' => null, '_CDE_STORAGE' => null];
+        $this->tree[$pid] = ['01_WIP' => null, '03_PUBLISHED' => null];
+        $this->tree[$pid . '/01_WIP'] = ['ARC' => null];
+        $this->tree[$pid . '/01_WIP/ARC'] = [];
+        $this->tree[$pid . '/03_PUBLISHED'] = [];
+        $this->post($url, ['folder' => 'Building', 'stages' => ['PID'], 'disciplines' => ['PID' => ['ARC']]]);
+        $this->assertRedirect(['action' => 'index', self::PROJECT]);
+        $this->assertNotContains($base . '/_CDE_STORAGE', $this->created);
+        $this->assertNotContains($pid, $this->created);
+        $this->assertNotContains($pid . '/01_WIP', $this->created);
+        $this->assertNotContains($pid . '/01_WIP/ARC', $this->created);
+        $this->assertNotContains($pid . '/03_PUBLISHED', $this->created);
+        $this->assertContains($pid . '/02_SHARED/ARC', $this->created);
+        $this->tree[$pid . '/02_SHARED'] = ['ARC' => null];
+        $this->tree[$pid . '/02_SHARED/ARC'] = [];
+        $space = $this->fetchTable('Cde.Spaces')->get(self::PROJECT);
+        $this->post($url, [
+            'version' => hash('sha256', json_encode($space->stages, JSON_THROW_ON_ERROR)),
+            'stages' => ['PID' => '0'],
+        ]);
+        $this->assertRedirect(['action' => 'index', self::PROJECT]);
+        $this->assertSame([$pid . '/02_SHARED/ARC', $pid . '/02_SHARED'], $this->deleted);
+    }
+
+    public function testEmptyStageAndLegacyFoldersStayOnNas(): void
+    {
+        $this->login(USER_ADMIN);
+        $url = self::URL . 'setup/' . self::PROJECT;
+        $base = '/Projects/Building';
+        $pid = $base . '/05_PID';
+        $this->tree[$base] = ['05_PID' => null];
+        $this->tree[$pid] = [];
+        $this->post($url, ['folder' => 'Building', 'stages' => ['PID'], 'disciplines' => ['PID' => []]]);
+        $this->assertRedirect(['action' => 'index', self::PROJECT]);
+        $this->assertNotContains($pid, $this->created);
+        $spaces = $this->fetchTable('Cde.Spaces');
+        $space = $spaces->get(self::PROJECT);
+        $this->tree[$base . '/02_DGD'] = [];
+        $this->tree[$base . '/02_DGD/01_WIP'] = [];
+        $layout = $space->stages + ['DGD' => ['folder' => '02_DGD', 'disciplines' => []]];
+        $spaces->updateAll(['stages' => $layout], ['project_id' => self::PROJECT]);
+        $this->listed = [];
+        $this->post($url, [
+            'version' => hash('sha256', json_encode($layout, JSON_THROW_ON_ERROR)),
+            'stages' => ['PID' => '0', 'DGD' => '0'],
+        ]);
+        $this->assertRedirect(['action' => 'index', self::PROJECT]);
+        $this->assertContains($pid . '/01_WIP', $this->listed);
+        $this->assertNotContains($pid, $this->listed);
+        $this->assertNotContains($base . '/02_DGD/01_WIP', $this->listed);
+        $this->assertEmpty($this->deleted);
+    }
+
     /**
      * @return void
      */
@@ -814,6 +932,7 @@ class DocumentsControllerTest extends TestCase
         $this->assertRedirect();
         $this->assertSame(1, $accounts->find()->count());
         $this->tree['/Projects']['Second'] = null;
+        $this->tree['/Projects/Second'] = [];
         $this->post(self::URL . 'setup/' . self::OTHER, ['folder' => 'Second', 'stages' => ['PZI']]);
         $this->assertRedirect();
         $this->post('/projects/projects/user/' . self::OTHER, [

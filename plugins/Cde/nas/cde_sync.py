@@ -199,8 +199,8 @@ def protected_checks(config, project, root):
 def targets(root, relative):
     # Navigation on this folder only. No inheritance to sibling stages or disciplines.
     parts = relative.split('/')
-    require(len(parts) == 4 and parts[2] == '01_WIP'
-            and re.fullmatch(r'[A-Z][A-Z0-9_-]{0,23}', parts[3]), 'Invalid WIP path')
+    require(len(parts) in (4, 5) and parts[-2] == '01_WIP'
+            and re.fullmatch(r'[A-Z][A-Z0-9_-]{0,23}', parts[-1]), 'Invalid WIP path')
     for i in range(len(parts)):
         yield checked_path(root, '/'.join(parts[:i])), 'allow:r-x---a-R-c--:----'
     # No ACL/owner changes. Delete children but do not grant deletion of the discipline root itself.
@@ -218,15 +218,20 @@ def validate(config, plan):
             and plan['root'] == '/' + '/'.join(root.parts[2:])
             and abs(time.time() - plan['issued']) < 180, 'Wrong company, share, schema or time')
     require(isinstance(plan['projects'], list), 'Missing projects')
-    projects, groups, folders, users = set(), set(), set(), {}
+    projects, groups, folders, parents, users = set(), set(), set(), set(), {}
     for project in plan['projects']:
         pid = identifier(project['id'])
-        folder = component(project['folder'])
-        require(pid not in projects and folder.casefold() not in folders
+        parts = project['folder'].split('/')
+        require(len(parts) in (1, 2), 'Invalid project depth')
+        folder = '/'.join(component(part) for part in parts).casefold()
+        first = parts[0].casefold()
+        require(pid not in projects and folder not in folders and folder not in parents and first not in folders
                 and type(project['enabled']) is bool and re.fullmatch('[a-f0-9]{64}', project['version']),
                 'Duplicate or invalid project')
         projects.add(pid)
-        folders.add(folder.casefold())
+        folders.add(folder)
+        if len(parts) == 2:
+            parents.add(first)
         for aid, username in project['accounts'].items():
             require(users.setdefault(identifier(aid), username) == username, 'Conflicting account')
         for name, group in project['groups'].items():

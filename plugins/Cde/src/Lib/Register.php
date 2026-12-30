@@ -26,16 +26,34 @@ final class Register
     }
 
     /**
+     * Read one level below year directories. On submission recheck only the selected branch.
+     *
      * @return list<string>
      */
-    public function choices(): array
+    public function choices(?string $selection = null): array
     {
-        $taken = $this->fetchTable('Cde.Spaces')->find()->select(['location_key'])
-            ->all()->extract('location_key')->toArray();
+        /** @var \Cde\Model\Table\SpacesTable $spaces */
+        $spaces = $this->fetchTable('Cde.Spaces');
+        [$linked, $parents] = $spaces->reservedLocations($this->location);
+        $branch = $selection === null ? null : explode('/', $selection, 2)[0];
         $folders = [];
         foreach ($this->station->listing($this->location->root, true) as $item) {
-            if (!in_array($this->location->key($item['name']), $taken, true)) {
-                $folders[] = $item['name'];
+            $name = $item['name'];
+            $key = $this->location->key($name);
+            if (($branch !== null && $branch !== $name) || isset($linked[$key])) {
+                continue;
+            }
+            if (!$this->location->isYearFolder($name)) {
+                if (!isset($parents[$key])) {
+                    $folders[] = $name;
+                }
+                continue;
+            }
+            foreach ($this->station->listing($item['path'], true) as $child) {
+                $folder = $name . '/' . $child['name'];
+                if (Location::validProjectFolder($folder) && !isset($linked[$this->location->key($folder)])) {
+                    $folders[] = $folder;
+                }
             }
         }
 
@@ -48,12 +66,15 @@ final class Register
     public function create(Project $project): void
     {
         $folder = Location::projectSlug($project->no, $project->title);
+        /** @var \Cde\Model\Table\SpacesTable $spaces */
         $spaces = $this->fetchTable('Cde.Spaces');
         if ($spaces->exists(['project_id' => $project->id])) {
             return;
         }
         $conflict = __d('cde', 'The folder {0} already exists. Link it explicitly or check the project name.', $folder);
-        if ($spaces->exists(['location_key' => $this->location->key($folder)])) {
+        [$linked, $parents] = $spaces->reservedLocations($this->location);
+        $key = $this->location->key($folder);
+        if (isset($linked[$key]) || isset($parents[$key])) {
             throw new StorageException($conflict);
         }
         foreach ($this->station->listing($this->location->root) as $entry) {
@@ -78,7 +99,10 @@ final class Register
     ): void {
         $spaces = $this->fetchTable('Cde.Spaces');
         $stages = StageLayout::select([], $codes, $selection, $statuses);
-        if ($spaces->exists(['project_id' => $projectId]) || !in_array($folder, $this->choices(), true)) {
+        if (
+            !Location::validProjectFolder($folder) || $spaces->exists(['project_id' => $projectId]) ||
+            !in_array($folder, $this->choices($folder), true)
+        ) {
             throw new StorageException(__d('cde', 'Choose an available folder and at least one stage.'));
         }
         $this->attach($projectId, $folder, $stages, $independent);
@@ -94,9 +118,8 @@ final class Register
         $space->project_id = $projectId;
         $space->folder = $folder;
         $space->location_key = $this->location->key($folder);
-        $space->stages = $stages;
         $space->independent_review = $independent;
-        $this->station->provision($this->location->project($space), $stages);
+        $space->stages = $this->station->provision($this->location->project($space), $stages);
         $spaces->saveOrFail($space);
     }
 
@@ -128,7 +151,7 @@ final class Register
         ) {
             throw new StorageException(__d('cde', 'A stage has current releases. Set it to Completed instead.'));
         }
-        $this->station->provision($project, $stages, $current);
+        $stages = $this->station->provision($project, $stages, $current);
         $updated = $this->fetchTable('Cde.Spaces')->updateAll(
             [
                 'stages' => $stages, 'generation' => $space->generation + 1,

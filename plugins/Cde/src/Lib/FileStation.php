@@ -219,27 +219,64 @@ final class FileStation
     }
 
     /**
-     * Create the stage trees without overwriting existing files or changing NAS permissions.
+     * Parents precede children so a newly created subtree needs no additional NAS lookups.
+     *
+     * @return list<string>
      */
-    public function provision(string $project, array $stages, ?array $existing = null): void
+    private function stagePaths(array $stage): array
     {
-        $paths = $existing === null ? ['00_PROJECT', '04_CONSTRUCTION', '06_HANDOVER', '_CDE_STORAGE'] : [];
+        $folder = $stage['folder'];
+        $paths = [$folder, $folder . '/01_WIP', $folder . '/02_SHARED', $folder . '/03_PUBLISHED'];
+        foreach ($stage['disciplines'] as $discipline) {
+            $paths[] = $folder . '/01_WIP/' . $discipline;
+            $paths[] = $folder . '/02_SHARED/' . $discipline;
+        }
+
+        return $paths;
+    }
+
+    /**
+     * Only request missing directories. Remember which standard paths CDE can later clean up.
+     */
+    public function provision(string $project, array $stages, ?array $existing = null): array
+    {
+        $common = ['00_PROJECT', '04_CONSTRUCTION', '06_HANDOVER', '_CDE_STORAGE'];
+        $candidates = $existing === null ? array_fill_keys($common, null) : [];
         foreach ($stages as $code => $stage) {
-            $folder = $stage['folder'];
-            if (!isset($existing[$code])) {
-                foreach (['01_WIP', '02_SHARED', '03_PUBLISHED'] as $state) {
-                    $paths[] = $folder . '/' . $state;
-                }
-            }
-            foreach (array_diff($stage['disciplines'], $existing[$code]['disciplines'] ?? []) as $discipline) {
-                $paths[] = $folder . '/01_WIP/' . $discipline;
-                $paths[] = $folder . '/02_SHARED/' . $discipline;
+            $paths = $this->stagePaths($stage);
+            $previous = isset($existing[$code]) ? $this->stagePaths($existing[$code]) : [];
+            $stages[$code]['managed'] = array_values(array_intersect($existing[$code]['managed'] ?? [], $paths));
+            foreach (array_diff($paths, $previous) as $path) {
+                $candidates[$path] = $code;
             }
         }
-        foreach (array_chunk($paths, 30) as $batch) {
+        $listings = $missing = [];
+        foreach ($candidates as $path => $code) {
+            $full = $project . '/' . $path;
+            $parent = dirname($full);
+            if (!isset($listings[$parent])) {
+                $listings[$parent] = [];
+                foreach ($this->listing($parent) as $entry) {
+                    $listings[$parent][mb_strtolower($entry['name'])] = $entry;
+                }
+            }
+            $entry = $listings[$parent][mb_strtolower(basename($full))] ?? null;
+            if ($entry !== null) {
+                if (!$entry['isdir'] || $entry['path'] !== $full) {
+                    throw new StorageException(__d('cde', 'Unexpected File Station entry.'));
+                }
+                continue;
+            }
+            $listings[$full] = [];
+            $missing[] = $full;
+            if ($code !== null) {
+                $stages[$code]['managed'][] = $path;
+            }
+        }
+        foreach (array_chunk($missing, 30) as $batch) {
             $parents = $names = [];
             foreach ($batch as $path) {
-                $parents[] = dirname($project . '/' . $path);
+                $parents[] = dirname($path);
                 $names[] = basename($path);
             }
             $this->call('SYNO.FileStation.CreateFolder', 'create', [
@@ -248,6 +285,8 @@ final class FileStation
                 'force_parent' => 'true',
             ]);
         }
+
+        return $stages;
     }
 
     /**
@@ -257,17 +296,12 @@ final class FileStation
     public function removeUnusedFolders(string $project, array $previous, array $stages): void
     {
         foreach ($previous as $code => $old) {
-            $base = $project . '/' . $old['folder'];
-            $removed = array_diff($old['disciplines'], $stages[$code]['disciplines'] ?? []);
-            foreach ($removed as $discipline) {
-                $this->removeEmptyFolder($base . '/01_WIP/' . $discipline);
-                $this->removeEmptyFolder($base . '/02_SHARED/' . $discipline);
-            }
-            if (!isset($stages[$code])) {
-                foreach (['01_WIP', '02_SHARED', '03_PUBLISHED'] as $state) {
-                    $this->removeEmptyFolder($base . '/' . $state);
-                }
-                $this->removeEmptyFolder($base);
+            $known = array_intersect($this->stagePaths($old), $old['managed'] ?? []);
+            $keep = isset($stages[$code]) ? $this->stagePaths($stages[$code]) : [];
+            $removed = array_diff($known, $keep);
+            usort($removed, static fn($a, $b) => substr_count($b, '/') <=> substr_count($a, '/'));
+            foreach ($removed as $path) {
+                $this->removeEmptyFolder($project . '/' . $path);
             }
         }
     }

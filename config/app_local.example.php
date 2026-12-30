@@ -31,6 +31,8 @@ return [
         ],
         'roots' => [
             // 'company-uuid' => '/Projects',
+            // Four-digit years are automatic. To also list projects under _p2026, _p2025, etc. use
+            // 'company-uuid' => '/Projects/_p{{year}}',
         ],
     ],
 

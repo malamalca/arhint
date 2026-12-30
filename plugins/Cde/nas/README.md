@@ -12,6 +12,8 @@ The scheduled task initiates both connections to Arhint over HTTPS. Arhint recei
 
 ## Install on the NAS
 
+Before linking a project under a year folder, update the installed `cde_sync.py` from this package. Keep the existing configuration and state. The company root stays the same. For a path such as `_p2026/Building`, the agent grants navigation on the year folder without inheritance. Only the assigned WIP discipline receives write access.
+
 Use one private directory per company. The [DSM CLI](https://global.download.synology.com/download/Document/Software/DeveloperGuide/Firmware/DSM/All/enu/Synology_DiskStation_Administration_CLI_Guide.pdf#page=7) requires superuser privileges for group administration. As a DSM administrator, install the reviewed script and the edited config in a root-owned directory outside all shared folders, such as /volume1/@arhint-cde. Use mode 0700 for the directory and 0600 for the files. Never execute a task as root from a folder writable by collaborators. Do not copy the files through a project WIP directory.
 
 Copy config.example.json to config.json. Set the following values.

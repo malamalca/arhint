@@ -217,8 +217,8 @@ msgstr "Faze in stroke so shranjene."
 msgid "Save changes"
 msgstr "Shrani spremembe"
 
-msgid "Select the disciplines for each stage. Deselecting a stage or discipline removes only its empty standard folders. Files and custom folders stay on the NAS."
-msgstr "Izberite stroke za vsako fazo. Ob izključitvi faze ali stroke se izbrišejo le njene prazne standardne mape. Datoteke in lastne mape ostanejo na NAS-u."
+msgid "Select the disciplines for each stage. Deselecting a stage or discipline removes only empty standard folders created by CDE. Existing folders and files are kept."
+msgstr "Izberite stroke za vsako fazo. Ob izklopu faze ali stroke CDE izbriše le prazne standardne mape, ki jih je ustvaril sam. Že obstoječe mape in datoteke se ohranijo."
 
 msgid "Settings saved. Some empty folders could not be removed."
 msgstr "Nastavitve so shranjene. Nekaterih praznih map ni bilo mogoče odstraniti."
@@ -454,8 +454,8 @@ msgstr "Zadnji pregled izvozov · {0}"
 msgid "Waiting for first export scan"
 msgstr "Čakanje na prvi pregled izvozov"
 
-msgid "Creates WIP, Shared and Published folders for each stage and project-wide revision storage. Existing files are kept."
-msgstr "Za vsako fazo ustvari mape WIP, Shared in Published ter skupno shrambo revizij za projekt. Obstoječe datoteke se ohranijo."
+msgid "CDE adds missing WIP, Shared and Published folders for each stage and a shared revision store."
+msgstr "CDE za vsako fazo doda manjkajoče mape WIP, Shared in Published ter za celoten projekt skupno shrambo revizij."
 
 msgid "Exports include files in selected WIP folders and their subfolders."
 msgstr "Izvozi vključujejo datoteke iz označenih map WIP in njihovih podmap."
