@@ -18,6 +18,7 @@ use Cde\Command\ScanCommand;
 use Cde\Lib\FileStation;
 use Cde\Lib\Location;
 use Cde\Lib\Register;
+use Cde\Lib\ReviewAnnotation;
 use Cde\Lib\StageLayout;
 use Cde\Lib\StorageException;
 use Cde\Lib\SyncPlan;
@@ -27,6 +28,7 @@ use Laminas\Diactoros\UploadedFile;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use TCPDF;
+use ZipArchive;
 
 class DocumentsControllerTest extends TestCase
 {
@@ -363,9 +365,17 @@ class DocumentsControllerTest extends TestCase
         $this->get($catalog . '&state=review');
         $this->assertResponseContains($first->id);
         $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
-        $this->assertStringContainsString('/review/', $page->querySelector('td a.file')->getAttribute('href'));
-        $this->assertNotNull($page->querySelector('.revision-states a.review'));
+        $preview = $page->querySelector('td a.file')->getAttribute('href');
+        $this->assertStringContainsString('/preview-revision/' . self::PROJECT . '/' . $first->id, $preview);
+        $this->assertNotNull($page->querySelector('.revision-states a .review'));
+        $this->assertNull($page->querySelector('td a.file .open-label'));
         $this->assertResponseNotContains('/submit/');
+        $this->get($preview);
+        $this->assertResponseOk();
+        $this->assertResponseContains('/snapshot/' . self::PROJECT . '/' . $first->id);
+        $this->assertResponseContains('data-pdf=');
+        $this->assertResponseNotContains('class="review-panel"');
+        $this->assertResponseNotContains('/download/');
         $this->get($catalog . '&state=changed');
         $this->assertResponseNotContains($path);
         $this->contents[$folder . '/Plan.PDF'] = 'edit';
@@ -449,8 +459,16 @@ class DocumentsControllerTest extends TestCase
         $this->post($action, ['path' => $path, 'enabled' => '1']);
         $this->assertRedirect();
         $this->get($index . '&folder=ARC/Plans');
-        $this->assertResponseContains('class="export-badge"');
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $folder = $page->querySelector('a.file[title="ARC/Plans/PDF"]');
+        $this->assertNotNull($folder->querySelector('use[href="#folder-export"]'));
+        $this->assertSame(__d('cde', 'Export folder'), $folder->querySelector('small.export-folder')->textContent);
+        $this->assertNotNull($page->querySelector('a.file[title="ARC/Plans/PDF-old"] use[href="#folder"]'));
+        $this->assertNull($page->querySelector('.state .export-folder'));
         $this->assertResponseContains('export-folder/');
+        $this->get($index . '&folder=' . $path);
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $this->assertNotNull($page->querySelector('p > .export-folder use[href="#folder-export"]'));
         $this->scan(1000);
         $this->assertSame(1, $this->scan(1060));
         $entry = $this->fetchTable('Cde.Entries')->find()->firstOrFail();
@@ -667,12 +685,12 @@ class DocumentsControllerTest extends TestCase
         $this->assertSame('Registriraj', I18n::getTranslator('cde', 'sl_SI')->translate('Register file'));
         $this->assertSame('Register', I18n::getTranslator('cde', 'sl_SI')->translate('Register'));
 
-        $all = ['documents', 'catalog', 'reviews', 'shared', 'published'];
+        $all = ['documents', 'catalog', 'annotations', 'reviews', 'shared', 'published'];
         $roles = [
             'administrator' => $all,
             'manager' => $all,
-            'contributor' => ['documents', 'catalog', 'shared', 'published'],
-            'reviewer' => ['catalog', 'reviews', 'shared', 'published'],
+            'contributor' => ['documents', 'catalog', 'annotations', 'shared', 'published'],
+            'reviewer' => ['catalog', 'annotations', 'reviews', 'shared', 'published'],
             'viewer' => [],
         ];
         foreach ($roles as $role => $expected) {
@@ -1217,12 +1235,18 @@ class DocumentsControllerTest extends TestCase
         $this->assertResponseContains('Incorrect dimensions');
         $this->assertResponseNotContains($withdraw);
         $this->get($index . 'archive');
-        $this->assertRevisionRows([$revision->id]);
+        $this->assertRevisionRows([$revision->id], true);
+        $this->get(self::URL . 'preview-revision/' . $key . '?from=archive');
+        $this->assertResponseOk();
+        $this->assertResponseContains(__d('cde', 'Publication revoked. Do not use this revision for construction.'));
+        $this->assertResponseContains('tab=archive');
         $this->get($index . 'reviews');
         $this->assertResponseNotContains('Plan.pdf');
         $this->post($withdraw . '/published', ['review_version' => '4', 'comment' => 'duplicate']);
         $this->assertResponseCode(403);
         $this->login(USER_COMMON);
+        $this->get(self::URL . 'preview-revision/' . $key);
+        $this->assertResponseCode(403);
         $this->get(self::URL . 'snapshot/' . $key);
         $this->assertResponseCode(403);
         $this->get($index . 'site');
@@ -1649,6 +1673,22 @@ class DocumentsControllerTest extends TestCase
         $this->assertNotNull($page->querySelector('#file-search input[name="direction"][value="asc"]'));
     }
 
+    public function testModelFileIcons(): void
+    {
+        $this->linkLegacy();
+        $this->tree[self::ROOT . '/ARC/Models']['Site.IFCZIP'] = 4;
+        $this->scan(1000);
+        $this->scan(1060);
+        $this->get(self::URL . 'index/' . self::PROJECT . '?stage=PZI&tab=documents&all=1');
+        $this->assertResponseOk();
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $this->assertNotNull($page->querySelector('symbol#cube path[d]'));
+        foreach (['House.ifc', 'Site.IFCZIP'] as $name) {
+            $selector = 'a.file[title="ARC/Models/' . $name . '"] svg use[href="#cube"]';
+            $this->assertNotNull($page->querySelector($selector), $name);
+        }
+    }
+
     public function testWorkingSortWithSearchAndPreview(): void
     {
         $this->link();
@@ -1721,6 +1761,13 @@ class DocumentsControllerTest extends TestCase
         $this->assertNull($panel->querySelector('[data-vivid]'));
         $this->assertNotNull($panel->querySelector('button[data-measure="distance"]'));
         $this->assertNotNull($panel->querySelector('button[data-measure="area"]'));
+        foreach (['undo' => 'Undo', 'finish' => 'Finish', 'clear-measures' => 'Clear'] as $action => $label) {
+            $button = $panel->querySelector(".measure-actions button[data-$action]");
+            $this->assertNotNull($button->querySelector('svg[aria-hidden="true"] path'));
+            $this->assertSame('', trim($button->textContent));
+            $this->assertSame(__d('cde', $label), $button->getAttribute('aria-label'));
+            $this->assertSame(__d('cde', $label), $button->getAttribute('title'));
+        }
         $this->assertNull($panel->querySelector('[data-snap]'));
         $this->assertNotNull($panel->querySelector('[data-result]'));
         $this->assertNotNull($panel->querySelector('[data-transparent]:not([checked])'));
@@ -1730,7 +1777,10 @@ class DocumentsControllerTest extends TestCase
         $this->assertStringContainsString(__d('cde', 'Working copy. This file may change.'), $footer->textContent);
         $this->assertSame(__d('cde', 'Download file'), $footer->querySelector('a')->textContent);
         $heading = $page->querySelector('.file-preview > h1');
-        $this->assertSame('ARC / Models / House.ifc', preg_replace('/\s+/', ' ', trim($heading->textContent)));
+        $this->assertSame(
+            __d('cde', 'WIP preview') . ' ARC / Models / House.ifc',
+            preg_replace('/\s+/', ' ', trim($heading->textContent)),
+        );
         $folders = $heading->querySelectorAll('a');
         $this->assertCount(2, $folders);
         foreach (['ARC', 'ARC/Models'] as $index => $folder) {
@@ -1785,6 +1835,31 @@ class DocumentsControllerTest extends TestCase
         $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
         $this->assertCount(1, $page->querySelectorAll('.site-discipline'));
         $this->assertSame('STR', $page->querySelector('.site-discipline h3')->textContent);
+    }
+
+    private function assertFileLinks(array $expected): HTMLDocument
+    {
+        $this->assertResponseOk();
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $this->assertNotNull($page->querySelector('td a.file[href*="/preview/"]'));
+        $this->assertNull($page->querySelector('td a.file .open-label'));
+        $this->assertCount(count($expected), $page->querySelectorAll('.revision-states a'));
+        foreach ($expected as [$revision, $states]) {
+            $href = self::URL . 'review/' . self::PROJECT . '/' . $revision->id;
+            $link = $page->querySelector('.revision-states a[href$="' . $href . '"]');
+            $this->assertNotNull($link);
+            $number = sprintf('R%02d', $revision->number);
+            $this->assertNotNull($link->querySelector('svg use[href="#review"]'));
+            $this->assertSame($number, trim($link->querySelector('.open-label')->textContent));
+            $this->assertStringStartsWith(__d('cde', 'Review {0}', $number), $link->getAttribute('aria-label'));
+            $tags = $link->querySelectorAll('.tag');
+            $this->assertCount(count($states), $tags);
+            foreach ($states as $i => $state) {
+                $this->assertSame(__d('cde', $state), $tags[$i]->textContent);
+            }
+        }
+
+        return $page;
     }
 
     /**
@@ -1879,15 +1954,11 @@ class DocumentsControllerTest extends TestCase
         $this->assertSame('edit', $this->contents['/Projects/Building/' . $second->storage_path]);
         $release = self::URL . 'release/' . self::PROJECT . '/' . $second->id;
         $this->get($base . '&folder=ARC');
-        $this->assertResponseContains(__d('cde', 'In review') . ' R02');
-        $this->assertResponseContains(__d('cde', 'Shared') . ' R01');
-        $this->assertResponseContains(__d('cde', 'Published') . ' R01');
+        $this->assertFileLinks([[$second, ['In review']], [$first, ['Shared', 'Published']]]);
         $this->post($release . '/shared');
         foreach (['&folder=ARC', '&tab=catalog'] as $view) {
             $this->get($base . $view);
-            $this->assertResponseContains(__d('cde', 'Shared') . ' R02');
-            $this->assertResponseContains(__d('cde', 'Published') . ' R01');
-            $this->assertResponseNotContains(__d('cde', 'In review') . ' R02');
+            $this->assertFileLinks([[$second, ['Shared']], [$first, ['Published']]]);
         }
         $this->post($release . '/published', ['construction' => '1']);
         $this->post('/projects/projects/user/' . self::PROJECT . '/' . USER_COMMON, [
@@ -1953,6 +2024,420 @@ class DocumentsControllerTest extends TestCase
         $this->assertResponseCode(403);
     }
 
+    /**
+     * Exercise the actual FormHelper signatures across successive saves and the final decision.
+     * IntegrationTestTrait's automatic test tokens hide mismatches in the rendered form.
+     */
+    public function testSignedAnnotationForms(): void
+    {
+        $this->link();
+        $this->post(self::URL . 'submit-working/' . self::PROJECT . '/PZI', [
+            'path' => 'ARC/Plan.pdf', 'size' => '4', 'mtime' => '500', 'purpose' => 'review',
+        ]);
+        $table = $this->fetchTable('Cde.Revisions');
+        $revision = $table->find()->firstOrFail();
+        $review = self::URL . 'review/' . self::PROJECT . '/' . $revision->id;
+        $this->_securityToken = false;
+        foreach (['', '', 'edit', 'move', 'remove', '', 'decide'] as $version => $operation) {
+            $action = $operation === 'decide' ? 'decide' : 'mark';
+            $this->get($review);
+            $this->assertResponseOk();
+            $html = (string)$this->_response->getBody();
+            $page = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+            $form = $page->querySelector('[data-review-form="' . $action . '"]');
+            $this->assertCount(4, $page->querySelectorAll('.review-tabs [role=tab]'));
+            $count = [0, 1, 2, 2, 2, 1, 2][$version];
+            $this->assertCount($count, $page->querySelectorAll('#review-notes [data-anchor]'));
+            $this->assertCount($count, $page->querySelectorAll('[data-note-actions]'));
+            if ($version >= 5) {
+                $this->assertNull($page->querySelector('[data-number="1"], [data-jump="1"]'));
+                $this->assertStringContainsString('Review 2', $page->querySelector('#review-history')->textContent);
+                $this->assertNotNull($page->querySelector('[data-number="2"]'));
+            }
+            if ($version === 6) {
+                $this->assertNotNull($page->querySelector('[data-number="3"]'));
+            }
+            $this->assertNotNull($page->querySelector('#review-decision [data-review-form="decide"]'));
+            $this->assertNotNull($page->querySelector('#review-details [data-review-form="assign"]'));
+            $this->assertNotNull($form);
+            $values = [];
+            foreach ($form->querySelectorAll('input[type=hidden]') as $field) {
+                $name = $field->getAttribute('name');
+                if (!in_array($name, ['_method', '_csrfToken'], true)) {
+                    $values[$name] = $field->getAttribute('value');
+                }
+            }
+            parse_str(http_build_query($values), $fields);
+            $this->assertSame((string)$version, $fields['review_version']);
+            $this->assertArrayHasKey('_Token', $fields);
+            $fields['comment'] = 'Review ' . $version;
+            if ($action === 'mark') {
+                $fields['annotation_action'] = $operation;
+                $fields['annotation_id'] = $operation === '' ? '' :
+                    $page->querySelector('[data-number="1"]')->getAttribute('data-id');
+                $fields['annotation'] = in_array($operation, ['edit', 'remove'], true) ? '' :
+                    json_encode(['page' => $version + 1, 'x' => 0.3, 'y' => 0.5]);
+                $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest']]);
+            } else {
+                $fields['decision'] = 'returned';
+            }
+            $this->post($form->getAttribute('action'), $fields);
+            $this->assertResponseCode($action === 'mark' ? 204 : 302);
+        }
+        $this->assertSame('returned', $table->get($revision->id)->review_result);
+        $this->get($review);
+        $this->assertResponseNotContains('data-note-actions');
+    }
+
+    public function testAnnotationChangesAndExport(): void
+    {
+        $this->link();
+        $this->post(self::URL . 'submit-working/' . self::PROJECT . '/PZI', [
+            'path' => 'ARC/Plan.pdf', 'size' => '4', 'mtime' => '500', 'purpose' => 'review',
+        ]);
+        $revision = $this->fetchTable('Cde.Revisions')->find()->firstOrFail();
+        $key = self::PROJECT . '/' . $revision->id;
+        $decide = self::URL . 'decide/' . $key;
+        $export = self::URL . 'bcf/' . $key;
+        $review = self::URL . 'review/' . $key;
+        $ajax = ['headers' => ['X-Requested-With' => 'XMLHttpRequest']];
+        ob_start();
+        imagepng(imagecreatetruecolor(5, 5));
+        $png = ob_get_clean();
+        $this->post($decide, [
+            'decision' => 'comment', 'comment' => 'Original', 'review_version' => '0',
+            'annotation' => json_encode(['page' => 1, 'x' => 0, 'y' => 1, 'snapshot' => base64_encode($png)]),
+        ]);
+        $files = $this->bcfFiles($export);
+        $path = array_find(array_keys($files), fn($path) => str_ends_with($path, '/markup.bcf'));
+        $events = $this->fetchTable('Cde.ReviewEvents');
+        $id = $events->find()->where(['action' => 'comment'])->firstOrFail()->id;
+        $edit = [
+            'decision' => 'comment', 'comment' => 'Edited', 'annotation_id' => (string)$id,
+            'annotation_action' => 'edit', 'annotation' => '', 'review_version' => '1',
+        ];
+        $events->updateAll(['actor_id' => USER_COMMON], ['id' => $id]);
+        $this->get($review);
+        $this->assertResponseContains('data-review-form="mark"');
+        $this->assertResponseNotContains('data-note-actions');
+        $this->post($decide, $edit);
+        $this->assertResponseCode(403);
+        $events->updateAll(['actor_id' => USER_ADMIN], ['id' => $id]);
+        $this->configRequest($ajax);
+        $this->post($decide, $edit);
+        $this->assertResponseCode(204);
+        $files = $this->bcfFiles($export);
+        $this->assertSame('Edited', (string)simplexml_load_string($files[$path])->Comment->Comment);
+        $this->assertSame($png, $files[dirname($path) . '/snapshot.png']);
+        $this->configRequest($ajax);
+        $this->post($decide, $edit);
+        $this->assertResponseCode(422);
+        $this->configRequest($ajax);
+        $this->post($decide, [
+            'annotation_action' => 'move', 'review_version' => '2',
+            'annotation' => '{"page":4,"x":0.2,"y":0.3}',
+        ] + $edit);
+        $this->assertResponseCode(204);
+        $files = $this->bcfFiles($export);
+        $this->assertStringContainsString('Page 4', $files[$path]);
+        $this->assertArrayNotHasKey(dirname($path) . '/snapshot.png', $files);
+        $this->configRequest($ajax);
+        $this->post($decide, ['annotation_action' => 'remove', 'review_version' => '3'] + $edit);
+        $this->assertResponseCode(204);
+        $this->get($export);
+        $this->assertResponseCode(404);
+        $this->get($review);
+        $this->assertResponseContains('Original');
+        $this->assertResponseContains('Edited');
+        $this->assertResponseNotContains('data-anchor=');
+        $this->configRequest($ajax);
+        $this->post($decide, ['review_version' => '4'] + $edit);
+        $this->assertResponseCode(422);
+        $this->assertSame(4, $this->fetchTable('Cde.Revisions')->get($revision->id)->review_version);
+    }
+
+    public function testReviewAnnotations(): void
+    {
+        $this->link();
+        $this->post('/projects/projects/user/' . self::PROJECT . '/' . USER_COMMON, [
+            'cde_role' => 'reviewer', 'cde_stages' => ['PZI'],
+        ]);
+        $this->post(self::URL . 'submit-working/' . self::PROJECT . '/PZI', [
+            'path' => 'ARC/Plan.pdf', 'size' => '4', 'mtime' => '500', 'purpose' => 'review',
+            'reviewer_id' => USER_COMMON,
+        ]);
+        $table = $this->fetchTable('Cde.Revisions');
+        $revision = $table->find()->firstOrFail();
+        $key = self::PROJECT . '/' . $revision->id;
+        $decide = self::URL . 'decide/' . $key;
+        $review = self::URL . 'review/' . $key;
+        $export = self::URL . 'bcf/' . $key;
+        $this->get($export);
+        $this->assertResponseCode(404);
+        $note = ['decision' => 'comment', 'comment' => 'Check <roof> & façade'];
+        $point = ['page' => 3, 'x' => 0.25, 'y' => 1];
+        $this->post($decide, $note + ['annotation' => json_encode($point)]);
+        $this->assertResponseCode(403);
+        $this->login(USER_COMMON);
+        $this->get($review);
+        $this->assertResponseContains('data-review-form="mark"');
+        $invalid = [
+            '{', [], '{"page":0,"x":1,"y":0}', '{"page":1,"x":"0","y":0}', '{"page":1,"x":2,"y":0}',
+            '{"page":1,"x":1,"y":0,"snapshot":"bad"}', '{"point":[1,2,3],"eye":[4,5,6],"fov":42}',
+        ];
+        foreach ($invalid as $bad) {
+            $this->post($decide, $note + ['annotation' => $bad]);
+            $this->assertRedirect($review);
+        }
+        $this->assertSame(0, $table->get($revision->id)->review_version);
+        ob_start();
+        imagepng(imagecreatetruecolor(5, 5));
+        $png = ob_get_clean();
+        $first = $note + ['annotation' => json_encode($point + ['snapshot' => base64_encode($png)])];
+        $ajax = ['headers' => ['X-Requested-With' => 'XMLHttpRequest']];
+        $this->configRequest($ajax);
+        $this->post($decide, $first);
+        $this->assertResponseCode(204);
+        $this->get($review);
+        $this->assertResponseContains('data-anchor=');
+        $this->assertResponseContains('Check &lt;roof&gt; &amp; façade');
+        $this->configRequest($ajax);
+        $this->post($decide, $first); // stale
+        $this->assertResponseCode(422);
+        $this->assertSame(1, $table->get($revision->id)->review_version);
+        $this->post($decide, [
+            'decision' => 'comment', 'review_version' => '1', 'comment' => 'Door',
+            'annotation' => '{"page":1,"x":0.1,"y":0.4}',
+        ]);
+        $this->assertSame(2, $table->get($revision->id)->review_version);
+        $this->assertNull($table->get($revision->id)->review_result);
+        $this->get($review);
+        $html = (string)$this->_response->getBody();
+        $this->assertStringNotContainsString(base64_encode($png), $html);
+        $pins = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelectorAll('[data-anchor]');
+        $this->assertCount(2, $pins);
+        $this->assertSame('2', $pins[0]->getAttribute('data-number'));
+        $this->assertSame('1', $pins[1]->getAttribute('data-number'));
+        $this->assertSame($point, json_decode($pins[1]->getAttribute('data-anchor'), true));
+        $this->post($decide, ['decision' => 'shared', 'review_version' => '2']);
+        $this->assertRedirect();
+        $this->get($review);
+        $this->assertResponseNotContains('id="tab-decision"');
+        $this->assertResponseContains('id="tab-notes"');
+        $this->login(USER_ADMIN);
+        $this->get($review);
+        $this->assertResponseContains('Check &lt;roof&gt; &amp; façade');
+        $this->assertResponseNotContains('data-review-form="mark"');
+        $this->assertResponseContains('id="tab-decision"'); // A manager can still authorize publication.
+        $this->assertResponseContains('id="tab-notes"');
+        $files = $this->bcfFiles($export);
+        $this->assertCount(6, $files);
+        $this->assertSame('2.1', (string)simplexml_load_string($files['bcf.version'])['VersionId']);
+        $topics = array_filter(array_keys($files), fn($path) => str_ends_with($path, '/markup.bcf'));
+        $topic = simplexml_load_string($files[reset($topics)]);
+        $this->assertArrayHasKey($topic->Topic['Guid'] . '/', $files);
+        $this->assertSame($note['comment'], (string)$topic->Comment->Comment);
+        $this->assertStringContainsString('Page 3', (string)$topic->Topic->Description);
+        $this->assertSame($png, $files[$topic->Topic['Guid'] . '/snapshot.png']);
+        $this->assertSame(array_keys($files), array_keys($this->bcfFiles($export)));
+        $this->fetchTable('Projects.ProjectsUsers')->updateAll([
+            'cde_role' => 'contributor', 'cde_discipline' => 'STR',
+        ], ['user_id' => USER_COMMON]);
+        $this->login(USER_COMMON);
+        $this->get($review);
+        $this->assertResponseOk();
+        $this->assertResponseContains('data-anchor');
+        $this->assertResponseNotContains('data-bcf');
+        $this->assertResponseNotContains('/discuss/');
+        $this->get(self::URL . 'index/' . self::PROJECT . '?stage=PZI&tab=annotations');
+        $this->assertResponseContains('Check &lt;roof&gt; &amp; façade');
+        $this->post(self::URL . 'discuss/' . $key . '/1/resolve', ['review_version' => '3']);
+        $this->assertResponseCode(403);
+        $this->get($export);
+        $this->assertResponseCode(403);
+    }
+
+    public function testProjectDiscussionsAndUnreadNotices(): void
+    {
+        $this->link();
+        $this->post('/projects/projects/user/' . self::PROJECT . '/' . USER_COMMON, [
+            'cde_role' => 'contributor', 'cde_discipline' => 'ARC', 'cde_stages' => ['PZI'],
+        ]);
+        $submit = self::URL . 'submit-working/' . self::PROJECT . '/PZI';
+        $index = self::URL . 'index/' . self::PROJECT . '?stage=PZI&tab=';
+        $fields = ['size' => '4', 'mtime' => '500', 'purpose' => 'review'];
+        $this->login(USER_COMMON);
+        $this->post($submit, ['path' => 'ARC/Plan.pdf'] + $fields);
+        $table = $this->fetchTable('Cde.Revisions');
+        $revision = $table->find()->firstOrFail();
+        $key = self::PROJECT . '/' . $revision->id;
+        $this->login(USER_ADMIN);
+        $this->post(self::URL . 'decide/' . $key, [
+            'decision' => 'comment', 'comment' => 'Check the duct', 'annotation' => '{"page":2,"x":0.2,"y":0.5}',
+        ]);
+        $note = $this->fetchTable('Cde.ReviewEvents')->find()->where(['action' => 'comment'])->firstOrFail();
+        $this->post($submit, ['path' => 'STR/Frame.ifc'] + $fields);
+        $other = $table->find()->where(['id !=' => $revision->id])->firstOrFail();
+        $this->post(self::URL . 'decide/' . self::PROJECT . '/' . $other->id, [
+            'decision' => 'comment', 'comment' => 'Check the beam',
+        ]);
+        $this->get($index . 'annotations');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Check the duct');
+        $this->assertResponseContains('Check the beam');
+        $this->assertResponseContains(__d('cde', 'Annotations') . ' (2)');
+        $this->login(USER_COMMON);
+        $this->get($index . 'annotations');
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('Check the beam');
+        $this->assertResponseContains(__d('cde', 'Annotations') . ' (1)');
+        $this->assertResponseContains('class="notice-count">1');
+        $review = self::URL . 'review/' . $key . '?note=' . $note->id;
+        $this->assertResponseContains($review);
+        $this->get($index . 'notifications');
+        $this->assertResponseContains($review);
+        $this->assertResponseContains('data-notices="1"');
+        $queue = $this->fetchTable('Cde.Notifications');
+        $notice = $queue->find()->where(['user_id' => USER_COMMON])->firstOrFail();
+        $this->post(self::URL . 'seen/' . self::PROJECT . '/PZI', ['activities' => (string)$notice->activity_id]);
+        $this->assertRedirect();
+        $this->assertNotNull($queue->get($notice->id)->seen_at);
+        $this->assertNull($queue->get($notice->id)->acknowledged);
+        $this->assertSame('pending', $queue->get($notice->id)->status);
+        $this->get($index . 'documents&folder=ARC');
+        $this->assertResponseNotContains('class="notice-count"');
+        $this->assertResponseContains('class="note-count"');
+        $this->get($review);
+        $this->assertResponseContains('data-focus');
+        $this->assertResponseNotContains('data-review-form="decide"');
+        $action = self::URL . 'discuss/' . $key . '/' . $note->id . '/';
+        $this->assertResponseContains($action . 'reply');
+        $this->post($action . 'reply', ['comment' => 'Moved <duct>', 'review_version' => '1']);
+        $this->assertRedirect($review);
+        $this->post($action . 'resolve', ['review_version' => '1']);
+        $this->assertSame(2, $table->get($revision->id)->review_version);
+        $this->post($action . 'resolve', ['review_version' => '2']);
+        $this->assertRedirect($review);
+        $this->get($index . 'annotations');
+        $this->assertResponseContains(__d('cde', 'Annotations') . ' (0)');
+        $this->assertResponseNotContains('Check the duct');
+        $this->get($index . 'annotations&status=resolved&q=Moved');
+        $this->assertResponseContains('Check the duct');
+        $this->get($index . 'catalog');
+        $this->assertResponseContains(__d('cde', 'Annotations') . ' (0)');
+        $this->assertResponseNotContains('class="note-count"');
+        $this->get($index . 'documents&folder=ARC');
+        $this->assertResponseNotContains('class="note-count"');
+        $this->login(USER_ADMIN);
+        $this->get($review);
+        $this->assertResponseContains('Moved &lt;duct&gt;');
+        $this->assertResponseContains($action . 'reopen');
+        $this->assertResponseContains('class="thread-state resolved"');
+        $this->assertResponseContains('class="note-card resolved"');
+        $this->assertResponseContains('class="thread-replies">');
+        $this->get($index . 'annotations&status=');
+        $this->assertResponseContains('Check the duct');
+        $this->assertResponseContains('Check the beam');
+        $this->assertResponseContains(__d('cde', 'Annotations') . ' (1)');
+        $this->post($action . 'reopen', ['review_version' => '3']);
+        $this->assertRedirect($review);
+        $this->get($index . 'annotations&status=open');
+        $this->assertResponseContains(__d('cde', 'Annotations') . ' (2)');
+        $this->assertResponseContains('Check the duct');
+        $this->post(self::URL . 'discuss/' . self::PROJECT . '/' . $other->id . '/' . $note->id . '/resolve', [
+            'review_version' => '1',
+        ]);
+        $this->assertResponseCode(403);
+        $this->assertSame(1, $table->get($other->id)->review_version);
+        $this->post(self::URL . 'decide/' . $key, [
+            'decision' => 'comment', 'comment' => 'Second issue', 'review_version' => '4',
+            'annotation' => '{"page":2,"x":0.7,"y":0.4}',
+        ]);
+        foreach (['Second reply', 'Latest response'] as $i => $reply) {
+            $this->post($action . 'reply', ['comment' => $reply, 'review_version' => (string)($i + 5)]);
+            $this->assertRedirect($review);
+        }
+        $this->get($review);
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $cards = $page->querySelectorAll('.note-list .note-card');
+        $this->assertCount(3, $page->querySelectorAll('#note-filter [data-status]'));
+        $this->assertCount(2, $page->querySelectorAll('.reply button[type=button][data-cancel-reply]'));
+        $this->assertSame('open', $page->querySelector('#note-filter [aria-pressed=true]')->getAttribute('data-status'));
+        $this->assertCount(2, $cards);
+        $this->assertSame('Check the duct', $cards[0]->querySelector('.note-body')->textContent);
+        $replies = $cards[0]->querySelector('.thread-replies');
+        $this->assertFalse($replies->hasAttribute('open'));
+        $this->assertSame('Latest response', $replies->querySelector('li p')->textContent);
+        $this->assertCount(3, $replies->querySelectorAll('li'));
+        $this->assertNull($cards[1]->querySelector('.thread-replies'));
+        $this->assertSame('Second issue', $cards[1]->querySelector('.note-body')->textContent);
+        $this->assertNotNull($cards[0]->querySelector('.note-heading .note-author time'));
+        $translator = I18n::getTranslator('cde', 'sl_SI');
+        $this->assertSame('Odprta', $translator->translate('Open', ['_context' => 'annotation']));
+        $this->get($index . 'documents&folder=ARC');
+        $this->assertResponseContains(__d('cde', 'Annotations') . ' (3)');
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $this->assertSame('2', trim($page->querySelector('.revision-states .note-count')->textContent));
+        $this->get($index . 'catalog');
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $this->assertSame('2', trim($page->querySelector('a[href*="' . $revision->id . '"] .note-count')->textContent));
+    }
+
+    private function bcfFiles(string $url): array
+    {
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertContentType('application/zip');
+        $file = tempnam(TMP, 'bcf');
+        $zip = new ZipArchive();
+        try {
+            file_put_contents($file, (string)$this->_response->getBody());
+            $this->assertTrue($zip->open($file));
+            $files = [];
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $files[$zip->getNameIndex($i)] = $zip->getFromIndex($i);
+            }
+            $zip->close();
+
+            return $files;
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testModelAnnotations(): void
+    {
+        $this->link();
+        $this->post(self::URL . 'submit-working/' . self::PROJECT . '/PZI', [
+            'path' => 'ARC/Models/House.ifc', 'size' => '4', 'mtime' => '500', 'purpose' => 'review',
+        ]);
+        $revision = $this->fetchTable('Cde.Revisions')->find()->firstOrFail();
+        $key = self::PROJECT . '/' . $revision->id;
+        $anchor = [
+            'eye' => [500010, 500020, 13], 'point' => [500010, 500020, 3], 'guid' => '2fXc3KfK15AuRj1NL1aGcM',
+            'fov' => 42, 'aspect' => 1.25, 'axis' => 'Z', 'cut' => 4.5, 'flip' => false,
+        ];
+        $note = ['decision' => 'comment', 'comment' => 'Floor opening'];
+        foreach (['guid' => 'wrong', 'point' => [1], 'eye' => $anchor['point'], 'axis' => 'A', 'fov' => 0] as $k => $v) {
+            $this->post(self::URL . 'decide/' . $key, $note + ['annotation' => json_encode([$k => $v] + $anchor)]);
+        }
+        $this->assertSame(0, $this->fetchTable('Cde.Revisions')->get($revision->id)->review_version);
+        $this->post(self::URL . 'decide/' . $key, $note + ['annotation' => json_encode($anchor)]);
+        $files = $this->bcfFiles(self::URL . 'bcf/' . $key);
+        $this->assertCount(4, $files);
+        $folder = array_keys($files)[1];
+        $view = simplexml_load_string($files[$folder . 'viewpoint.bcfv']);
+        $markup = simplexml_load_string($files[$folder . 'markup.bcf']);
+        $this->assertSame((string)$markup->Viewpoints['Guid'], (string)$view['Guid']);
+        $this->assertSame($anchor['guid'], (string)$view->Components->Selection->Component['IfcGuid']);
+        $this->assertSame(500010, (int)$view->PerspectiveCamera->CameraViewPoint->X);
+        $this->assertSame(-1, (int)$view->PerspectiveCamera->CameraDirection->Z);
+        $this->assertEqualsWithDelta(51.27, (float)$view->PerspectiveCamera->FieldOfView, 0.1);
+        $this->assertSame(4.5, (float)$view->ClippingPlanes->ClippingPlane->Location->Z);
+        $this->assertEquals($anchor, ReviewAnnotation::parse('x.IFCZIP', json_encode($anchor))->anchor);
+        $this->assertSame(0.5, ReviewAnnotation::parse('x.png', '{"page":1,"x":0.5,"y":0}')->anchor['x']);
+    }
+
     public function testIfcLayerIdentityUsesLiveContents(): void
     {
         $this->link();
@@ -2012,7 +2497,11 @@ class DocumentsControllerTest extends TestCase
         $review = self::URL . 'review/' . self::PROJECT . '/' . $revision->id;
         $this->get($index . 'activity');
         $this->assertResponseContains($review);
-        $this->assertRevisionRows([$revision->id]);
+        $this->assertRevisionRows([$revision->id], true);
+        $this->get(self::URL . 'preview-revision/' . self::PROJECT . '/' . $revision->id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('class="ifc-reader"');
+        $this->assertResponseNotContains('class="review-panel"');
         $this->get($review);
         $this->assertResponseOk();
         $this->assertResponseContains('class="ifc-reader"');
@@ -2023,7 +2512,7 @@ class DocumentsControllerTest extends TestCase
         $this->assertResponseContains('name="decision"');
     }
 
-    private function assertRevisionRows(array $ids): void
+    private function assertRevisionRows(array $ids, bool $register = false): void
     {
         $this->assertResponseOk();
         $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
@@ -2032,7 +2521,9 @@ class DocumentsControllerTest extends TestCase
         $this->assertCount(1, $page->querySelectorAll('#file-actions[popover]'));
         foreach ($rows as $i => $row) {
             $review = '/review/' . self::PROJECT . '/' . $ids[$i];
-            $this->assertStringEndsWith($review, $row->querySelector('a.file')->getAttribute('href'));
+            $target = $register ? '/preview-revision/' . self::PROJECT . '/' . $ids[$i] : $review;
+            $href = $row->querySelector('a.file')->getAttribute('href');
+            $this->assertStringEndsWith($target, parse_url($href, PHP_URL_PATH));
             $this->assertStringEndsWith($review, $row->querySelector('.revision-states a')->getAttribute('href'));
             $this->assertNotNull($row->querySelector('.row-tools a[href*="/document/"]'));
             $this->assertNotNull($row->querySelector('button[data-row-actions]'));
@@ -2053,7 +2544,10 @@ class DocumentsControllerTest extends TestCase
         $this->assertNotNull($footer->querySelector('a[href*="/snapshot/"]'));
         $this->assertNotNull($footer->querySelector('a[href*="/document/"]'));
         $this->assertNotNull($footer->querySelector('a[href*="tab=reviews"]'));
-        $this->assertStringContainsString('R01', $grid->querySelector('.review-panel h1')->textContent);
+        $this->assertSame(
+            __d('cde', 'Review {0}', 'R01'),
+            trim($grid->querySelector('.review-panel h1 .open-label')->textContent),
+        );
     }
 
     /**
@@ -2126,9 +2620,7 @@ class DocumentsControllerTest extends TestCase
         $this->assertSame('last', $this->contents[$published]);
         $this->assertSame('data', $this->contents['/Projects/Building/' . $first->storage_path]);
         $this->get($base . '&folder=ARC');
-        $this->assertResponseContains(__d('cde', 'Shared') . ' R02');
-        $this->assertResponseContains(__d('cde', 'Published') . ' R03');
-        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $page = $this->assertFileLinks([[$second, ['Shared']], [$third, ['Published']]]);
         $this->assertNull($page->querySelector('td.state a[href*="/document/"]'));
         $this->get($base . '&tab=archive');
         $this->assertResponseContains($read . $first->id);
@@ -2317,14 +2809,14 @@ class DocumentsControllerTest extends TestCase
         $this->get($index . 'shared');
         $this->assertRevisionRows([$second->id]);
         $this->get($index . 'activity');
-        $this->assertRevisionRows([$second->id, $first->id]);
+        $this->assertRevisionRows([$second->id, $first->id], true);
         $this->get($index . 'shared&discipline=STR');
         $this->assertResponseContains(__d('cde', 'No revisions to display.'));
         $this->post($release . $second->id . '/published');
         $this->post($release . $first->id . '/shared');
         $this->assertSame('draft', $this->contents[$shared]);
         $this->get($index . 'archive');
-        $this->assertRevisionRows([$first->id]);
+        $this->assertRevisionRows([$first->id], true);
         $this->assertResponseContains('R01');
         $this->assertResponseNotContains('R02');
         $this->assertSame(USER_ADMIN, $revisions->get($first->id)->published_by);
@@ -2448,6 +2940,7 @@ class DocumentsControllerTest extends TestCase
         $thumbnail = $page->querySelector('.document-thumbnail');
         $this->assertStringContainsString('download/' . self::PROJECT . '/PZI', $thumbnail->getAttribute('data-pdf'));
         $this->assertStringContainsString('preview/' . self::PROJECT, $thumbnail->getAttribute('href'));
+        $this->assertSame(__d('cde', 'WIP preview'), trim($thumbnail->querySelector('strong')->textContent));
         $this->assertNull($page->querySelector('details[open] .metadata'));
         $this->assertNull($page->querySelector('.published-download'));
         $this->assertNotNull($page->querySelector('.metadata-fields label + select[name=document_type]'));
@@ -2545,6 +3038,7 @@ class DocumentsControllerTest extends TestCase
         $thumbnail = $page->querySelector('.document-thumbnail');
         $this->assertStringContainsString('snapshot/' . self::PROJECT . '/' . $revision->id, $thumbnail->getAttribute('data-pdf'));
         $this->assertStringContainsString('review/' . self::PROJECT . '/' . $revision->id, $thumbnail->getAttribute('href'));
+        $this->assertSame(__d('cde', 'Review {0}', 'R01'), trim($thumbnail->querySelector('strong')->textContent));
         $this->post(self::URL . 'release/' . self::PROJECT . '/' . $revision->id . '/shared');
         $this->assertSame('data', $this->contents['/Projects/Building/03_PZI/02_SHARED/ARC/Plan.pdf']);
         $this->get(self::URL . 'index/' . self::PROJECT . '?stage=PZI&tab=catalog&state=shared');

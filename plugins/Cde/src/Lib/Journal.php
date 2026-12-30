@@ -52,12 +52,14 @@ final class Journal
         string $path,
         ?string $documentId = null,
         ?string $revisionId = null,
+        ?int $annotationId = null,
     ): EntityInterface {
         $table = $this->fetchTable('Cde.ActivityLogs');
         $event = $table->newEmptyEntity();
         $event->patch([
             'project_id' => $project, 'stage' => $stage, 'actor_id' => $actor, 'action' => $action,
             'path' => $path, 'document_id' => $documentId, 'revision_id' => $revisionId,
+            'annotation_id' => $annotationId,
             'created' => DateTime::now(),
         ]);
 
@@ -67,7 +69,7 @@ final class Journal
     /**
      * Read the new authorization inside the workflow transaction. Queue only, never send from a POST.
      */
-    public function revision(string $revisionId, string $actor, string $action): void
+    public function revision(string $revisionId, string $actor, string $action, ?int $annotationId = null): void
     {
         $revision = $this->fetchTable('Cde.Revisions')->find()->contain(['Documents'])
             ->where(['Revisions.id' => $revisionId])->firstOrFail();
@@ -80,6 +82,7 @@ final class Journal
             Workflow::destination($doc),
             $doc->id,
             $revisionId,
+            $annotationId,
         );
         $queue = $this->fetchTable('Cde.Notifications');
         foreach ((new Audience())->recipients($event, $revision) as $recipient) {

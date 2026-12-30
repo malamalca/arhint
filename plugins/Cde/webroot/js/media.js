@@ -21,6 +21,7 @@
     }
     async function load() {
         canvas.hidden = true;
+        canvas.reviewNotes?.page(0);
         try {
             const response = await fetch(media, {mode: 'same-origin', redirect: 'error', cache: 'no-store', headers});
             if (response.status === 204 && card) {
@@ -34,6 +35,8 @@
             notice.hidden = true;
             notice.parentElement.hidden = false;
             canvas.hidden = false;
+            canvas.reviewNotes?.ready({});
+            canvas.reviewNotes?.page(1);
         } catch {
             if (card) notice.parentElement.hidden = true;
             else {

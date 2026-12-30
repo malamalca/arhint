@@ -6,6 +6,7 @@ import {createDisplay, sectionPlane} from './display.mjs';
 import {createWalk} from './walk.mjs';
 import {createGround, walkable} from './ground.mjs';
 import {createMeasurements} from './measurements.mjs';
+import {toIfc, fromIfc, cutPercent, projectPin} from './annotations.mjs';
 
 const root = document.querySelector('.ifc-reader');
 const get = selector => root.querySelector(selector);
@@ -54,6 +55,7 @@ async function start() {
     const draw = () => {
         renderer.render(scene, camera);
         measurements.redraw();
+        canvas.reviewNotes?.redraw();
     };
     const layers = new Map();
     const origin = new THREE.Vector3();
@@ -72,7 +74,7 @@ async function start() {
     }
     const walk = createWalk(root, camera, controls, draw,
         () => createGround(visibleModels(), -origin.y, () => renderer.clippingPlanes), orbitTarget,
-        () => measurements.stop());
+        () => { canvas.reviewNotes?.cancel(); measurements.stop(); });
     const measurements = createMeasurements(root, camera, controls, walk, visibleModels, () => renderer.clippingPlanes);
     controls.addEventListener('change', draw);
     const resize = () => {
@@ -142,6 +144,7 @@ async function start() {
         props.textContent = hint;
     }
     async function toggleLayer(toggle) {
+        canvas.reviewNotes?.cancel();
         clear();
         if (layers.has(toggle)) {
             const {model, display} = layers.get(toggle);
@@ -180,6 +183,11 @@ async function start() {
             measurements.layersChanged();
             fit();
             if (toggle === toggles[0]) {
+                canvas.reviewNotes?.ready({
+                    prepare: isolateRevision,
+                    show: showAnnotation,
+                    project: anchor => layer.visible && projectPin(anchor, camera, origin, renderer.clippingPlanes),
+                });
                 try {
                     capture(canvas, response.headers.get('X-CDE-Capture'));
                 } catch { /* Still generation is optional. */ }
@@ -206,6 +214,37 @@ async function start() {
             for (const item of toggles) item.disabled = false;
         }
     }
+    // Coordination overlays may belong to other disciplines. Never include them in a review snapshot.
+    function isolateRevision() {
+        walk.stop();
+        measurements.stop();
+        clear();
+        const primary = layers.get(toggles[0]);
+        if (!primary.model.visible || visibleModels().length !== 1) {
+            for (const [toggle, {model}] of layers) model.visible = toggle.checked = toggle === toggles[0];
+            primary.display(displayOptions());
+            measurements.layersChanged();
+            fit();
+        }
+        draw();
+    }
+    function showAnnotation(anchor) {
+        isolateRevision();
+        axes.querySelector('input[value="' + (anchor.axis || '') + '"]').checked = true;
+        if (anchor.axis) {
+            cut.value = cutPercent(anchor, box, origin);
+            flip.checked = anchor.flip;
+        }
+        camera.position.copy(fromIfc(anchor.eye, origin));
+        camera.fov = anchor.fov;
+        camera.updateProjectionMatrix();
+        controls.target.copy(fromIfc(anchor.point, origin));
+        controls.update();
+        section();
+    }
+    for (const button of root.querySelectorAll('[data-measure], [data-orbit]')) {
+        button.addEventListener('click', () => canvas.reviewNotes?.cancel());
+    }
     function property(key, value) {
         if (value === undefined || value === null || typeof value === 'object') return;
         const row = document.createElement('div');
@@ -230,6 +269,24 @@ async function start() {
         }
         const {id, express} = hit.object.userData;
         const model = hit.object.parent;
+        if (canvas.reviewNotes?.placing) {
+            if (model !== layers.get(toggles[0]).model || visibleModels().length !== 1) return;
+            const anchor = {
+                point: toIfc(hit.point, origin), eye: toIfc(camera.position, origin),
+                fov: camera.fov, aspect: camera.aspect,
+            };
+            const guid = api.GetLine(id, express)?.GlobalId?.value;
+            if (/^[A-Za-z0-9_$]{22}$/.test(guid)) anchor.guid = guid;
+            const plane = renderer.clippingPlanes[0];
+            if (plane) {
+                anchor.axis = axes.querySelector(':checked').value;
+                anchor.flip = flip.checked;
+                anchor.cut = toIfc(plane.coplanarPoint(new THREE.Vector3()), origin)['XYZ'.indexOf(anchor.axis)];
+            }
+            draw();
+            canvas.reviewNotes.edit(anchor, (e.clientX-rect.left)/rect.width, (e.clientY-rect.top)/rect.height);
+            return;
+        }
         for (const part of model.children) {
             if (part.userData.express !== express) continue;
             selected.push([part,part.material]);

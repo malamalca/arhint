@@ -199,7 +199,7 @@ trait ProjectActionsTrait
     }
 
     /**
-     * Restrict comments to participants and receipts to their owner or a manager.
+     * Readers see current discussions. Only participants see the full decision history.
      */
     private function reviewDetails(EntityInterface $revision): array
     {
@@ -209,16 +209,28 @@ trait ProjectActionsTrait
         $stage = $doc->stage;
         $manager = $this->role->managesFiles();
         $userId = $this->getCurrentUser()->id;
-        $internal = $this->permits($stage, $doc->path) ||
-            ($this->role === CdeRole::Reviewer && $revision->reviewer_id === $userId);
+        $internal = $this->reviewParticipant($revision);
         $events = [];
         $actors = [$revision->author_id, $revision->shared_by, $revision->published_by];
+        $table = $this->fetchTable('Cde.ReviewEvents');
         if ($internal) {
             $actors[] = $revision->reviewer_id;
-            $events = $this->fetchTable('Cde.ReviewEvents')->find()->where(['revision_id' => $revisionId])
+            $events = $table->find()->selectAllExcept($table, ['snapshot'])->where(['revision_id' => $revisionId])
                 ->orderByAsc('id')->all()->toList();
             foreach ($events as $event) {
                 array_push($actors, $event->actor_id, $event->reviewer_id);
+            }
+            $discussion = ReviewAnnotation::current($events);
+        } else {
+            $threads = $table->discussions([$revisionId]);
+            $notes = array_filter($threads, static fn($note) => $note->anchor !== null);
+            $discussion = compact('threads', 'notes') + ['pinNumbers' => []];
+            foreach ($threads as $thread) {
+                $actors[] = $thread->actor_id;
+                $actors[] = $thread->status_event?->actor_id;
+                foreach ($thread->replies as $reply) {
+                    $actors[] = $reply->actor_id;
+                }
             }
         }
         $receipts = [];
@@ -247,7 +259,8 @@ trait ProjectActionsTrait
         $canPublish = $active && !$own && $manager && Review::publishable($revision);
         $canDecide = $active && !$own && Review::mine($revision, $this->role, $userId);
 
-        return compact('internal', 'events', 'receipts', 'mine', 'canDecide', 'canPublish') + [
+        return compact('internal', 'events', 'receipts', 'mine', 'canDecide', 'canPublish') +
+            $discussion + [
             'names' => $this->names($actors),
             'targets' => $targets ? $this->transferTargets($stage) : [],
             'reviewers' => $active && $manager && Review::pending($revision) ? $this->participants($stage) : [],
@@ -256,6 +269,17 @@ trait ProjectActionsTrait
             'independentRequired' => $own && $active && (Review::pending($revision) || Review::publishable($revision)),
             'newerPublication' => $canPublish ? (new Review())->newerPublication($revision) : null,
         ];
+    }
+
+    /**
+     * Release-only readers may follow a thread without altering the review.
+     */
+    private function reviewParticipant(EntityInterface $revision): bool
+    {
+        $doc = $revision->document;
+
+        return $this->permits($doc->stage, $doc->path) || ($this->role === CdeRole::Reviewer &&
+            $revision->reviewer_id === $this->getCurrentUser()->id);
     }
 
     /**
@@ -273,9 +297,42 @@ trait ProjectActionsTrait
         ) {
             throw new ForbiddenException();
         }
-        $comment = $this->reviewComment($revision, !$assign, $data);
         $reviewer = $assign ? $this->reviewer($revision->document->stage, true, $data['reviewer_id'] ?? null) : null;
-        (new Review())->decide($revision, $actor, $action, $comment, $reviewer);
+        $annotation = null;
+        $annotationId = null;
+        if (isset($data['annotation'])) {
+            $own = $this->linkedSpace()->independent_review && $revision->author_id === $actor;
+            if ($action !== 'comment' || $own) {
+                throw new ForbiddenException();
+            }
+            $action = match ($data['annotation_action'] ?? '') {
+                '' => 'comment',
+                'edit' => 'note_edited',
+                'move' => 'note_moved',
+                'remove' => 'note_removed',
+                default => throw new StorageException(__d('cde', 'Invalid review action.')),
+            };
+            if ($action !== 'comment') {
+                $id = $data['annotation_id'] ?? null;
+                if (!is_string($id) || !ctype_digit($id) || (int)$id < 1) {
+                    throw new StorageException(__d('cde', 'Invalid review action.'));
+                }
+                $annotationId = (int)$id;
+            }
+            if ($action === 'comment' || $action === 'note_moved') {
+                $annotation = ReviewAnnotation::parse($revision->storage_path, $data['annotation']);
+            }
+        }
+        $comment = $this->reviewComment($revision, !$assign && $action !== 'note_removed', $data);
+        (new Review())->decide(
+            $revision,
+            $actor,
+            $action,
+            $action === 'note_removed' ? '' : $comment,
+            $reviewer,
+            $annotation,
+            $annotationId,
+        );
     }
 
     /**

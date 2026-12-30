@@ -759,7 +759,13 @@ msgstr ""
 msgid "Open revision"
 msgstr ""
 
-msgid "Open working copy"
+msgid "WIP preview"
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "Review {0}"
 msgstr ""
 
 msgid "State and revision"
@@ -1330,4 +1336,167 @@ msgid "{0} – sort ascending"
 msgstr ""
 
 msgid "{0} – sort descending"
+msgstr ""
+
+msgid "Select a point on the submitted document."
+msgstr ""
+
+msgid "Mark a point"
+msgstr ""
+
+msgid "Select a model surface. Click again to move the pin. Esc cancels all changes."
+msgstr ""
+
+msgid "Select a point on the document. Click again to move the pin. Esc cancels all changes."
+msgstr ""
+
+msgid "Annotations"
+msgstr ""
+
+msgid "Export BCF"
+msgstr ""
+
+msgid "Could not confirm the save. Reload the review."
+msgstr ""
+
+msgid "Add annotation"
+msgstr ""
+
+msgid "Save annotation"
+msgstr ""
+
+msgid "Show on document"
+msgstr ""
+
+msgid "Decision"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "History"
+msgstr ""
+
+msgid "No review activity yet."
+msgstr ""
+
+msgid "New annotation"
+msgstr ""
+
+msgid "Move pin"
+msgstr ""
+
+msgid "No annotations yet"
+msgstr ""
+
+msgid "Start a new annotation, select a point and add your comment."
+msgstr ""
+
+msgid "Image"
+msgstr ""
+
+msgid "Describe what needs attention…"
+msgstr ""
+
+msgid "Annotation saved."
+msgstr ""
+
+msgid "The form has expired. Copy your text and reload the review."
+msgstr ""
+
+msgid "You can no longer annotate this revision."
+msgstr ""
+
+msgid "Annotation saved. Reload the review to see the updated list."
+msgstr ""
+
+msgid "Edit annotation"
+msgstr ""
+
+msgid "Remove annotation"
+msgstr ""
+
+msgid "Actions for annotation {0}"
+msgstr ""
+
+msgid "Annotation edited"
+msgstr ""
+
+msgid "Pin moved"
+msgstr ""
+
+msgid "Annotation removed"
+msgstr ""
+
+msgid "The annotation will disappear from the document and BCF export. Its history will remain."
+msgstr ""
+
+msgid "Reply to annotation"
+msgstr ""
+
+msgid "Annotation resolved"
+msgstr ""
+
+msgid "Annotation reopened"
+msgstr ""
+
+msgctxt "annotation"
+msgid "Open"
+msgstr ""
+
+msgid "Resolved"
+msgstr ""
+
+msgid "File, annotation, reply or author"
+msgstr ""
+
+msgid "All stages"
+msgstr ""
+
+msgid "No matching annotations."
+msgstr ""
+
+msgid "Annotation"
+msgstr ""
+
+msgid "Author"
+msgstr ""
+
+msgid "Replies"
+msgstr ""
+
+msgid "New notifications: {0}"
+msgstr ""
+
+msgid "Mark as read"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "Reopen"
+msgstr ""
+
+msgid "Mark as resolved"
+msgstr ""
+
+msgid "Reply"
+msgstr ""
+
+msgid "Save reply"
+msgstr ""
+
+msgid "Cancel reply"
+msgstr ""
+
+msgid "Filter annotations"
+msgstr ""
+
+msgid "Open annotations"
+msgstr ""
+
+msgid "Resolved annotations"
+msgstr ""
+
+msgid "All annotations"
 msgstr ""

@@ -104,7 +104,10 @@ $manageExports = $role->managesFiles() && !$readOnly;
             / <?= $this->Html->link($name, $wipUrl(['folder' => $part])) ?>
         <?php endforeach; ?>
         <?php if (in_array($folder, $exportFolders, true)) : ?>
-            <span class="export-badge"><?= h(__d('cde', 'Export folder')) ?></span>
+            <span class="export-folder">
+                <svg aria-hidden="true"><use href="#folder-export"/></svg>
+                <?= h(__d('cde', 'Export folder')) ?>
+            </span>
         <?php endif; ?>
     </p>
 <?php endif; ?>
@@ -141,6 +144,8 @@ $manageExports = $role->managesFiles() && !$readOnly;
         $path = (string)$path;
         $marked = $item->is_folder && in_array($path, $exportFolders, true);
         $doc = $documents[$path] ?? null;
+        $versions = $doc && !$trash ? ($currentStates[$doc->id] ?? []) : [];
+        $open = $item->is_folder ? __d('cde', 'Open') : ($trash ? __d('cde', 'Preview') : __d('cde', 'WIP preview'));
         $target = $item->is_folder ? $wipUrl(['folder' => $path]) : [
             'action' => 'preview', $id, $stage,
             '?' => [
@@ -148,7 +153,9 @@ $manageExports = $role->managesFiles() && !$readOnly;
                 'from' => $from, 'q' => $q !== '' ? $q : null,
             ] + $sortParams,
         ];
-        $symbol = $item->is_folder ? 'folder' : ($isModel($path) ? 'cube' : 'file');
+        $symbol = $item->is_folder
+            ? ($marked ? 'folder-export' : 'folder')
+            : ($isModel($path) ? 'cube' : 'file');
         ?>
         <tr>
             <td>
@@ -156,14 +163,19 @@ $manageExports = $role->managesFiles() && !$readOnly;
                     aria-haspopup="dialog" aria-keyshortcuts="Shift+F10">
                     <svg aria-hidden="true"><use href="#<?= $symbol ?>"/></svg>
                     <span><?= h(basename($path)) ?>
-                        <?php if ($flat && dirname($path) !== '.') : ?>
+                        <?php if ($marked) : ?>
+                            <small class="export-folder"><?= h(__d('cde', 'Export folder')) ?></small>
+                        <?php elseif ($flat && dirname($path) !== '.') : ?>
                             <small><?= h(dirname($path)) ?></small>
                         <?php endif; ?>
                     </span>
                 </a>
                 <template>
                     <strong><?= h(basename($path)) ?></strong>
-                    <?= $this->Html->link(__d('cde', 'Open'), $target) ?>
+                    <?= $this->Html->link($open, $target) ?>
+                    <?php if ($versions) : ?>
+                        <?= $this->element('Cde.states', compact('id', 'versions') + ['menu' => true]) ?>
+                    <?php endif; ?>
                     <?php if ($item->is_folder && $manageExports && $tab === 'documents') : ?>
                         <?= $this->Form->postButton(
                             $marked ? __d('cde', 'Remove from exports') : __d('cde', 'Set as export folder'),
@@ -186,15 +198,14 @@ $manageExports = $role->managesFiles() && !$readOnly;
             <td><?= $item->is_folder ? '' : h($this->Number->toReadableSize($item->size)) ?></td>
             <?php if (!$trash) : ?>
                 <td class="state">
-                    <?php if ($marked) : ?>
-                        <span class="export-badge"><?= h(__d('cde', 'Export folder')) ?></span>
-                    <?php elseif ($doc && empty($currentStates[$doc->id])) : ?>
-                        <?= $this->Html->link(__d('cde', 'Registered'), [
-                            'action' => 'document', $id, $doc->id,
-                        ]) ?>
-                    <?php endif; ?>
-                    <?php if ($doc && !empty($currentStates[$doc->id])) : ?>
-                        <?= $this->element('Cde.states', ['id' => $id, 'versions' => $currentStates[$doc->id]]) ?>
+                    <?php if ($doc && !$versions) : ?>
+                        <div class="revision-states">
+                            <?= $this->Html->link(__d('cde', 'Registered'), [
+                                'action' => 'document', $id, $doc->id,
+                            ]) ?>
+                        </div>
+                    <?php elseif ($versions) : ?>
+                        <?= $this->element('Cde.states', compact('id', 'versions')) ?>
                     <?php endif; ?>
                 </td>
             <?php endif; ?>

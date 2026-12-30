@@ -24,11 +24,7 @@ $download = $latest
 $open = $latest
     ? ['action' => 'review', $id, $latest->id]
     : ['action' => 'preview', $id, $stage, '?' => ['path' => $doc->path, 'from' => 'catalog']];
-$caption = match (true) {
-    $isModel => __d('cde', 'IFC preview'),
-    $format === 'pdf' => __d('cde', 'View PDF'),
-    default => __d('cde', 'View image'),
-};
+$caption = $latest ? __d('cde', 'Review {0}', sprintf('R%02d', $latest->number)) : __d('cde', 'WIP preview');
 $choices = static function (array $options, ?string $current): array {
     if ($current && !isset($options[$current])) {
         $options[$current] = __d('cde', 'Keep current value (no longer available)');
@@ -59,7 +55,10 @@ $loading = $format === 'pdf' ? __d('cde', 'Loading PDF…') : __d('cde', 'Loadin
                     <span data-notice><?= h($loading) ?></span>
                     <canvas hidden></canvas>
                 </span>
-                <strong><?= $latest ? sprintf('R%02d', $latest->number) : 'WIP' ?> · <?= h($caption) ?></strong>
+                <strong class="open-label <?= $latest ? 'revision' : 'preview' ?>">
+                    <svg aria-hidden="true"><use href="#<?= $latest ? 'review' : 'preview' ?>"/></svg>
+                    <?= h($caption) ?>
+                </strong>
             </a>
             <?= $this->Html->script($format === 'pdf' ? 'Cde.pdf' : 'Cde.media', [
                 'defer' => true, 'timestamp' => 'force',
@@ -103,7 +102,7 @@ $loading = $format === 'pdf' ? __d('cde', 'Loading PDF…') : __d('cde', 'Loadin
                     ]) ?>
                     <?php $ext = strtolower(pathinfo($doc->path, PATHINFO_EXTENSION)); ?>
                     <?php if (in_array($ext, ['pdf', 'ifc', 'ifczip'], true)) : ?>
-                        <?= $this->Html->link($ext === 'pdf' ? __d('cde', 'View PDF') : __d('cde', 'IFC preview'), [
+                        <?= $this->Html->link(__d('cde', 'WIP preview'), [
                             'action' => 'preview', $id, $stage, '?' => ['path' => $doc->path],
                         ]) ?>
                     <?php endif; ?>

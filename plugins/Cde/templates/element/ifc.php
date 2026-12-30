@@ -73,9 +73,24 @@ use Cde\Lib\Workflow;
                     </button>
                 </div>
                 <div class="measure-actions">
-                    <button type="button" data-undo disabled><?= h(__d('cde', 'Undo')) ?></button>
-                    <button type="button" data-finish disabled><?= h(__d('cde', 'Finish')) ?></button>
-                    <button type="button" data-clear-measures disabled><?= h(__d('cde', 'Clear')) ?></button>
+                    <button type="button" data-undo disabled title="<?= h(__d('cde', 'Undo')) ?>"
+                        aria-label="<?= h(__d('cde', 'Undo')) ?>">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="m9 4-6 6 6 6M3 10h11a7 7 0 0 1 7 7v2"/>
+                        </svg>
+                    </button>
+                    <button type="button" data-finish disabled title="<?= h(__d('cde', 'Finish')) ?>"
+                        aria-label="<?= h(__d('cde', 'Finish')) ?>">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="m4 12 5 5L20 6"/>
+                        </svg>
+                    </button>
+                    <button type="button" data-clear-measures disabled title="<?= h(__d('cde', 'Clear')) ?>"
+                        aria-label="<?= h(__d('cde', 'Clear')) ?>">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+                        </svg>
+                    </button>
                 </div>
             </section>
             <section>

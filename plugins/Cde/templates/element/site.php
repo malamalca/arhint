@@ -13,6 +13,7 @@ foreach ($rows as $revision) {
 <section class="site-home" data-online>
     <div data-result>
         <h2><?= h(__d('cde', 'Authorized for construction')) ?> <small><?= count($rows) ?></small></h2>
+        <?= $this->Html->link(__d('cde', 'Annotations') . ' (' . $openCount . ')', $url(['tab' => 'annotations'])) ?>
         <details class="site-search"<?= array_diff($filters, ['']) ? ' open' : '' ?>>
             <summary>
                 <svg aria-hidden="true"><use href="#lens"/></svg>

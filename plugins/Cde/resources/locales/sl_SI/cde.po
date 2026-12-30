@@ -760,8 +760,14 @@ msgstr "Zgodovina pregleda"
 msgid "Open revision"
 msgstr "Odpri revizijo"
 
-msgid "Open working copy"
-msgstr "Odpri delovno kopijo"
+msgid "WIP preview"
+msgstr "Predogled WIP"
+
+msgid "Preview"
+msgstr "Predogled"
+
+msgid "Review {0}"
+msgstr "Pregled {0}"
 
 msgid "State and revision"
 msgstr "Stanje in revizija"
@@ -1332,3 +1338,166 @@ msgstr "{0} – razvrsti naraščajoče"
 
 msgid "{0} – sort descending"
 msgstr "{0} – razvrsti padajoče"
+
+msgid "Select a point on the submitted document."
+msgstr "Izberite mesto na oddanem dokumentu."
+
+msgid "Mark a point"
+msgstr "Označi mesto"
+
+msgid "Select a model surface. Click again to move the pin. Esc cancels all changes."
+msgstr "Izberite površino na modelu. Z vsakim klikom prestavite oznako. Esc prekliče vse spremembe."
+
+msgid "Select a point on the document. Click again to move the pin. Esc cancels all changes."
+msgstr "Izberite mesto na dokumentu. Z vsakim klikom prestavite oznako. Esc prekliče vse spremembe."
+
+msgid "Annotations"
+msgstr "Pripombe"
+
+msgid "Export BCF"
+msgstr "Izvozi BCF"
+
+msgid "Could not confirm the save. Reload the review."
+msgstr "Shranjevanja ni bilo mogoče potrditi. Znova naložite pregled."
+
+msgid "Add annotation"
+msgstr "Dodaj pripombo"
+
+msgid "Save annotation"
+msgstr "Shrani pripombo"
+
+msgid "Show on document"
+msgstr "Pokaži na dokumentu"
+
+msgid "Decision"
+msgstr "Odločitev"
+
+msgid "Details"
+msgstr "Podatki"
+
+msgid "History"
+msgstr "Zgodovina"
+
+msgid "No review activity yet."
+msgstr "Pregled še nima zabeleženih dogodkov."
+
+msgid "New annotation"
+msgstr "Nova pripomba"
+
+msgid "Move pin"
+msgstr "Premakni oznako"
+
+msgid "No annotations yet"
+msgstr "Še ni pripomb"
+
+msgid "Start a new annotation, select a point and add your comment."
+msgstr "Izberite »Nova pripomba«, označite mesto na dokumentu in napišite komentar."
+
+msgid "Image"
+msgstr "Slika"
+
+msgid "Describe what needs attention…"
+msgstr "Kaj je treba preveriti ali popraviti?"
+
+msgid "Annotation saved."
+msgstr "Pripomba je shranjena."
+
+msgid "The form has expired. Copy your text and reload the review."
+msgstr "Obrazec ni več veljaven. Kopirajte besedilo in osvežite pregled."
+
+msgid "You can no longer annotate this revision."
+msgstr "Te revizije ne morete več komentirati."
+
+msgid "Annotation saved. Reload the review to see the updated list."
+msgstr "Pripomba je shranjena. Za prikaz seznama osvežite pregled."
+
+msgid "Edit annotation"
+msgstr "Uredi pripombo"
+
+msgid "Remove annotation"
+msgstr "Odstrani pripombo"
+
+msgid "Actions for annotation {0}"
+msgstr "Dejanja za pripombo {0}"
+
+msgid "Annotation edited"
+msgstr "Pripomba je urejena"
+
+msgid "Pin moved"
+msgstr "Oznaka je premaknjena"
+
+msgid "Annotation removed"
+msgstr "Pripomba je odstranjena"
+
+msgid "The annotation will disappear from the document and BCF export. Its history will remain."
+msgstr "Pripomba bo odstranjena z dokumenta in iz izvoza BCF. V zgodovini bo ostala vidna."
+
+msgid "Reply to annotation"
+msgstr "Odgovor na pripombo"
+
+msgid "Annotation resolved"
+msgstr "Pripomba je rešena"
+
+msgid "Annotation reopened"
+msgstr "Pripomba je ponovno odprta"
+
+msgctxt "annotation"
+msgid "Open"
+msgstr "Odprta"
+
+msgid "Resolved"
+msgstr "Rešena"
+
+msgid "File, annotation, reply or author"
+msgstr "Datoteka, pripomba, odgovor ali avtor"
+
+msgid "All stages"
+msgstr "Vse faze"
+
+msgid "No matching annotations."
+msgstr "Ni pripomb za prikaz."
+
+msgid "Annotation"
+msgstr "Pripomba"
+
+msgid "Author"
+msgstr "Avtor"
+
+msgid "Replies"
+msgstr "Odgovori"
+
+msgid "New notifications: {0}"
+msgstr "Nova obvestila · {0}"
+
+msgid "Mark as read"
+msgstr "Označi kot prebrano"
+
+msgid "New"
+msgstr "Novo"
+
+msgid "Reopen"
+msgstr "Ponovno odpri"
+
+msgid "Mark as resolved"
+msgstr "Označi kot rešeno"
+
+msgid "Reply"
+msgstr "Odgovori"
+
+msgid "Save reply"
+msgstr "Shrani odgovor"
+
+msgid "Cancel reply"
+msgstr "Prekliči odgovor"
+
+msgid "Filter annotations"
+msgstr "Filtriraj pripombe"
+
+msgid "Open annotations"
+msgstr "Odprte pripombe"
+
+msgid "Resolved annotations"
+msgstr "Rešene pripombe"
+
+msgid "All annotations"
+msgstr "Vse pripombe"

@@ -37,10 +37,17 @@ $view = fn(string $page) => ['action' => 'index', $id, '?' => ['stage' => $stage
             <?php endforeach; ?>
         </div>
     </details>
+    <?php $noticeLabel = $unseen
+        ? __d('cde', 'New notifications: {0}', count($unseen))
+        : __d('cde', 'Notifications'); ?>
     <a class="icon notices" href="<?= $this->Url->build($view('notifications')) ?>"
-        aria-label="<?= h(__d('cde', 'Notifications')) ?>" title="<?= h(__d('cde', 'Notifications')) ?>"
+        aria-label="<?= h($noticeLabel) ?>" title="<?= h($noticeLabel) ?>"
+        data-label="<?= h(__d('cde', 'Notifications')) ?>"
         <?= ($tab ?? '') === 'notifications' ? 'aria-current="page"' : '' ?>>
         <svg aria-hidden="true"><use href="#bell"/></svg>
+        <?php if ($unseen) : ?>
+            <span class="notice-count"><?= count($unseen) ?></span>
+        <?php endif; ?>
     </a>
 <?php endif; ?>
 <?php if ($space && $role->managesFiles() && ($admin || $stage)) : ?>

@@ -7,9 +7,18 @@ use Cde\Lib\Journal;
 
 /** @var \App\View\AppView $this */
 $labels = Journal::labels();
+$new = $audit ? [] : array_intersect(array_column($events, 'id'), $unseen);
 ?>
 <section class="catalog">
-    <h2><?= h($audit ? __d('cde', 'Audit trail') : __d('cde', 'Notifications')) ?></h2>
+    <div class="tools">
+        <h2><?= h($audit ? __d('cde', 'Audit trail') : __d('cde', 'Notifications')) ?></h2>
+        <?php if ($new && $project->active) : ?>
+            <?= $this->Form->postButton(__d('cde', 'Mark as read'), ['action' => 'seen', $id, $stage], [
+                'data' => ['activities' => implode(',', $new)],
+                'form' => ['data-notices' => count($new)],
+            ]) ?>
+        <?php endif; ?>
+    </div>
     <table>
         <thead><tr>
             <th><?= h(__d('cde', 'Document')) ?></th>
@@ -28,6 +37,7 @@ $labels = Journal::labels();
                     <?php elseif ($revision) : ?>
                         <?= $this->Html->link($event->path . sprintf(' · R%02d', $revision->number), [
                             'action' => 'review', $id, $revision->id,
+                            '?' => $event->annotation_id ? ['note' => $event->annotation_id] : [],
                         ]) ?>
                         <small><?= h(Issue::purpose($revision)) ?></small>
                     <?php elseif ($event->document_id) : ?>
@@ -36,7 +46,12 @@ $labels = Journal::labels();
                         <?= h($event->path) ?>
                     <?php endif; ?>
                 </td>
-                <td><?= h($labels[$event->action]) ?></td>
+                <td>
+                    <?php if (in_array($event->id, $new, true)) : ?>
+                        <span class="new-notice"><?= h(__d('cde', 'New')) ?></span>
+                    <?php endif; ?>
+                    <?= h($labels[$event->action]) ?>
+                </td>
                 <td>
                     <?= h($event->actor_id === Journal::SCANNER
                         ? 'SimpleCDE' : ($names[$event->actor_id] ?? $event->actor_id)) ?>

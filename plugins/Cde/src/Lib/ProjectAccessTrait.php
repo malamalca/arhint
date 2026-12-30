@@ -334,7 +334,7 @@ trait ProjectAccessTrait
      * Managers can inspect the stage log. Everyone sees only their own still-accessible notices.
      * Use a stable cursor even when new activity arrives between requests.
      */
-    private function activity(string $stage, bool $audit, mixed $cursor): array
+    private function activity(string $stage, bool $audit, mixed $cursor, bool $unseenOnly = false): array
     {
         if ($audit && !$this->role->managesFiles()) {
             throw new ForbiddenException();
@@ -346,6 +346,9 @@ trait ProjectAccessTrait
         if (!$audit) {
             $mine = $this->fetchTable('Cde.Notifications')->find()->select(['activity_id'])
                 ->where(['user_id' => $userId, 'status !=' => 'skipped']);
+            if ($unseenOnly) {
+                $mine->where(['seen_at IS' => null]);
+            }
             $query->where(['ActivityLogs.id IN' => $mine]);
         }
         if (is_string($cursor) && ctype_digit($cursor)) {
@@ -353,8 +356,8 @@ trait ProjectAccessTrait
         }
         $events = $actors = [];
         $next = null;
-        $batch = $query->limit(51)->all()->toList();
-        if (count($batch) > 50) {
+        $batch = $unseenOnly ? $query->disableBufferedResults() : $query->limit(51)->all()->toList();
+        if (!$unseenOnly && count($batch) > 50) {
             array_pop($batch);
             $next = $batch[49]->id;
         }
@@ -375,8 +378,12 @@ trait ProjectAccessTrait
             ) {
                 continue;
             }
-            $events[] = $event;
-            $actors[] = $event->actor_id;
+            if ($unseenOnly) {
+                $events[] = $event->id;
+            } else {
+                $events[] = $event;
+                $actors[] = $event->actor_id;
+            }
         }
 
         return [$events, $this->names($actors), $next];

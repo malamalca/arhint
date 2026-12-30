@@ -42,6 +42,12 @@ if (search) {
     });
 }
 
+// Replies expand in place. The rest of the row opens the exact comment on its revision.
+document.querySelector('.discussions')?.addEventListener('click', event => {
+    if (event.target.closest('a, details') || window.getSelection()?.toString()) return;
+    event.target.closest('tbody tr')?.querySelector('a.file')?.click();
+});
+
 // Keep the signed CakePHP forms inert until a row's context menu is opened.
 const actions = document.getElementById('file-actions');
 if (actions) {
@@ -339,6 +345,56 @@ for (const editor of document.querySelectorAll('details.add-discipline')) {
     });
     button.addEventListener('click', addDiscipline);
     button.hidden = false;
+}
+
+// Keep all review forms mounted so switching tabs preserves unfinished comments and decisions.
+const reviewTabs = document.querySelector('.review-tabs');
+if (reviewTabs) {
+    const tabs = [...reviewTabs.querySelectorAll('[role=tab]')];
+    function activate(tab) {
+        for (const item of tabs) {
+            const active = item === tab;
+            item.setAttribute('aria-selected', String(active));
+            item.tabIndex = active ? 0 : -1;
+            document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
+        }
+    }
+    tabs.forEach((tab, index) => {
+        const panel = document.getElementById(tab.getAttribute('aria-controls'));
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', tab.id);
+        panel.tabIndex = 0;
+        tab.onclick = () => activate(tab);
+        tab.onkeydown = event => {
+            const next = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1}[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            const target = tabs[(next + tabs.length) % tabs.length];
+            target.focus();
+            target.click();
+        };
+    });
+    activate(tabs[0]);
+    reviewTabs.hidden = false;
+}
+
+// Only acknowledge the signed list of notifications actually shown on this page.
+const noticeForm = document.querySelector('form[data-notices]');
+if (noticeForm) {
+    const bell = document.querySelector('.notices');
+    const count = bell.querySelector('.notice-count');
+    fetch(noticeForm.action, {
+        method: 'POST', mode: 'same-origin', redirect: 'error', body: new FormData(noticeForm),
+        headers: {'X-Requested-With': 'XMLHttpRequest'},
+    }).then(response => {
+        if (response.status !== 204) return;
+        noticeForm.hidden = true;
+        const remaining = Number(count.textContent) - Number(noticeForm.dataset.notices);
+        count.hidden = !remaining;
+        count.textContent = remaining;
+        bell.title = bell.dataset.label + (remaining ? ' · ' + remaining : '');
+        bell.setAttribute('aria-label', bell.title);
+    }).catch(() => { /* Keep the manual action available. */ });
 }
 
 const directPublish = document.querySelector('[data-direct-publish]');

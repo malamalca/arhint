@@ -13,6 +13,8 @@ use Cake\Event\EventInterface;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Cake\I18n\DateTime;
+use Cde\Lib\BcfExport;
 use Cde\Lib\DocumentCatalog;
 use Cde\Lib\DocumentMetadata;
 use Cde\Lib\FileStation;
@@ -72,6 +74,104 @@ class DocumentsController extends AppController
     }
 
     /**
+     * Mark only the displayed activity IDs for this recipient, leaving later arrivals unread.
+     */
+    public function seen(string $id, string $stage): ?Response
+    {
+        $this->request->allowMethod(['post']);
+        $this->openProject($id);
+        $this->stage($stage);
+        $ids = $this->request->getData('activities');
+        if (!is_string($ids) || !preg_match('/^\d+(,\d+){0,49}$/D', $ids)) {
+            throw new ForbiddenException();
+        }
+        $events = $this->fetchTable('Cde.ActivityLogs')->find()->select(['id'])->where([
+            'project_id' => $id, 'stage' => $stage, 'id IN' => explode(',', $ids),
+        ]);
+        $this->fetchTable('Cde.Notifications')->updateAll(['seen_at' => DateTime::now()], [
+            'user_id' => $this->getCurrentUser()->id, 'activity_id IN' => $events, 'seen_at IS' => null,
+        ]);
+        if ($this->request->is('ajax')) {
+            return $this->response->withStatus(204);
+        }
+
+        return $this->redirect(['action' => 'index', $id, '?' => ['stage' => $stage, 'tab' => 'notifications']]);
+    }
+
+    /**
+     * Search the project's accessible snapshots across stages, including superseded revisions.
+     */
+    private function annotationList(bool $countOnly): void
+    {
+        $table = $this->fetchTable('Cde.ReviewEvents');
+        $sources = $table->find()->select(['revision_id'])->where(['action' => 'comment']);
+        $query = $this->fetchTable('Cde.Revisions')->find()->contain(['Documents'])->where([
+            'Documents.project_id' => $this->project->id, 'Documents.stage IN' => array_keys($this->stages),
+            'Revisions.id IN' => $sources,
+        ]);
+        if ($countOnly) {
+            $query->select([
+                'Revisions.id', 'Revisions.number', 'Revisions.reviewer_id', 'Revisions.purpose_code',
+                'Revisions.suitability', 'Revisions.published_at', 'Revisions.published_by', 'Revisions.review_result',
+                'Documents.stage', 'Documents.path', 'Documents.published', 'Documents.shared',
+            ]);
+        }
+        $revisions = $files = [];
+        foreach ($query as $revision) {
+            if ($this->canReadRevision($revision)) {
+                $revisions[$revision->id] = $revision;
+                if (!$countOnly) {
+                    $files[$revision->id] = DocumentMetadata::label(DocumentMetadata::submitted($revision));
+                }
+            }
+        }
+        $threads = $table->discussions(array_keys($revisions), $countOnly);
+        $open = array_filter($threads, static fn($thread) => !$thread->resolved);
+        $this->set('openCount', count($open));
+        if ($countOnly) {
+            $this->set('noteCounts', array_count_values(array_column($open, 'revision_id')));
+
+            return;
+        }
+        $actors = array_column($threads, 'actor_id');
+        foreach ($threads as $thread) {
+            foreach ($thread->replies as $reply) {
+                $actors[] = $reply->actor_id;
+            }
+        }
+        $names = $this->names($actors);
+        $filters = ['q' => '', 'phase' => '', 'status' => 'open'];
+        foreach ($filters as $key => $default) {
+            $value = $this->request->getQuery($key);
+            $filters[$key] = is_string($value) ? trim($value) : $default;
+        }
+        $matches = [];
+        foreach ($threads as $thread) {
+            $revision = $revisions[$thread->revision_id];
+            $replyAuthors = array_map(fn($reply) => $names[$reply->actor_id] ?? '', $thread->replies);
+            $search = [
+                $files[$revision->id], basename($revision->storage_path), sprintf('R%02d', $revision->number),
+                $names[$thread->actor_id] ?? '', $thread->comment, ...array_column($thread->replies, 'comment'),
+                ...$replyAuthors,
+            ];
+            if (
+                ($filters['phase'] !== '' && $revision->document->stage !== $filters['phase']) ||
+                ($filters['status'] !== '' && $filters['status'] !== ($thread->resolved ? 'resolved' : 'open')) ||
+                ($filters['q'] !== '' && mb_stripos(implode(' ', $search), $filters['q']) === false)
+            ) {
+                continue;
+            }
+            $matches[] = $thread;
+        }
+        usort($matches, static fn($a, $b) => $b->last_event <=> $a->last_event);
+        $total = count($matches);
+        $page = $this->request->getQuery('page');
+        $page = max(1, min((int)ceil($total / 50), is_string($page) ? (int)$page : 1));
+        $matches = array_slice($matches, ($page - 1) * 50, 50);
+        $this->set(compact('matches', 'total', 'page', 'revisions', 'files', 'filters', 'names'));
+    }
+
+    /**
      * Keep the same scoped project switcher on detail pages and in settings.
      */
     private function accessibleProjects(): array
@@ -100,6 +200,9 @@ class DocumentsController extends AppController
             return;
         }
         $stage = $this->viewBuilder()->getVar('stage') ?? $this->request->getQuery('stage');
+        $stage = is_string($stage) && isset($this->stages[$stage]) ? $stage : array_key_first($this->stages);
+        $unseen = $stage && $this->space && $this->viewBuilder()->isAutoLayoutEnabled()
+            ? $this->activity($stage, false, null, true)[0] : [];
         $this->set([
             'projects' => $this->accessibleProjects(),
             'stages' => $this->stages,
@@ -108,7 +211,7 @@ class DocumentsController extends AppController
             'memberDiscipline' => $this->discipline,
             'readOnly' => !$this->project->active || (is_string($stage) && isset($this->stages[$stage]) &&
                 !StageLayout::active($this->stages[$stage])),
-            'stage' => is_string($stage) && isset($this->stages[$stage]) ? $stage : array_key_first($this->stages),
+            'stage' => $stage, 'unseen' => $unseen,
         ]);
     }
 
@@ -148,7 +251,7 @@ class DocumentsController extends AppController
         // Keep bookmarked views working, including the former Team and viewer register links.
         $tab = match ($tab) {
             'team' => 'overview',
-            'overview', 'storage', 'notifications', 'audit', 'published', 'site' => $tab,
+            'overview', 'storage', 'notifications', 'audit', 'published', 'site', 'annotations' => $tab,
             'exports' => $canWork ? 'catalog' : $landing,
             'documents', 'models', 'trash' => $canWork ? $tab : $landing,
             'reviews' => $canApprove ? $tab : $landing,
@@ -279,6 +382,9 @@ class DocumentsController extends AppController
         $this->set(compact('reviews', 'reviewers'));
         if (in_array($tab, ['audit', 'notifications'], true) && $stage !== null) {
             $this->feed($stage, $tab === 'audit');
+        }
+        if ($stage !== null) {
+            $this->annotationList($tab !== 'annotations');
         }
         $rows = match ($tab) {
             'reviews' => $reviews,
@@ -932,6 +1038,24 @@ class DocumentsController extends AppController
     }
 
     /**
+     * Register rows without a working copy preview the exact readable snapshot.
+     */
+    public function previewRevision(string $id, string $revisionId): void
+    {
+        $this->request->allowMethod(['get']);
+        $revision = $this->revision($id, $revisionId);
+        $doc = $revision->document;
+        $stage = $doc->stage;
+        $events = $this->fetchTable('Cde.ReviewEvents')->find()->select(['action'])
+            ->where(['revision_id' => $revisionId, 'action IN' => ['revoked', 'unshared']])->all()->toList();
+        $this->set(compact('id', 'revision', 'doc', 'stage', 'events') + [
+            'project' => $this->project,
+            'download' => ['action' => 'snapshot', $id, $revisionId],
+        ]);
+        $this->modelLayers($stage, $revision->storage_path, $revision->checksum);
+    }
+
+    /**
      * A receipt belongs to a publication recipient and is independent of the approval history.
      */
     public function acknowledge(string $id, string $revisionId): ?Response
@@ -962,20 +1086,86 @@ class DocumentsController extends AppController
     }
 
     /**
+     * Respond to a specific comment without granting decision or publication rights.
+     */
+    public function discuss(string $id, string $revisionId, string $note, string $operation): ?Response
+    {
+        $this->request->allowMethod(['post']);
+        $revision = $this->revision($id, $revisionId);
+        $this->requireActive($revision->document->stage);
+        if (!$this->reviewParticipant($revision) || !ctype_digit($note)) {
+            throw new ForbiddenException();
+        }
+        $action = match ($operation) {
+            'reply' => 'note_reply', 'resolve' => 'note_resolved', 'reopen' => 'note_reopened',
+            default => throw new ForbiddenException(),
+        };
+        try {
+            $text = $this->reviewComment($revision, $operation === 'reply', $this->request->getData());
+            (new Review())->discuss(
+                $revision,
+                $this->getCurrentUser()->id,
+                (int)$note,
+                $action,
+                $operation === 'reply' ? $text : '',
+            );
+        } catch (StorageException $e) {
+            $this->Flash->error($e->getMessage());
+        }
+
+        return $this->redirect(['action' => 'review', $id, $revisionId, '?' => ['note' => $note]]);
+    }
+
+    /**
+     * Only the internal review audience can export comments or their marked snapshots.
+     */
+    public function bcf(string $id, string $revisionId): Response
+    {
+        $this->request->allowMethod(['get']);
+        $revision = $this->revision($id, $revisionId);
+        $details = $this->reviewDetails($revision);
+        if (!$details['internal']) {
+            throw new ForbiddenException();
+        }
+        $notes = $details['notes'];
+        if (!$notes) {
+            throw new NotFoundException();
+        }
+        $events = $this->fetchTable('Cde.ReviewEvents')->withSnapshots($revisionId, $notes);
+        $body = BcfExport::archive($revision, $events, $details['names']);
+
+        $name = pathinfo($revision->storage_path, PATHINFO_FILENAME);
+
+        return $this->response->withBody($body)->withType('application/zip')
+            ->withDownload(sprintf('%s-R%02d.bcfzip', $name, $revision->number))
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    /**
      * An assignment grants access to this revision only. Reassignment revokes the old grant.
      */
     public function decide(string $id, string $revisionId): ?Response
     {
         $this->request->allowMethod(['post']);
         $action = $this->request->getData('decision');
+        $annotation = $this->request->getData('annotation') !== null;
+        if ($action !== 'comment' && $annotation) {
+            throw new ForbiddenException();
+        }
         if (in_array($action, ['shared', 'published'], true)) {
             return $this->authorizeRelease($id, $revisionId, $action, $action === 'published');
         }
         $revision = $this->revision($id, $revisionId);
         try {
             $this->decideReview($revision, $this->request->getData());
+            if ($annotation && $this->request->is('ajax')) {
+                return $this->response->withStatus(204);
+            }
             $this->Flash->success(__d('cde', 'Review saved.'));
         } catch (StorageException $e) {
+            if ($annotation && $this->request->is('ajax')) {
+                return $this->response->withStatus(422)->withType('text/plain')->withStringBody($e->getMessage());
+            }
             $this->Flash->error($e->getMessage());
         }
 

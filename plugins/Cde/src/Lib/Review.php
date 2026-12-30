@@ -5,6 +5,7 @@ namespace Cde\Lib;
 
 use Cake\Database\Driver\Sqlite;
 use Cake\Datasource\EntityInterface;
+use Cake\Http\Exception\ForbiddenException;
 use Cake\I18n\DateTime;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Projects\Lib\CdeRole;
@@ -156,6 +157,12 @@ final class Review
         return [
             'assigned' => __d('cde', 'Reviewer assigned'),
             'comment' => __d('cde', 'Review comment'),
+            'note_edited' => __d('cde', 'Annotation edited'),
+            'note_moved' => __d('cde', 'Pin moved'),
+            'note_removed' => __d('cde', 'Annotation removed'),
+            'note_reply' => __d('cde', 'Reply to annotation'),
+            'note_resolved' => __d('cde', 'Annotation resolved'),
+            'note_reopened' => __d('cde', 'Annotation reopened'),
             'returned' => __d('cde', 'Returned for correction'),
             'rejected' => __d('cde', 'Rejected'),
             'shared' => __d('cde', 'Approved for sharing'),
@@ -175,15 +182,57 @@ final class Review
         string $action,
         string $comment = '',
         ?string $reviewer = null,
+        ?ReviewAnnotation $annotation = null,
+        ?int $annotationId = null,
     ): void {
         $events = $this->fetchTable('Cde.ReviewEvents');
         $event = $events->newEmptyEntity();
         $event->patch([
             'revision_id' => $revision->id, 'actor_id' => $actor, 'reviewer_id' => $reviewer,
             'action' => $action, 'comment' => $comment === '' ? null : $comment, 'created' => DateTime::now(),
+            'anchor' => $annotation?->anchor, 'snapshot' => $annotation?->snapshot,
+            'annotation_id' => $annotationId,
         ]);
         $events->saveOrFail($event, ['atomic' => false]);
-        (new Journal())->revision($revision->id, $actor, $action);
+        $threadId = $action === 'comment' ? $event->id : $annotationId;
+        (new Journal())->revision($revision->id, $actor, $action, $threadId);
+    }
+
+    /**
+     * Discussion remains available after a review decision. A reply is never an approval.
+     */
+    public function discuss(
+        EntityInterface $revision,
+        string $actor,
+        int $noteId,
+        string $action,
+        string $comment,
+    ): void {
+        $events = $this->fetchTable('Cde.ReviewEvents');
+        $events->getConnection()->transactional(function () use (
+            $events,
+            $revision,
+            $actor,
+            $noteId,
+            $action,
+            $comment,
+        ): void {
+            $this->update($revision, []);
+            if (!$events->exists(['revision_id' => $revision->id, 'id' => $noteId, 'action' => 'comment'])) {
+                throw new ForbiddenException();
+            }
+            $last = $events->find()->select(['action'])->where([
+                'annotation_id' => $noteId, 'action IN' => ['note_removed', 'note_resolved', 'note_reopened'],
+            ])->orderByDesc('id')->first()?->action;
+            if (
+                $last === 'note_removed' ||
+                !in_array($action, ['note_reply', 'note_resolved', 'note_reopened'], true) ||
+                ($action !== 'note_reply' && ($action === 'note_reopened') !== ($last === 'note_resolved'))
+            ) {
+                throw new StorageException(__d('cde', 'Review changed. Reload and try again.'));
+            }
+            $this->record($revision, $actor, $action, $comment, annotationId: $noteId);
+        });
     }
 
     /**
@@ -210,13 +259,15 @@ final class Review
         string $action,
         string $comment,
         ?string $reviewer,
+        ?ReviewAnnotation $annotation = null,
+        ?int $annotationId = null,
     ): void {
         if (!self::pending($revision)) {
             throw new StorageException(__d('cde', 'Review changed. Reload and try again.'));
         }
         $fields = match ($action) {
             'assigned' => ['reviewer_id' => $reviewer],
-            'comment' => [],
+            'comment', 'note_edited', 'note_moved', 'note_removed' => [],
             'returned', 'rejected' => ['review_result' => $action],
             default => throw new StorageException(__d('cde', 'Invalid review action.')),
         };
@@ -230,6 +281,8 @@ final class Review
             $action,
             $comment,
             $reviewer,
+            $annotation,
+            $annotationId,
             $fields,
         ): void {
             $query = $documents->find()->select(['latest'])->where(['id' => $revision->document_id]);
@@ -240,7 +293,20 @@ final class Review
                 throw new StorageException(__d('cde', 'Review changed. Reload and try again.'));
             }
             $this->update($revision, $fields);
-            $this->record($revision, $actor, $action, $comment, $reviewer);
+            if ($annotationId !== null) {
+                $events = $this->fetchTable('Cde.ReviewEvents');
+                $original = $events->exists([
+                    'id' => $annotationId, 'revision_id' => $revision->id, 'actor_id' => $actor,
+                    'action' => 'comment', 'anchor IS NOT' => null,
+                ]);
+                if (!$original) {
+                    throw new ForbiddenException();
+                }
+                if ($events->exists(['annotation_id' => $annotationId, 'action' => 'note_removed'])) {
+                    throw new StorageException(__d('cde', 'Review changed. Reload and try again.'));
+                }
+            }
+            $this->record($revision, $actor, $action, $comment, $reviewer, $annotation, $annotationId);
         });
     }
 }

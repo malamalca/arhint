@@ -37,12 +37,25 @@ if (isset($project)) {
         <path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0"/>
     </symbol>
     <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="preview" viewBox="0 0 24 24">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="review" viewBox="0 0 24 24">
+        <rect x="8" y="2" width="8" height="4" rx="1"/>
+        <path d="M8 4H5v18h14V4h-3M8 14l3 3 5-6"/>
+    </symbol>
     <symbol id="filter" viewBox="0 0 24 24"><path d="M3 4h18l-7 9v8l-4-3v-5Z"/></symbol>
     <symbol id="file" viewBox="0 0 24 24">
         <rect x="4" y="3" width="16" height="18" rx="3"/>
         <path d="M9 9h6m-6 4h3"/>
     </symbol>
     <symbol id="folder" viewBox="0 0 24 24"><path d="M3 5h7l3 3h8v12H3Z"/></symbol>
+    <symbol id="folder-export" viewBox="0 0 24 24">
+        <path d="M21 10V8h-9L9 5H2v15h13M10 15h12m-4-4 4 4-4 4"/>
+    </symbol>
+    <symbol id="cube" viewBox="0 0 24 24">
+        <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/>
+    </symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
     <symbol id="gear" viewBox="0 0 24 24">
         <path d="M10.4 2h3.2l.6 2.3 1.7.7 2.1-1.2 2.2 2.2L19 8.1l.7 1.7 2.3.6v3.2l-2.3.6-.7

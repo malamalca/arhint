@@ -12,6 +12,27 @@ import {geometry, unpack} from '../resources/ifc/geometry.mjs';
 import {createDisplay, sectionPlane} from '../resources/ifc/display.mjs';
 import {step} from '../resources/ifc/walk.mjs';
 import {createGround} from '../resources/ifc/ground.mjs';
+import {fromIfc, toIfc, cutPercent, projectPin} from '../resources/ifc/annotations.mjs';
+
+// Annotations are saved in project coordinates, independent of the viewer origin and screen size.
+const shift = new Vector3(500000, 320, -100000);
+const target = new Vector3(1, 2, -3);
+const pin = {point: toIfc(target, shift)};
+assert.deepEqual(pin.point, [500001, 100003, 322]);
+assert.deepEqual(fromIfc(pin.point, shift), target);
+const view = new PerspectiveCamera(42, 2, 0.1, 200);
+view.position.set(1, 2, 10);
+view.lookAt(target);
+view.updateMatrixWorld();
+assert.deepEqual(projectPin(pin, view, shift, []), {x: 0.5, y: 0.5});
+assert.equal(projectPin({point: toIfc(new Vector3(1, 2, 20), shift)}, view, shift, []), null);
+const pinBounds = new Box3(new Vector3(-5, -5, -5), new Vector3(5, 5, 5));
+for (const axis of ['X', 'Y', 'Z']) {
+    const plane = sectionPlane(pinBounds, axis, 25, true);
+    const cut = toIfc(plane.coplanarPoint(new Vector3()), shift)['XYZ'.indexOf(axis)];
+    assert.equal(cutPercent({axis, cut}, pinBounds, shift), 25);
+    assert.equal(projectPin(pin, view, shift, [plane.clone().negate()]), null);
+}
 
 function edgeCount(points, indices, scale = 1) {
     const surface = new BufferGeometry();

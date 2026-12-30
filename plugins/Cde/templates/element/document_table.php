@@ -1,15 +1,14 @@
 <?php
 declare(strict_types=1);
 
-use Cde\Lib\DocumentCatalog;
 use Cde\Lib\DocumentMetadata;
 use Cde\Lib\Issue;
 use Cde\Lib\Review;
 
 /** @var \App\View\AppView $this */
 $types = DocumentMetadata::types();
-$states = DocumentCatalog::labels();
 $selectedState = $filters['state'] ?? '';
+$register = in_array($tab, ['catalog', 'activity', 'archive'], true);
 ?>
 <table class="document-register">
     <thead><tr>
@@ -37,10 +36,13 @@ $selectedState = $filters['state'] ?? '';
         }
         if ($working) {
             $target = ['action' => 'preview', $id, $stage, '?' => ['path' => $path, 'from' => 'catalog']];
-            $open = __d('cde', 'Open working copy');
+            $open = __d('cde', 'WIP preview');
+        } elseif ($revision && $register) {
+            $target = ['action' => 'previewRevision', $id, $revision->id, '?' => ['from' => $tab]];
+            $open = __d('cde', 'Preview') . sprintf(' R%02d', $revision->number);
         } elseif ($revision) {
             $target = ['action' => 'review', $id, $revision->id];
-            $open = __d('cde', 'Open revision') . sprintf(' R%02d', $revision->number);
+            $open = __d('cde', 'Review {0}', sprintf('R%02d', $revision->number));
         } else {
             $target = $link;
             $open = __d('cde', 'Document details');
@@ -54,7 +56,7 @@ $selectedState = $filters['state'] ?? '';
                     <span>
                         <strong><?= h($name) ?></strong>
                         <small><?= h(implode(' · ', array_filter([
-                            $working ? 'WIP' : ($revision ? sprintf('R%02d', $revision->number) : ''),
+                            !$working && $revision ? sprintf('R%02d', $revision->number) : '',
                             ...$attributes,
                         ]))) ?></small>
                     </span>
@@ -109,19 +111,10 @@ $selectedState = $filters['state'] ?? '';
                     <?php if ($tab !== 'history' && ($working || $revision)) : ?>
                         <?= $this->Html->link(__d('cde', 'Document details'), $link) ?>
                     <?php endif; ?>
-                    <?php
-                    $versions = [];
-                    foreach ($row['states'] as $state => $version) {
-                        if ($version && ($working || $version->id !== $revision->id)) {
-                            $versions[$version->id]['number'] = $version->number;
-                            $versions[$version->id]['states'][] = $states[$state];
-                        }
-                    }
-                    ?>
-                    <?php foreach ($versions as $versionId => $version) : ?>
-                        <?= $this->Html->link(__d('cde', 'Open revision') . sprintf(' R%02d', $version['number'])
-                            . ' · ' . implode(', ', $version['states']), ['action' => 'review', $id, $versionId]) ?>
-                    <?php endforeach; ?>
+                    <?= $this->element('Cde.states', [
+                        'id' => $id, 'versions' => $row['states'], 'menu' => true,
+                        'skip' => $register ? null : $revision?->id,
+                    ]) ?>
                     <?php if ($working) : ?>
                         <?= $this->Html->link(__d('cde', 'Download WIP'), [
                             'action' => 'download', $id, $stage, '?' => ['path' => $path],

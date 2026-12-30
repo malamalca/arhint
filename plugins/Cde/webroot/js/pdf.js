@@ -70,6 +70,7 @@
 
         async function render() {
             const ticket = ++sequence;
+            canvas.reviewNotes?.page(0);
             task?.cancel();
             input.value = number;
             find('prev').disabled = number === 1;
@@ -102,6 +103,7 @@
                 canvas.hidden = false;
                 notice.hidden = true;
                 pane.scrollTo(0, 0);
+                canvas.reviewNotes?.page(number);
                 page.cleanup();
             } catch {
                 if (ticket === sequence) fail();
@@ -131,6 +133,14 @@
                 render();
             }
         }).observe(pane);
+        canvas.reviewNotes?.ready({
+            show: async anchor => {
+                if (number !== anchor.page && anchor.page <= file.numPages) {
+                    number = anchor.page;
+                    await render();
+                }
+            },
+        });
         await render();
     } catch {
         fail();

@@ -93,6 +93,9 @@ class NotifyCommand extends Command
         $route = $withdrawal
             ? ['action' => 'index', $event->project_id, '?' => ['stage' => $event->stage, 'tab' => 'notifications']]
             : ['action' => 'review', $event->project_id, $event->revision_id];
+        if ($event->annotation_id) {
+            $route['?'] = ['note' => $event->annotation_id];
+        }
         $url = $base . Router::url(['plugin' => 'Cde', 'controller' => 'Documents'] + $route);
         $label = Journal::labels()[$event->action];
         $text = implode("\n", [

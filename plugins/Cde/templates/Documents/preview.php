@@ -28,6 +28,10 @@ if (is_string($search) && $search !== '') {
 ?>
 <section class="document-card file-preview">
     <h1>
+        <span class="open-label preview">
+            <svg aria-hidden="true"><use href="#preview"/></svg>
+            <?= h($trash ? __d('cde', 'Preview') : __d('cde', 'WIP preview')) ?>
+        </span>
         <?php foreach ($folders as $name) : ?>
             <?php $folder = ltrim($folder . '/' . $name, '/'); ?>
             <?= $this->Html->link($name, ['action' => 'index', $id, '?' => [

@@ -67,8 +67,8 @@ Click the project name to return to the landing page for the current stage. The 
 
 The [CDE tools on the MCP server](../../docs/MCP.md#cde) use the same access rules for files, reviews, releases and administration.
 
-- Contributors open in **WIP**. They also have **Register**, **Shared** and **Published**. Managers and administrators also have **My reviews**.
-- Reviewers open in **My reviews** and can use **Register**, **Shared** and **Published**.
+- Contributors open in **WIP**. They also have **Register**, **Annotations**, **Shared** and **Published**. Managers and administrators also have **My reviews**.
+- Reviewers open in **My reviews** and can use **Register**, **Annotations**, **Shared** and **Published**.
 - Site users open directly in **Authorized for construction**. The site view hides the workflow tabs and groups current authorized PZI releases by discipline in the order configured for the stage. Each group lists the latest publications first. Files without a discipline appear last. Expand **Search** to search or filter by discipline and document type. **Refresh** below the list keeps the current filters.
 - **Register** groups documents, revision history and the archive. Filtering the two revision lists searches each visible submission separately. The last scan time appears in **Register → Documents** and **Storage and synchronization**.
 
@@ -76,9 +76,11 @@ The [CDE tools on the MCP server](../../docs/MCP.md#cde) use the same access rul
 
 The **WIP** tab and the **WIP** breadcrumb open the only accessible top-level folder directly when there is just one. Contributors start in their assigned discipline. Managers and administrators can find loose files saved directly in the WIP root through **All files**. Portal uploads require a subfolder.
 
-Click a row in **WIP** to open the folder or preview the file. Right-click a file for actions such as **Register file** and **Download file**. On a keyboard, focus the filename and press Shift+F10. On touchscreens, press and hold the row.
+In **WIP** and **Register**, click a file row to preview its contents. The row highlights when you point to it. Click an outlined revision button such as **R02 · Shared** to open the review for that submission. A revision that is both shared and published has one button with both statuses. Folder rows open the folder.
 
-In **Register → Documents**, click a row to preview its working copy or click a status badge to open that revision. If the working copy is unavailable, the row opens the selected or latest visible revision, or the document details if there is no revision. The info icon opens document details.
+The register previews the working copy when available. Rows showing a specific revision, including **Revision history** and **Archive**, preview that exact snapshot. When the working copy is unavailable, the row shows the latest visible revision number and previews that snapshot. If neither copy is available, the row opens **Document details**. The info icon also opens document details.
+
+Right-click a file for actions such as **Register file** and **Download file**. On a keyboard, focus the filename and press Shift+F10. On touchscreens, press and hold the row.
 
 Choose **Submit revision** from the row menu or the working preview to select a purpose and reviewer. For a registered WIP file outside the export index, the menu fetches its size and modification time when the action opens. A stable indexed export uses the scanned checksum. The server verifies the selected file again on submission.
 
@@ -136,6 +138,26 @@ Use the **State** filter to find documents in preparation (no submission yet), c
 - **Relink a moved or renamed file** updates the working path in MariaDB after checking the new path on Synology. It must remain in the same stage, discipline and working area (ordinary WIP or export), keep the extension and have no existing registration. The UUID, history, protected contents and release names remain intact. Relinking does not move bytes on the NAS.
 - Each new submission records the document metadata at that time. Pre-migration revisions use their stored filenames as fallback labels. Editing metadata alone never changes a release or creates a new revision.
 
+## Document annotations and BCF export
+
+The main **Annotations** tab counts open discussions across all readable revisions in the project, including earlier revisions and other stages. Site users can reach the same list from **Authorized for construction**, limited to revisions they can read. The list starts with open discussions. Filter by state or stage, or search for a file, comment, reply or author. WIP and Register revision buttons count open discussions on that revision. Replies never increase these counts.
+
+Select a row to open the discussion on its revision. Each card shows the author, date and comment. Expand **Replies** to see the conversation, newest first. Cards follow the latest activity. In active projects and stages, users with working access and the assigned reviewer can reply, resolve or reopen a discussion. **Cancel reply** discards the unsent draft. Changing the discussion state leaves the review decision unchanged.
+
+The filter beside **Export BCF** controls both cards and pins. The default is open discussions. A link to a specific resolved discussion selects the resolved filter. Open pins are blue and turn red when selected. Select the same pin or card again to clear the selection. Resolved pins and cards stay grey and have a green status badge.
+
+Open a pending revision in **My reviews**. In the **Annotations** tab choose **New annotation**. Click the drawing, image or a surface of the submitted IFC or IFCZIP model, enter a comment beside the preview and choose **Save annotation**. Use **Move pin** to adjust the location before saving. Repeat for each issue. Each save records a separate review comment and uses the existing comment notification rules.
+
+While you can still decide the review, open **⋮** on your own annotation to edit its text, move the pin or confirm removal. When placing or moving a pin, click as many times as needed. **Save annotation** records only the last position and snapshot. **Esc** cancels the entire edit, including text changes, and closes the editor. Edits and moves preserve the pin number and BCF topic ID. Removed pins disappear from the document and future exports. Their numbers stay reserved and previous entries remain in **History**.
+
+**Decision** contains the review or publication form for eligible users. **Details** shows document metadata and the available administrative actions. **History** lists review events in order. Switching tabs preserves drafts on the open page. Save annotations before submitting a final decision.
+
+Select a pin to read it. Use **Annotations** or **Show on document** in the review history to jump to a different page or focus a model point. PDF coordinates are relative to the displayed page. Model coordinates are in metres in the original IFC coordinate system. Marking a model isolates the submitted revision so other coordination layers stay out of the snapshot. Anyone who can read the revision can see its comments, pins and replies. The full decision history and BCF export are restricted to review participants. A new revision starts without pins.
+
+**Export BCF** downloads a [BCF XML 2.1](https://github.com/buildingSMART/BCF-XML/tree/release_2_1) archive with one topic per marked comment. Topic IDs remain stable across downloads. Each topic includes the revision, author, date, comment, replies, status and location. The display filter does not restrict the export. IFC topics include a perspective viewpoint focused on the point, the section plane if active and the element GlobalId when available. Open the corresponding model in the receiving application. For PDFs and images the topic describes the page and percentages from the top left. With PHP GD enabled, the archive also contains a marked PNG snapshot for each new annotation. The original documents and unmarked comments are excluded. The downloaded archive contains internal information.
+
+Apply the CDE migration `20261229090000` before using the feature. Back up the nullable `anchor` and `snapshot` fields with `cde_review_events`.
+
 ## PDF preview and reviews
 
 Document cards request a first-page PNG for PDFs. Install Poppler's `pdftoppm` alongside `pdftotext` or set `Poppler.pdftoppm` to its full path. If rendering fails, the browser falls back to PDF.js. JPG, JPEG, JFIF, PNG, GIF, WebP, BMP and AVIF use PHP GD for thumbnails with a browser fallback. WIP and revision views can also display these images directly, subject to browser codec support.
@@ -151,7 +173,7 @@ In **Stages and disciplines**, turn on independent review to prevent the submitt
 1. Choose a reviewer when submitting a working file or stable export, or leave it with the project coordinators. Only active eligible users in the project and stage appear. Existing unassigned submissions are available to managers and administrators. They can reassign an open review from the revision page.
 2. **My reviews** shows pending submissions in the selected stage assigned to the signed-in user. Managers and administrators also see unassigned work. A reviewer can access assigned snapshots and current releases without WIP access. Reassignment removes the previous assignment's access.
 3. Open a revision to see its purpose, author, timestamps, state and checksum. Add comments without closing the review. Return for correction or reject with a required reason. Both decisions close that review and block release. Submit changed content from WIP or the register to start a new review. Earlier snapshots, comments and decisions remain available in history. A newer submission supersedes an earlier pending review.
-4. Select **Approve for sharing** to update Shared. Managers and administrators can then authorize publication of the current shared revision. Alternatively, a manager or administrator handling an unassigned review or a review assigned to them can select **Approve for publication** and **Save review**. This publishes the protected snapshot and closes the review without changing Shared. An older shared revision cannot replace a current newer publication. After revocation, publishing an older shared drawing requires acknowledgment of the newer publication number and, for construction, a separate construction confirmation. Assignments, comments and decisions are recorded against the revision with actor and time. Only users with working access and the assigned reviewer can see the internal notes. Readers of a release can see its authorization details.
+4. Select **Approve for sharing** to update Shared. Managers and administrators can then authorize publication of the current shared revision. Alternatively, a manager or administrator handling an unassigned review or a review assigned to them can select **Approve for publication** and **Save review**. This publishes the protected snapshot and closes the review without changing Shared. An older shared revision cannot replace a current newer publication. After revocation, publishing an older shared drawing requires acknowledgment of the newer publication number and, for construction, a separate construction confirmation. Assignments, comments and decisions are recorded against the revision with actor and time. Only users with working access and the assigned reviewer can see the internal decision history. Readers of a release can see its authorization details.
 
 ## Withdrawing releases
 
@@ -170,6 +192,8 @@ Existing free-text purposes are preserved and grant no site access. In the regis
 ## Notifications and audit trail
 
 The **Notifications** bell in the header shows relevant notices for the signed-in user and stage. A review request goes to the assigned reviewer or, when unassigned, the coordinators. Comments and negative decisions notify the submitter and responsible designer with working access. New shared and published releases notify eligible stage readers, including readers of revised references. References keep their original revision ID. The actor is excluded. Each notification links to an authenticated revision. The application does not send files, private comments or NAS links by email.
+
+The bell counts unread items for this stage. Opening the feed marks the displayed notices as read. This is separate from mail delivery and publication acknowledgement. Discussion notices link to the original comment. Replies and status changes notify eligible authors and responsible designers, plus the assigned reviewer or the coordinators for unassigned reviews. Migration `20261230110000` adds the read timestamp and the discussion link to the activity log and notification tables.
 
 Schedule `bin/cake cde notify` every minute with the [supplied timer](../../README.md#cde-scheduled-tasks) after configuring the default CakePHP mail transport, `App.fromEmail` and the trusted public `App.fullBaseUrl` in the CLI environment. The command processes up to 100 due messages per run and rechecks access before delivery. Obsolete notices are skipped. Delivery failures retry with increasing delays up to five attempts. A worker claim expires after 15 minutes. A crash after SMTP acceptance but before marking a message sent can result in a duplicate. Stop the worker during restores and review the queue before resuming.
 

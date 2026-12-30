@@ -15,6 +15,7 @@ if ($canWork) {
 }
 if (!$viewer) {
     $tabs['catalog'] = __d('cde', 'Register');
+    $tabs['annotations'] = __d('cde', 'Annotations') . ' (' . ($openCount ?? 0) . ')';
 }
 if ($canApprove) {
     $tabs['reviews'] = __d('cde', 'My reviews') . ' (' . count($reviews) . ')';
@@ -113,6 +114,8 @@ $activeDisciplines = $stage === null ? [] : $stages[$stage]['disciplines'];
     </section>
 <?php elseif (in_array($tab, ['notifications', 'audit'], true)) : ?>
     <?= $this->element('Cde.feed', compact('id', 'url')) ?>
+<?php elseif ($tab === 'annotations') : ?>
+    <?= $this->element('Cde.annotation_list', compact('id', 'url')) ?>
 <?php elseif ($tab === 'catalog') : ?>
     <?= $this->element('Cde.catalog', compact('id', 'url', 'activeDisciplines')) ?>
 <?php elseif (in_array($tab, ['documents', 'models', 'trash'], true)) : ?>
