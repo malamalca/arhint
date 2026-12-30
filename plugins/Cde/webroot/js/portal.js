@@ -18,6 +18,23 @@ document.addEventListener('keydown', function (event) {
     }
 });
 
+const copyLink = document.querySelector('[data-copy-link]');
+if (copyLink) {
+    const url = document.getElementById('public-url');
+    const status = copyLink.nextElementSibling;
+    copyLink.hidden = false;
+    copyLink.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(url.value);
+            status.textContent = copyLink.dataset.success;
+        } catch {
+            url.focus();
+            url.select();
+            status.textContent = copyLink.dataset.fallback;
+        }
+    });
+}
+
 const search = document.getElementById('file-search');
 const lens = document.querySelector('[aria-controls="file-search"]');
 function showSearch(open) {

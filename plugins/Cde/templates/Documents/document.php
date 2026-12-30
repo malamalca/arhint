@@ -110,6 +110,34 @@ $loading = $format === 'pdf' ? __d('cde', 'Loading PDF…') : __d('cde', 'Loadin
             </div>
         <?php endif; ?>
     </div>
+    <?php if (!$readOnly && isset($sharedRevision)) : ?>
+        <section class="document-section" id="public-link">
+            <?= $this->Form->create(null, [
+                'class' => 'metadata',
+                'url' => ['action' => 'publicLink', $id, $sharedRevision->id, $publicToken ? 'revoke' : 'create'],
+            ]) ?>
+            <strong><?= h(__d('cde', 'Public link')) ?> · <?= sprintf('R%02d', $sharedRevision->number) ?></strong>
+            <p><?= h(__d('cde', 'Anyone with the link can download the latest shared revision without signing in.')) ?></p>
+            <?php if ($publicToken) : ?>
+                <input type="url" readonly id="public-url" aria-label="<?= h(__d('cde', 'Public link')) ?>"
+                    value="<?= $this->Url->build([
+                        'controller' => 'Links', 'action' => 'download', $doc->id, $publicToken,
+                    ], ['fullBase' => true]) ?>">
+                <p>
+                    <button class="btn" type="button" hidden data-copy-link
+                        data-success="<?= h(__d('cde', 'Link copied')) ?>"
+                        data-fallback="<?= h(__d('cde', 'Copy the selected link manually.')) ?>">
+                        <?= h(__d('cde', 'Copy link')) ?>
+                    </button>
+                    <span role="status"></span>
+                </p>
+                <?= $this->Form->button(__d('cde', 'Revoke public link'), ['class' => 'secondary']) ?>
+            <?php else : ?>
+                <?= $this->Form->button(__d('cde', 'Create public link')) ?>
+            <?php endif; ?>
+            <?= $this->Form->end() ?>
+        </section>
+    <?php endif; ?>
     <details class="document-section">
         <summary><?= h(__d('cde', 'File details')) ?></summary>
         <dl class="document-paths">

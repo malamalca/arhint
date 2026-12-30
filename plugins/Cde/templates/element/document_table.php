@@ -111,6 +111,9 @@ $register = in_array($tab, ['catalog', 'activity', 'archive'], true);
                     <?php if ($tab !== 'history' && ($working || $revision)) : ?>
                         <?= $this->Html->link(__d('cde', 'Document details'), $link) ?>
                     <?php endif; ?>
+                    <?php if ($tab === 'shared' && !$readOnly && $role->managesFiles()) : ?>
+                        <?= $this->Html->link(__d('cde', 'Public link'), $link + ['#' => 'public-link']) ?>
+                    <?php endif; ?>
                     <?= $this->element('Cde.states', [
                         'id' => $id, 'versions' => $row['states'], 'menu' => true,
                         'skip' => $register ? null : $revision?->id,

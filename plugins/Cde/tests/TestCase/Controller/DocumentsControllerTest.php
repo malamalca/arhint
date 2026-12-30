@@ -2952,6 +2952,132 @@ class DocumentsControllerTest extends TestCase
     /**
      * @return void
      */
+    public function testPublicLinkFollowsSharedRevisionOnly(): void
+    {
+        $this->linkLegacy();
+        $folder = self::ROOT . '/ARC/05_EXPORT';
+        $this->tree[$folder] = ['Plan.pdf' => 4];
+        $this->contents[$folder . '/Plan.pdf'] = 'data';
+        $this->scan(1000);
+        $this->scan(1060);
+        $entry = $this->fetchTable('Cde.Entries')->find()->firstOrFail();
+        $submit = self::URL . 'submit/' . self::PROJECT . '/' . $entry->id;
+        $this->post($submit, ['purpose' => 'review', 'checksum' => $entry->checksum]);
+        $revisions = $this->fetchTable('Cde.Revisions');
+        $first = $revisions->find()->firstOrFail();
+        $document = self::URL . 'document/' . self::PROJECT . '/' . $first->document_id;
+        $link = self::URL . 'public-link/' . self::PROJECT . '/' . $first->id;
+        $release = self::URL . 'release/' . self::PROJECT . '/';
+        $this->post($link . '/create');
+        $this->assertNull($this->fetchTable('Cde.Documents')->get($first->document_id)->public_link_nonce);
+        $this->post($release . $first->id . '/shared');
+        $this->get(self::URL . 'index/' . self::PROJECT . '?stage=PZI&tab=shared');
+        $this->assertResponseContains($document . '#public-link');
+        $this->get($document);
+        $this->assertResponseContains($link . '/create');
+        $this->post($link . '/create');
+        $this->assertRedirect($document . '#public-link');
+        $url = $this->publicDownloadPath($document);
+        $this->session(['Auth' => null]);
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseEquals('data');
+        $this->assertHeaderContains('Cache-Control', 'no-store');
+        $this->assertHeaderContains('Content-Disposition', 'Plan.pdf');
+        $this->get(substr($url, 0, -64) . str_repeat('0', 64));
+        $this->assertResponseCode(404);
+        $this->login(USER_ADMIN);
+        $this->tree[$folder]['Plan.pdf'] = 5;
+        $this->contents[$folder . '/Plan.pdf'] = 'draft';
+        $this->scan(1100);
+        $this->scan(1160);
+        $this->post($submit, ['purpose' => 'review', 'checksum' => hash('sha256', 'draft')]);
+        $second = $revisions->find()->where(['number' => 2])->firstOrFail();
+        $this->get($url);
+        $this->assertResponseEquals('data');
+        $this->post($release . $second->id . '/shared');
+        $this->assertSame($url, $this->publicDownloadPath($document));
+        $this->session(['Auth' => null]);
+        $this->get($url);
+        $this->assertResponseEquals('draft');
+        $this->assertTrue($this->fetchTable('Cde.ActivityLogs')->exists([
+            'action' => 'public_download', 'revision_id' => $second->id,
+        ]));
+        $this->contents['/Projects/Building/' . $second->storage_path] = 'wrong';
+        $this->get($url);
+        $this->assertResponseCode(503);
+        $this->assertResponseEquals('');
+        $this->login(USER_ADMIN);
+        $this->post(self::URL . 'withdraw/' . self::PROJECT . '/' . $second->id . '/shared', [
+            'review_version' => '1',
+        ]);
+        $this->assertNull($this->fetchTable('Cde.Documents')->get($first->document_id)->public_link_nonce);
+        $this->get($url);
+        $this->assertResponseCode(404);
+    }
+
+    /**
+     * Read the absolute link displayed by the portal, then request it on the test host.
+     */
+    private function publicDownloadPath(string $document): string
+    {
+        $this->get($document);
+        $this->assertResponseOk();
+        $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
+        $url = $page->querySelector('#public-url')->getAttribute('value');
+        $this->assertMatchesRegularExpression('~^https?://[^/]+/.+?/links/download/~', $url);
+
+        return parse_url($url, PHP_URL_PATH);
+    }
+
+    /**
+     * @return void
+     */
+    public function testPublicLinkManagementAndRevocation(): void
+    {
+        $this->linkLegacy();
+        $this->tree[self::ROOT . '/ARC/05_EXPORT'] = ['Plan.pdf' => 4];
+        $this->scan(1000);
+        $this->scan(1060);
+        $entry = $this->fetchTable('Cde.Entries')->find()->firstOrFail();
+        $this->post(self::URL . 'submit/' . self::PROJECT . '/' . $entry->id, [
+            'purpose' => 'review', 'checksum' => $entry->checksum,
+        ]);
+        $revision = $this->fetchTable('Cde.Revisions')->find()->firstOrFail();
+        $key = self::PROJECT . '/' . $revision->id;
+        $this->post(self::URL . 'release/' . $key . '/shared');
+        $this->post('/projects/projects/user/' . self::PROJECT . '/' . USER_COMMON, [
+            'cde_role' => 'contributor', 'cde_discipline' => 'ARC', 'cde_stages' => ['PZI'],
+        ]);
+        $document = self::URL . 'document/' . self::PROJECT . '/' . $revision->document_id;
+        $link = self::URL . 'public-link/' . $key;
+        $this->login(USER_COMMON);
+        $this->post($link . '/create');
+        $this->assertResponseCode(403);
+        $this->login(USER_ADMIN);
+        $this->post($link . '/create');
+        $url = $this->publicDownloadPath($document);
+        $this->post($link . '/create');
+        $this->assertSame($url, $this->publicDownloadPath($document));
+        $this->login(USER_COMMON);
+        $this->get($document);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains($url);
+        $this->post($link . '/revoke');
+        $this->assertResponseCode(403);
+        $this->login(USER_ADMIN);
+        $this->post($link . '/revoke');
+        $this->get($url);
+        $this->assertResponseCode(404);
+        $this->post($link . '/create');
+        $this->assertNotSame($url, $this->publicDownloadPath($document));
+        $this->get($url);
+        $this->assertResponseCode(404);
+    }
+
+    /**
+     * @return void
+     */
     public function testRevisionAccessAndStageIsolation(): void
     {
         $this->linkLegacy();

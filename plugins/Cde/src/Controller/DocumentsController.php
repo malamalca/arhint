@@ -785,6 +785,11 @@ class DocumentsController extends AppController
         }
         $this->set('proposed', $proposed);
         $metadata = $editable ? DocumentMetadata::current($doc) : DocumentMetadata::submitted($rows[0]);
+        if ($this->role->managesFiles() && $editable && $doc->shared) {
+            $this->set('sharedRevision', array_find($rows, fn($row) => $row->number === $doc->shared));
+            $this->set('publicToken', $table::publicToken($doc));
+            $this->setResponse($this->response->withHeader('Cache-Control', 'private, no-store'));
+        }
         $actors[] = $metadata['responsible_id'];
         $names = $this->names($actors);
         $people = $sources = $outputs = $references = [];
@@ -831,6 +836,29 @@ class DocumentsController extends AppController
         ]);
 
         return null;
+    }
+
+    /**
+     * Public access is a separate, explicit grant by a project manager.
+     */
+    public function publicLink(string $id, string $revisionId, string $operation): ?Response
+    {
+        $this->request->allowMethod(['post']);
+        $revision = $this->revision($id, $revisionId);
+        $this->requireActive($revision->document->stage);
+        if (!$this->role->managesFiles() || !in_array($operation, ['create', 'revoke'], true)) {
+            throw new ForbiddenException();
+        }
+        /** @var \Cde\Model\Table\DocumentsTable $table */
+        $table = $this->fetchTable('Cde.Documents');
+        $create = $operation === 'create';
+        if ($table->changePublicLink($revision, $create, $this->getCurrentUser()->id)) {
+            $this->Flash->success($create ? __d('cde', 'Public link created') : __d('cde', 'Public link revoked'));
+        } else {
+            $this->Flash->error(__d('cde', 'Document changed. Reload and try again.'));
+        }
+
+        return $this->redirect(['action' => 'document', $id, $revision->document_id, '#' => 'public-link']);
     }
 
     /**

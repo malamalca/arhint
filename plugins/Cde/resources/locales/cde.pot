@@ -1500,3 +1500,36 @@ msgstr ""
 
 msgid "All annotations"
 msgstr ""
+
+msgid "Public link"
+msgstr ""
+
+msgid "Create public link"
+msgstr ""
+
+msgid "Revoke public link"
+msgstr ""
+
+msgid "Public link created"
+msgstr ""
+
+msgid "Public link revoked"
+msgstr ""
+
+msgid "Public download"
+msgstr ""
+
+msgid "Anonymous"
+msgstr ""
+
+msgid "Anyone with the link can download the latest shared revision without signing in."
+msgstr ""
+
+msgid "Copy link"
+msgstr ""
+
+msgid "Link copied"
+msgstr ""
+
+msgid "Copy the selected link manually."
+msgstr ""

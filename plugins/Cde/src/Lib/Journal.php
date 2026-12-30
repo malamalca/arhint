@@ -16,6 +16,7 @@ final class Journal
 
     // Scheduled scans have no signed-in actor. Never attribute a NAS edit to a project member.
     public const SCANNER = '00000000-0000-0000-0000-000000000000';
+    public const ANONYMOUS = '00000000-0000-0000-0000-000000000001';
 
     /**
      * @return array<string, string>
@@ -31,6 +32,9 @@ final class Journal
             'relinked' => __d('cde', 'Working file relinked'),
             'submitted' => __d('cde', 'Submitted for review'),
             'download' => __d('cde', 'Download'),
+            'link_created' => __d('cde', 'Public link created'),
+            'link_revoked' => __d('cde', 'Public link revoked'),
+            'public_download' => __d('cde', 'Public download'),
             'thumbnail' => __d('cde', 'Document thumbnail'),
             'preview' => __d('cde', 'Document preview'),
             'model' => __d('cde', 'IFC preview'),

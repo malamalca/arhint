@@ -131,7 +131,11 @@ final class Review
             &$removed,
         ): void {
             $guard = ['id' => $revision->document_id, $state => $revision->number];
-            if (!$documents->updateAll([$state => 0], $guard)) {
+            $fields = [$state => 0];
+            if ($state === 'shared') {
+                $fields['public_link_nonce'] = null;
+            }
+            if (!$documents->updateAll($fields, $guard)) {
                 throw new StorageException(__d('cde', 'Document changed. Reload and try again.'));
             }
             $this->update($revision, []);

@@ -53,8 +53,11 @@ $new = $audit ? [] : array_intersect(array_column($events, 'id'), $unseen);
                     <?= h($labels[$event->action]) ?>
                 </td>
                 <td>
-                    <?= h($event->actor_id === Journal::SCANNER
-                        ? 'SimpleCDE' : ($names[$event->actor_id] ?? $event->actor_id)) ?>
+                    <?= h(match ($event->actor_id) {
+                        Journal::SCANNER => 'SimpleCDE',
+                        Journal::ANONYMOUS => __d('cde', 'Anonymous'),
+                        default => $names[$event->actor_id] ?? $event->actor_id,
+                    }) ?>
                 </td>
                 <td><?= h($event->created->i18nFormat('dd.MM.yyyy HH:mm:ss')) ?></td>
             </tr>

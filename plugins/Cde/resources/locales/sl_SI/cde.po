@@ -1501,3 +1501,36 @@ msgstr "Rešene pripombe"
 
 msgid "All annotations"
 msgstr "Vse pripombe"
+
+msgid "Public link"
+msgstr "Javna povezava"
+
+msgid "Create public link"
+msgstr "Ustvari javno povezavo"
+
+msgid "Revoke public link"
+msgstr "Prekliči javno povezavo"
+
+msgid "Public link created"
+msgstr "Javna povezava je ustvarjena"
+
+msgid "Public link revoked"
+msgstr "Javna povezava je preklicana"
+
+msgid "Public download"
+msgstr "Prenos prek javne povezave"
+
+msgid "Anonymous"
+msgstr "Anonimni uporabnik"
+
+msgid "Anyone with the link can download the latest shared revision without signing in."
+msgstr "Vsakdo s povezavo lahko brez prijave prenese zadnjo revizijo v skupni rabi."
+
+msgid "Copy link"
+msgstr "Kopiraj povezavo"
+
+msgid "Link copied"
+msgstr "Povezava je kopirana"
+
+msgid "Copy the selected link manually."
+msgstr "Označeno povezavo kopirajte ročno."

@@ -6,6 +6,7 @@ namespace Cde\Model\Table;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\ORM\Table;
+use Cake\Utility\Security;
 use Cde\Lib\Journal;
 use Cde\Lib\StorageException;
 use Cde\Lib\Workflow;
@@ -23,6 +24,51 @@ class DocumentsTable extends Table
         $this->setTable('cde_documents');
         $this->setDisplayField('title');
         $this->hasMany('Revisions', ['className' => 'Cde.Revisions', 'foreignKey' => 'document_id']);
+    }
+
+    /**
+     * Sign the document independently of the current revision. A fresh nonce invalidates older links.
+     */
+    public static function publicToken(EntityInterface $doc): ?string
+    {
+        if (!$doc->shared || !$doc->public_link_nonce) {
+            return null;
+        }
+
+        return hash_hmac('sha256', 'cde/shared/' . $doc->id . '/' . $doc->public_link_nonce, Security::getSalt());
+    }
+
+    /**
+     * Only change the link for the shared revision the manager saw.
+     */
+    public function changePublicLink(EntityInterface $revision, bool $create, string $actor): bool
+    {
+        $doc = $revision->document;
+        $guard = ['id' => $doc->id, 'shared' => $revision->number];
+        if ($create) {
+            $guard['public_link_nonce IS'] = null;
+        } elseif ($doc->public_link_nonce) {
+            $guard['public_link_nonce'] = $doc->public_link_nonce;
+        } else {
+            return false;
+        }
+
+        return $this->getConnection()->transactional(function () use ($guard, $doc, $revision, $create, $actor) {
+            if (!$this->updateAll(['public_link_nonce' => $create ? bin2hex(random_bytes(16)) : null], $guard)) {
+                return false;
+            }
+            (new Journal())->log(
+                $doc->project_id,
+                $doc->stage,
+                $actor,
+                $create ? 'link_created' : 'link_revoked',
+                Workflow::destination($doc),
+                $doc->id,
+                $revision->id,
+            );
+
+            return true;
+        });
     }
 
     /**
