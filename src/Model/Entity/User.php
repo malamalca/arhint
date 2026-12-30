@@ -24,6 +24,7 @@ use Cake\ORM\Entity;
  * @property int $access
  * @property int $privileges
  * @property bool $active
+ * @property bool $email_hourly
  * @property string|null $login_redirect
  * @property string|null $avatar
  * @property string|null $properties
@@ -53,6 +54,7 @@ class User extends Entity implements AuthorizationIdentity, AuthenticationIdenti
         'privileges' => true,
         'access' => true,
         'active' => true,
+        'email_hourly' => true,
         'avatar' => true,
         'login_redirect' => true,
         'properties' => true,

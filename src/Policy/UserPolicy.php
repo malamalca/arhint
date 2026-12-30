@@ -43,7 +43,8 @@ class UserPolicy
      */
     public function canEdit(User $authUser, User $user): bool
     {
-        return ($authUser->company_id == $user->company_id) && $authUser->hasRole('admin');
+        return $authUser->company_id === $user->company_id && $authUser->hasRole('admin') &&
+            ($user->isNew() || !$user->hasRole('root') || $authUser->hasRole('root'));
     }
 
     /**
@@ -55,6 +56,6 @@ class UserPolicy
      */
     public function canDelete(User $authUser, User $user): bool
     {
-        return ($authUser->company_id == $user->company_id) && $authUser->hasRole('admin');
+        return $authUser->id !== $user->id && $this->canEdit($authUser, $user);
     }
 }

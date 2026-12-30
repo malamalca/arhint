@@ -4,9 +4,12 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\Entity\User;
+use App\Service\UserAccess;
+use App\Service\UserProperties;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use InvalidArgumentException;
 
 /**
  * Users Controller
@@ -161,10 +164,10 @@ class UsersController extends AppController
         $q = $this->Authorization->applyScope($this->Users->find())
             ->orderBy('name');
 
-        $this->Users->filter($q, $this->getRequest());
+        $filter = $this->Users->filter($q, $this->getRequest());
         $users = $q->all();
 
-        $this->set(compact('users'));
+        $this->set(compact('users', 'filter'));
 
         return null;
     }
@@ -182,9 +185,83 @@ class UsersController extends AppController
 
         $this->Authorization->authorize($user);
 
+        if ($this->getCurrentUser()->can('edit', $user)) {
+            $access = new UserAccess($this->Users, $user);
+            $assignments = [];
+            foreach (UserAccess::groups() as $kind => $label) {
+                $assignments[$kind] = $access->assigned($kind);
+            }
+            $this->set('assignments', $assignments);
+        }
         $this->set('user', $user);
 
         return null;
+    }
+
+    /** The picker searches available items. Selecting one opens its own protected form. */
+    public function assignment(string $id, string $kind, ?string $targetId = null): ?Response
+    {
+        $user = $this->Users->get($id);
+        $this->Authorization->authorize($user, 'edit');
+        $access = new UserAccess($this->Users, $user);
+        $request = $this->getRequest();
+        if ($targetId === null) {
+            $request->allowMethod('get');
+            $term = $request->getQuery('q', '');
+            $items = $access->suggestions($kind, is_string($term) ? trim($term) : '');
+
+            return $this->getResponse()->withType('json')->withStringBody(json_encode($items, JSON_THROW_ON_ERROR));
+        }
+
+        $request->allowMethod(['get', 'post']);
+        $target = $access->resource($kind, $targetId);
+        $member = null;
+        $disciplines = [];
+        if ($kind === 'project') {
+            $members = $access->members();
+            $member = $target->link_id ? $members->get($target->link_id) :
+                $members->newEntity(['project_id' => $targetId, 'user_id' => $id]);
+            $disciplines = $members->disciplinesFor($targetId);
+        }
+        if ($request->is('post')) {
+            if ($member !== null) {
+                $data = $request->getData();
+                if (empty($data['cde_role'])) {
+                    $data['cde_discipline'] = null;
+                    $data['cde_stages'] = [];
+                }
+                $access->members()->patchEntity($member, $data, [
+                    'fields' => ['cde_role', 'cde_discipline', 'cde_stages'], 'associated' => [],
+                ]);
+            }
+            if ($access->grant($kind, $targetId, $member)) {
+                $this->Flash->success(__('Access saved.'));
+                if ($request->is('ajax')) {
+                    return $this->getResponse()->withType('json')->withStringBody('{"saved":true}');
+                }
+
+                return $this->redirect(['action' => 'view', $id, '#' => $kind]);
+            }
+            $this->set('failed', true);
+        }
+        $this->set(compact('user', 'kind', 'target', 'member', 'disciplines'));
+
+        return null;
+    }
+
+    /** Remove an explicit user assignment. */
+    public function revoke(string $id, string $kind, string $targetId): ?Response
+    {
+        $this->getRequest()->allowMethod('post');
+        $user = $this->Users->get($id);
+        $this->Authorization->authorize($user, 'edit');
+        (new UserAccess($this->Users, $user))->revoke($kind, $targetId);
+        $this->Flash->success(__('Assignment removed.'));
+        if ($this->getRequest()->is('ajax')) {
+            return $this->getResponse()->withType('json')->withStringBody('{"saved":true}');
+        }
+
+        return $this->redirect(['action' => 'view', $id, '#' => $kind]);
     }
 
     /**
@@ -196,8 +273,8 @@ class UsersController extends AppController
      */
     public function loginAs(string $id): ?Response
     {
-        $this->Authorization->skipAuthorization();
         $user = $this->Users->get($id);
+        $this->Authorization->authorize($user, 'edit');
         $this->Authentication->setIdentity($user);
 
         return $this->redirect('/');
@@ -218,19 +295,46 @@ class UsersController extends AppController
             /** @var \App\Model\Entity\User $user  */
             $user = $this->Users->newEmptyEntity();
             $user->company_id = $this->getCurrentUser()->get('company_id');
+            $user->privileges = 15;
+            $user->active = true;
         }
 
         $this->Authorization->authorize($user);
+        $access = new UserAccess($this->Users, $user);
+        $privileges = UserAccess::privileges();
+        if (!$user->isNew() && !isset($privileges[$user->privileges])) {
+            $privileges = [$user->privileges => UserAccess::role($user)] + $privileges;
+        }
+        $properties = UserProperties::forEditor($user->properties);
 
         if ($this->getRequest()->is(['patch', 'post', 'put'])) {
-            $user = $this->Users->patchEntity($user, $this->getRequest()->getData());
-
-            if (empty($this->getRequest()->getData('passwd'))) {
-                unset($user->passwd);
-            } else {
-                $user->passwd = $this->getRequest()->getData('passwd');
+            $data = $this->getRequest()->getData();
+            $fields = ['name', 'email', 'username', 'active', 'privileges', 'login_redirect', 'email_hourly'];
+            if (($data['passwd'] ?? '') !== '') {
+                $fields[] = 'passwd';
             }
-
+            $this->Users->patchEntity($user, array_intersect_key($data, array_flip($fields)));
+            if (!isset($privileges[$user->privileges])) {
+                $user->setError('privileges', __('Invalid access selection.'));
+            }
+            if ($user->isNew() && empty($user->passwd)) {
+                $user->setError('passwd', __('Must not be empty.'));
+            }
+            if (($data['passwd'] ?? '') !== ($data['repeat_passwd'] ?? '')) {
+                $user->setError('repeat_passwd', __('Passwords do not match.'));
+            }
+            if (array_key_exists('properties', $data) && $data['properties'] !== $properties) {
+                try {
+                    $user->properties = UserProperties::fromEditor($data['properties'], $user->properties);
+                    $properties = $data['properties'];
+                } catch (InvalidArgumentException $exception) {
+                    $user->setError('properties', $exception->getMessage());
+                    $properties = is_string($data['properties']) ? $data['properties'] : '';
+                }
+            }
+            if (array_key_exists('modules', $data)) {
+                $access->setModules($data['modules']);
+            }
             if ($this->Users->save($user)) {
                 $this->Flash->success(__('The user has been saved.'));
 
@@ -239,7 +343,7 @@ class UsersController extends AppController
             $this->Flash->error(__('The user could not be saved. Please, try again.'));
         }
 
-        $this->set(compact('user'));
+        $this->set(compact('user', 'privileges', 'properties'));
 
         return null;
     }
@@ -276,7 +380,11 @@ class UsersController extends AppController
             }
             $requestData['properties'] = json_encode($properties);
 
-            $user = $this->Users->patchEntity($user, $requestData, ['validate' => 'properties']);
+            $requestData['id'] = $user->id;
+            $user = $this->Users->patchEntity($user, $requestData, [
+                'validate' => 'properties',
+                'fields' => ['email', 'login_redirect', 'email_hourly', 'properties'],
+            ]);
 
             $avatarFile = $requestData['avatar_file'] ?? null;
             if ($avatarFile) {

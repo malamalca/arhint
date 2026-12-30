@@ -1,0 +1,379 @@
+#users-list td {
+    overflow-wrap: anywhere;
+}
+
+#users-list .actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+#users-list .actions a + a {
+    margin-left: 0.65rem;
+}
+
+@media (max-width: 760px), (min-width: 993px) and (max-width: 1120px) {
+    #users-list,
+    #users-list tbody {
+        display: block;
+    }
+
+    #users-list thead {
+        display: none;
+    }
+
+    #users-list tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding: 0.75rem 0;
+        border-top: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    #users-list td {
+        padding: 0.35rem 0;
+        border: 0;
+    }
+
+    #users-list td:first-child {
+        font-size: 1.15rem;
+        font-weight: 500;
+    }
+
+    #users-list td[data-label] {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: 6rem minmax(0, 1fr);
+    }
+
+    #users-list td[data-label]::before {
+        content: attr(data-label);
+        color: var(--md-sys-color-on-surface-variant);
+    }
+
+    #users-list .actions {
+        grid-area: 1 / 2;
+    }
+}
+
+#user-editor {
+    max-width: 70rem;
+    padding-bottom: 2rem;
+}
+
+#user-editor [hidden],
+#user-access [hidden] {
+    display: none !important;
+}
+
+#user-editor fieldset {
+    min-width: 0;
+    margin: 0 0 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 0.75rem;
+}
+
+#user-editor legend {
+    font-size: 1.2rem;
+    font-weight: 500;
+    padding: 0 0.5rem;
+}
+
+#user-editor .user-grid,
+#user-editor .access-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    column-gap: 1.5rem;
+}
+
+#user-editor .user-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 1rem;
+}
+
+#user-editor .access-list {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    margin-top: 0.5rem;
+}
+
+#user-editor .access-list p {
+    margin: 0.35rem 0;
+}
+
+#user-editor [type="checkbox"] + span {
+    height: auto;
+    overflow-wrap: anywhere;
+}
+
+#user-editor [type="checkbox"]:focus-visible + span {
+    outline: 2px solid var(--md-sys-color-primary);
+}
+
+#user-editor h3 {
+    max-width: none;
+    border-bottom: 0;
+    font-size: 1.05rem;
+    margin-top: 1.25rem;
+}
+
+#user-editor .input-field > label,
+.assignment-editor .input-field > label,
+#user-properties .property-row label {
+    display: block;
+    position: static;
+    transform: none;
+    margin-bottom: 0.4rem;
+    font-weight: 500;
+    font-size: 0.95rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+#user-editor fieldset > p,
+.assignment-editor p {
+    color: var(--md-sys-color-on-surface-variant);
+    margin: 0.75rem 0;
+    font-size: 0.95rem;
+}
+
+#user-editor .input-field.checkbox p {
+    margin: 0;
+}
+
+#user-editor > .btn {
+    margin-top: 0;
+}
+
+#user-access .browser-default,
+.assignment-editor select.browser-default,
+#user-editor .browser-default,
+#user-editor #properties {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0.6rem;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 0.35rem;
+    font-size: 1rem;
+}
+
+#user-overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1.3rem 2rem;
+    background: var(--md-sys-color-surface-container, #f1f4f8);
+    padding: 1.4rem;
+    border-radius: 0.8rem;
+}
+
+#user-overview .view-panel-line {
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 1.05rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+#user-overview .label,
+.assignment-role {
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 0.9rem;
+    width: auto;
+}
+
+.access-heading,
+.assigned-item,
+#user-access .dialog-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.access-heading {
+    margin: 1.6rem 0 0.8rem;
+}
+
+.access-heading h3 {
+    border: 0;
+    margin: 0;
+}
+
+.access-heading small {
+    display: inline-block;
+    border-radius: 2rem;
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    margin-left: 0.4rem;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.9rem;
+}
+
+.assigned-items {
+    max-height: 27rem;
+    overflow: auto;
+}
+
+.assigned-item {
+    padding: 0.9rem;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    overflow-wrap: anywhere;
+}
+
+.assigned-item strong {
+    font-weight: 600;
+}
+
+.assignment-role {
+    margin-top: 0.3rem;
+}
+
+#user-access dialog {
+    min-width: 0;
+    width: min(36rem, 94vw);
+    max-height: 90vh;
+    color: var(--md-sys-color-on-surface);
+    background: var(--md-sys-color-surface);
+    border-radius: 1rem;
+}
+
+#user-access .dialog-header button {
+    order: 1;
+    font-size: 1.6rem;
+    padding: 0 0.8rem;
+}
+
+.access-content {
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+#access-results {
+    margin-top: 0.5rem;
+    max-height: 50vh;
+    overflow: auto;
+}
+
+#access-results button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    padding: 0.9rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+#access-results button:hover,
+#access-results button:focus-visible {
+    background: var(--md-sys-color-secondary-container);
+}
+
+.assignment-editor .input-field {
+    margin-top: 1rem;
+}
+
+.assignment-editor .stage-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+}
+
+.assignment-editor .stage-options p {
+    margin: 0;
+}
+
+.assignment-editor .btn {
+    margin-top: 0.4rem;
+}
+
+.assignment-editor [data-confirm] .btn {
+    background: transparent;
+    color: var(--md-sys-color-error);
+    padding: 0;
+}
+
+#user-editor #properties {
+    min-height: 18rem;
+    resize: vertical;
+    font: 0.95rem/1.5 monospace;
+}
+
+#user-properties [role="alert"] {
+    color: var(--md-sys-color-error);
+}
+
+#user-properties .property-tools,
+#user-properties .property-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+#user-properties .btn {
+    padding: 0 0.75rem;
+}
+
+#user-properties .property-row {
+    align-items: flex-end;
+    margin-bottom: 0.9rem;
+}
+
+#user-properties .property-row label {
+    min-width: 0;
+    margin-bottom: 0;
+    font-weight: normal;
+    font-size: 0.85rem;
+}
+
+#user-properties .property-row label .browser-default {
+    margin-top: 0.3rem;
+}
+
+#user-properties .property-key {
+    flex: 1 1 10rem;
+}
+
+#user-properties .property-type {
+    flex: 0 1 12rem;
+}
+
+#user-properties .property-row > div {
+    flex: 2 1 12rem;
+    min-width: 0;
+}
+
+#user-properties .property-row > .property-children {
+    flex-basis: 100%;
+    border-left: 2px solid var(--md-sys-color-outline-variant);
+    padding-left: 1rem;
+}
+
+@media (max-width: 640px) {
+    #user-editor .user-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #user-editor fieldset {
+        padding: 0.75rem;
+    }
+
+    #user-properties .property-row {
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        padding-bottom: 0.5rem;
+    }
+
+    #user-properties .property-key,
+    #user-properties .property-type {
+        flex: 1 1 100%;
+    }
+}

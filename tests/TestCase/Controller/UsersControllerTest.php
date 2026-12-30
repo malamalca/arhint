@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\AppPluginsEnum;
+use App\Service\UserAccess;
+use App\Service\UserProperties;
 use Authentication\PasswordHasher\DefaultPasswordHasher;
 use Cake\ORM\TableRegistry;
 use Cake\Routing\Router;
@@ -23,6 +26,9 @@ class UsersControllerTest extends TestCase
      */
     protected array $fixtures = [
         'app.Users',
+        'plugin.Projects.Projects',
+        'plugin.Projects.ProjectsUsers',
+        'plugin.Documents.DocumentsCounters',
     ];
 
     /**
@@ -204,6 +210,30 @@ class UsersControllerTest extends TestCase
         $this->assertResponseOk();
     }
 
+    public function testIndexDefaultsToActiveUsers(): void
+    {
+        $this->login(USER_ADMIN);
+        $this->getTableLocator()->get('Users')->updateAll(['active' => false], ['id' => USER_COMMON]);
+
+        $this->get('/users');
+        $this->assertResponseOk();
+        $this->assertResponseContains('admin@arhim.si');
+        $this->assertResponseNotContains('user@arhim.si');
+        $this->assertResponseContains('active=all');
+
+        $this->get('/users?active=all');
+        $this->assertResponseContains('admin@arhim.si');
+        $this->assertResponseContains('user@arhim.si');
+
+        $this->get('/users?active=0');
+        $this->assertResponseNotContains('admin@arhim.si');
+        $this->assertResponseContains('user@arhim.si');
+
+        $this->get('/users?active=1');
+        $this->assertResponseContains('admin@arhim.si');
+        $this->assertResponseNotContains('user@arhim.si');
+    }
+
     /**
      * Test view method
      *
@@ -288,6 +318,157 @@ class UsersControllerTest extends TestCase
 
         TableRegistry::getTableLocator()->get('Users')->get(USER_ADMIN);
         $this->assertTrue($this->checkPassword(USER_ADMIN, 'newpass'));
+    }
+
+    public function testAdminModuleAndPropertyEditor(): void
+    {
+        $this->login(USER_ADMIN);
+        $users = TableRegistry::getTableLocator()->get('Users');
+        $json = '{"imap":{"password":"private-test","url":"mail"},"extra":[true,2,{}]}';
+        $users->updateAll(['properties' => $json], ['id' => USER_COMMON]);
+        $url = '/users/edit/' . USER_COMMON;
+        $this->get($url);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('private-test');
+        $this->assertResponseNotContains('First Project Title');
+        $this->assertResponseContains('modules[]');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $editor = json_decode(UserProperties::forEditor($json));
+        $editor->extra[] = false;
+        $this->post($url, ['modules' => ['Calendar'], 'properties' => json_encode($editor), 'company_id' => 'other']);
+        $this->assertRedirect('/users/view/' . USER_COMMON);
+        $user = $users->get(USER_COMMON);
+        $this->assertSame(COMPANY_FIRST, $user->company_id);
+        $this->assertTrue($user->hasAccess(AppPluginsEnum::Calendar));
+        $this->assertFalse($user->hasAccess(AppPluginsEnum::Projects));
+        $this->assertSame(65504, $user->access & ~31);
+        $this->assertSame('private-test', $user->getProperty('imap')->password);
+        $this->assertSame('[true,2,{},false]', json_encode($user->getProperty('extra')));
+        $this->post($url, ['modules' => '', 'properties' => '{broken']);
+        $this->assertNoRedirect();
+        $this->assertSame($user->access, $users->get(USER_COMMON)->access);
+        $this->post($url, ['modules' => '', 'properties' => '[]']);
+        $this->assertNoRedirect();
+        $this->post($url, ['modules' => '']);
+        $this->assertRedirect();
+        $this->assertSame([], UserAccess::enabled($users->get(USER_COMMON)));
+    }
+
+    public function testCreateAccountAndRejectInvalidRoles(): void
+    {
+        $this->login(USER_ADMIN);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $data = [
+            'name' => 'New Reader', 'username' => 'reader', 'email' => 'reader@example.test',
+            'active' => '1', 'email_hourly' => '1', 'passwd' => 'sample-pass', 'repeat_passwd' => 'sample-pass',
+            'privileges' => '15', 'modules' => ['Documents'], 'properties' => '{}',
+        ];
+        $this->post('/users/edit', ['privileges' => '2'] + $data);
+        $this->assertNoRedirect();
+        $this->post('/users/edit', ['repeat_passwd' => 'wrong'] + $data);
+        $this->assertNoRedirect();
+        $this->post('/users/edit', $data);
+        $this->assertRedirect();
+        $user = TableRegistry::getTableLocator()->get('Users')->find()->where(['username' => 'reader'])->firstOrFail();
+        $this->assertSame(COMPANY_FIRST, $user->company_id);
+        $this->assertTrue($user->email_hourly);
+        $this->assertSame(['Documents'], array_keys(UserAccess::enabled($user)));
+        $this->assertTrue($this->checkPassword($user->id, 'sample-pass'));
+    }
+
+    public function testProjectPickerAndCdeAssignment(): void
+    {
+        $this->login(USER_ADMIN);
+        $users = TableRegistry::getTableLocator()->get('Users');
+        $users->updateAll(['access' => 0], ['id' => USER_COMMON]);
+        $base = '/users/assignment/' . USER_COMMON . '/project';
+        $project = '4dd53305-9715-4be4-b169-20defe113d2a';
+        $this->get('/users/view/' . USER_COMMON);
+        $this->assertResponseOk();
+        $this->assertResponseContains('Second Project Title');
+        $this->assertResponseNotContains('First Project Title');
+        $this->get($base . '?q=2022');
+        $this->assertResponseOk();
+        $this->assertSame([$project], array_column(json_decode((string)$this->_response->getBody(), true), 'id'));
+        $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest']]);
+        $this->get($base . '/' . $project);
+        $this->assertResponseOk();
+        $this->assertResponseContains('cde_stages[]');
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post($base . '/' . $project, ['cde_role' => 'viewer', 'cde_stages' => ['PZI']]);
+        $this->assertRedirect();
+        $this->assertTrue($users->get(USER_COMMON)->hasAccess(AppPluginsEnum::Projects));
+        $this->get('/users/view/' . USER_COMMON);
+        $this->assertResponseContains('PZI');
+        $members = TableRegistry::getTableLocator()->get('Projects.ProjectsUsers');
+        $filter = ['project_id' => $project, 'user_id' => USER_COMMON];
+        $this->post($base . '/' . $project, ['cde_role' => 'contributor', 'cde_stages' => ['PID']]);
+        $this->assertNoRedirect();
+        $this->assertSame('viewer', $members->find()->where($filter)->firstOrFail()->cde_role);
+        $this->post($base . '/' . $project, ['cde_role' => 'reviewer', 'cde_stages' => ['PID']]);
+        $this->assertRedirect();
+        $this->assertSame('reviewer', $members->find()->where($filter)->firstOrFail()->cde_role);
+        $this->configRequest(['headers' => ['X-Requested-With' => 'XMLHttpRequest']]);
+        $this->post($base . '/' . $project, ['cde_role' => '', 'cde_stages' => '']);
+        $this->assertResponseOk();
+        $this->assertResponseContains('"saved":true');
+        $this->assertEmpty($members->find()->where($filter)->firstOrFail()->cde_role);
+        $this->post('/users/revoke/' . USER_COMMON . '/project/' . $project);
+        $this->assertRedirect();
+        $this->assertFalse($members->exists($filter));
+        $this->assertTrue($members->exists(['user_id' => USER_COMMON]));
+
+        TableRegistry::getTableLocator()->get('Projects.Projects')->updateAll(
+            ['owner_id' => '7d5c7465-9487-4203-ae67-ddb191c42816'],
+            ['id' => $project],
+        );
+        $this->get($base . '?q=First');
+        $this->assertResponseNotContains($project);
+        $this->post($base . '/' . $project, ['cde_role' => '']);
+        $this->assertResponseError();
+        $this->assertFalse($members->exists($filter));
+    }
+
+    public function testCounterPickerIsScopedToCompany(): void
+    {
+        $this->login(USER_ADMIN);
+        $base = '/users/assignment/' . USER_COMMON . '/counter';
+        $counter = '1d53bc5b-de2d-4e85-b13b-81b39a97fc88';
+        $foreign = '1d53bc5b-de2d-4e85-b13b-81b39a97fc89';
+        $this->get($base . '?q=Invoices');
+        $this->assertResponseContains($counter);
+        $this->assertResponseNotContains($foreign);
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post($base . '/' . $foreign);
+        $this->assertResponseError();
+        $this->post($base . '/' . $counter);
+        $this->assertRedirect();
+        $this->get('/users/view/' . USER_COMMON);
+        $this->assertResponseContains('Received Invoices 2015');
+        $this->post('/users/revoke/' . USER_COMMON . '/counter/' . $counter);
+        $this->assertRedirect();
+        $this->get($base . '?q=Received');
+        $this->assertResponseContains($counter);
+    }
+
+    public function testOrdinaryUserCannotManageAccess(): void
+    {
+        $this->login(USER_COMMON);
+        $this->get('/users/view/' . USER_COMMON);
+        $this->assertResponseNotContains('user-access');
+        $this->get('/users/assignment/' . USER_COMMON . '/project');
+        $this->assertNotSame(200, $this->_response->getStatusCode());
+        $this->enableSecurityToken();
+        $this->enableCsrfToken();
+        $this->post('/users/properties', ['privileges' => 5, 'access' => 0]);
+        $this->assertRedirect();
+        $user = TableRegistry::getTableLocator()->get('Users')->get(USER_COMMON);
+        $this->assertSame(10, $user->privileges);
+        $this->assertSame(65535, $user->access);
     }
 
     /**

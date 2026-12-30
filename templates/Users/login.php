@@ -40,14 +40,14 @@
                     ],
                 ],
                 'submit' => [
-                    'method' => 'submit',
-                    'parameters' => [__('OK')],
+                    'method' => 'button',
+                    'parameters' => [__('OK'), ['type' => 'submit']],
                 ],
                 'form_end' => [
                     'method' => 'end',
                 ],
                 'passwd_reset' => sprintf(
-                    '<div id="UserLoginPasswordReset">%s</div>',
+                    '<p id="UserLoginPasswordReset">%s</p>',
                     $this->Html->link(__('Forgot your password?'), [
                         'plugin' => false,
                         'controller' => 'Users',

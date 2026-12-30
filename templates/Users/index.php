@@ -1,16 +1,18 @@
 <?php
+use App\Service\UserAccess;
 
-$activeCaption = __('All');
-if ($this->getRequest()->getQuery('active') === "0") {
-    $activeCaption = __('Inactive');
-}
-if ($this->getRequest()->getQuery('active') === "1") {
-    $activeCaption = __('Active');
-}
+$this->Html->css('users', ['block' => 'css']);
+$admin = $this->getCurrentUser()->hasRole('admin');
+
+$activeCaption = match ($filter['active']) {
+    true => __('Active'),
+    false => __('Inactive'),
+    null => __('All'),
+};
 $activeLink = $this->Html->link($activeCaption, '#', ['id' => 'filter-active', 'class' => 'dropdown-trigger', 'data-target' => 'dropdown-active']);
 
 $dropdownActive = ['items' => [
-    ['title' => __('All'), 'url' => ['?' => array_merge($this->getRequest()->getQuery(), ['active' => null])]],
+    ['title' => __('All'), 'url' => ['?' => array_merge($this->getRequest()->getQuery(), ['active' => 'all'])]],
     ['title' => __('Active'), 'url' => ['?' => array_merge($this->getRequest()->getQuery(), ['active' => 1])]],
     ['title' => __('Inactive'), 'url' => ['?' => array_merge($this->getRequest()->getQuery(), ['active' => 0])]]
 ]];
@@ -35,27 +37,22 @@ $usersIndex = [
         ]
     ],
     'table' => [
+        'params' => ['id' => 'users-list'],
         'head' => [
             'rows' => [
                 ['columns' =>
                     [
-                        'icon' => [
-                            'params' => ['class' => 'center-align'],
-                            'html' => '&nbsp;'
-                        ],
                         'title' => __('Name'),
-                        ''
+                        'email' => __('Email'),
+                        'status' => __('Status'),
+                        ...($admin ? ['role' => __('Role'), 'modules' => __('Modules'), 'actions' => ''] : []),
                     ],
                 ]]],
     ]
 ];
 
 foreach ($users as $user) {
-    $usersIndex['table']['body']['rows'][]['columns'] = [
-        'icon' => [
-            'params' => ['class' => 'center-align'],
-            'html' => ''
-        ],
+    $columns = [
         'title' => [
             'html' => $this->Html->link(
                 $user->name,
@@ -63,12 +60,25 @@ foreach ($users as $user) {
                 ['class' => [$user->active == 0 ? 'strikethrough' : null]]
             )
         ],
-        'actions' => [
-            'params' => ['class' => 'actions right'],
-            'html' => $this->Lil->editLink($user->id) .
-                $this->Lil->deleteLink($user->id)
-        ]
+        'email' => ['html' => h($user->email)],
+        'status' => ['html' => $user->active ? __('Active account') : __('Inactive account')],
     ];
+    if ($admin) {
+        $columns['role'] = ['html' => UserAccess::role($user)];
+        $columns['modules'] = ['html' => $user->hasRole('admin') ? __('All') :
+            (implode(', ', UserAccess::enabled($user)) ?: '—')];
+        $columns['actions'] = [
+            'params' => ['class' => 'actions'],
+            'html' => ($this->getCurrentUser()->can('edit', $user) ? $this->Lil->editLink($user->id) : '') .
+                ($this->getCurrentUser()->can('delete', $user) ? $this->Lil->deleteLink($user->id) : ''),
+        ];
+    }
+    foreach (['email', 'status', 'role', 'modules'] as $key) {
+        if (isset($columns[$key])) {
+            $columns[$key]['params']['data-label'] = $usersIndex['table']['head']['rows'][0]['columns'][$key];
+        }
+    }
+    $usersIndex['table']['body']['rows'][]['columns'] = $columns;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////

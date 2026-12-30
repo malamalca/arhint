@@ -131,7 +131,7 @@ msgstr "Uporabnik je shranjen."
 
 #: src/Controller/UsersController.php:236
 msgid "The user could not be saved. Please, try again."
-msgstr ""
+msgstr "Uporabnika ni mogoče shraniti. Preverite vpisane podatke."
 "Uporabnika ni mogoče shraniti. Preverite vpisane podatke in poizkusite "
 "ponovno."
 
@@ -687,3 +687,186 @@ msgstr "Razreži"
 
 msgid "The file is split in the browser and is not sent to the server."
 msgstr "Datoteka se razreže v brskalniku in se ne pošlje na strežnik."
+
+msgid "Role"
+msgstr "Vloga"
+
+msgid "Root"
+msgstr "Glavni skrbnik"
+
+msgid "Modules"
+msgstr "Moduli"
+
+msgid "Status"
+msgstr "Stanje"
+
+msgid "Active account"
+msgstr "Aktiven"
+
+msgid "Inactive account"
+msgstr "Neaktiven"
+
+msgid "Document counters"
+msgstr "Števci dokumentov"
+
+msgid "Counter title"
+msgstr "Naziv števca"
+
+msgid "Calendar"
+msgstr "Koledar"
+
+msgid "Projects"
+msgstr "Projekti"
+
+msgid "Documents"
+msgstr "Dokumenti"
+
+msgid "Expenses"
+msgstr "Stroški"
+
+msgid "Assign project"
+msgstr "Dodeli projekt"
+
+msgid "Assign counter"
+msgstr "Dodeli števec"
+
+msgid "Project number or title"
+msgstr "Številka ali naziv projekta"
+
+msgid "No assignments."
+msgstr "Ni dodelitev."
+
+msgid "No matches."
+msgstr "Ni zadetkov."
+
+msgid "Could not load data. Please try again."
+msgstr "Podatkov ni bilo mogoče naložiti. Poskusite znova."
+
+msgid "Loading…"
+msgstr "Nalaganje …"
+
+msgid "Close"
+msgstr "Zapri"
+
+msgid "Manage access"
+msgstr "Uredi dostop"
+
+msgid "Saving enables the Projects module."
+msgstr "S shranjevanjem se omogoči dostop do modula Projekti."
+
+msgid "Saving enables the Documents module."
+msgstr "S shranjevanjem se omogoči dostop do modula Dokumenti."
+
+msgid "Remove assignment"
+msgstr "Odstrani dodelitev"
+
+msgid "Remove this membership including its CDE role?"
+msgstr "Želite odstraniti članstvo pri projektu skupaj z vlogo CDE?"
+
+msgid "Remove this assignment?"
+msgstr "Želite odstraniti dodelitev?"
+
+msgid "Could not save access. Check the selected values."
+msgstr "Dostopa ni mogoče shraniti. Preverite izbrane vrednosti."
+
+msgid "Access saved."
+msgstr "Dostop je shranjen."
+
+msgid "Assignment removed."
+msgstr "Dodelitev je odstranjena."
+
+msgid "The module is disabled. Assignments are retained."
+msgstr "Modul je izklopljen. Dodelitve so ohranjene."
+
+msgid "Administrators inherit access to all projects and counters. Only explicit assignments are listed."
+msgstr "Skrbniki imajo dostop do vseh projektov in števcev. Prikazane so samo neposredne dodelitve."
+
+msgid "Administrators have access to all modules, projects and counters. Selections below apply to other roles."
+msgstr "Skrbniki imajo dostop do vseh modulov, projektov in števcev. Spodnja izbira velja za druge vloge."
+
+msgid "Manage projects and document counters on the user overview."
+msgstr "Projekte in števce dokumentov dodelite na pregledu uporabnika."
+
+msgid "Invalid access selection."
+msgstr "Neveljavna izbira pravic."
+
+msgid "Add User"
+msgstr "Dodaj uporabnika"
+
+msgid "Leave both fields empty to keep the current password."
+msgstr "Če gesla ne želite spremeniti, pustite obe polji prazni."
+
+msgid "Properties"
+msgstr "Nastavitve"
+
+msgid "Properties (JSON)"
+msgstr "Nastavitve (JSON)"
+
+msgid "Add property"
+msgstr "Dodaj nastavitev"
+
+msgid "Key"
+msgstr "Ključ"
+
+msgid "Value"
+msgstr "Vrednost"
+
+msgid "Type"
+msgstr "Vrsta"
+
+msgid "Text"
+msgstr "Besedilo"
+
+msgid "Number"
+msgstr "Število"
+
+msgid "Boolean"
+msgstr "Logična vrednost"
+
+msgid "Array"
+msgstr "Seznam"
+
+msgid "Object"
+msgstr "Objekt"
+
+msgid "Enter a valid JSON object."
+msgstr "Vnesite veljaven objekt JSON."
+
+msgid "Enter a unique, non-empty key."
+msgstr "Vnesite ključ, ki še ni v uporabi."
+
+msgid "Expected an object for {0}."
+msgstr "Nastavitev {0} mora biti objekt."
+
+msgid "Re-enter the credential for {0}."
+msgstr "Za {0} ponovno vnesite geslo ali ključ."
+
+msgid "Visual editor"
+msgstr "Urejevalnik"
+
+msgid "Edit JSON"
+msgstr "Uredi JSON"
+
+msgid "Format JSON"
+msgstr "Oblikuj JSON"
+
+msgid "Add IMAP"
+msgstr "Dodaj IMAP"
+
+msgid "Add AI settings"
+msgstr "Dodaj nastavitve za UI"
+
+msgid "Masked passwords and API keys are kept unchanged. Replace the value to change it."
+msgstr "Skrita gesla in ključi API se ohranijo. Za spremembo vnesite novo vrednost."
+
+msgid "Yes"
+msgstr "Da"
+
+msgid "No"
+msgstr "Ne"
+
+msgid "Account details"
+msgstr "Podatki o računu"
+
+msgid "Back to overview"
+msgstr "Nazaj na pregled"

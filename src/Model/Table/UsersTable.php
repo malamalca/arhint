@@ -248,13 +248,16 @@ class UsersTable extends Table
      */
     public function filter(QueryInterface $query, ServerRequest $request): array
     {
-        $ret = [];
-
-        if ($request->getQuery('active') !== null) {
-            $query->andWhere(['active' => $request->getQuery('active')]);
+        $active = match ($request->getQuery('active')) {
+            'all' => null,
+            '0', 0 => false,
+            default => true,
+        };
+        if ($active !== null) {
+            $query->andWhere(['Users.active' => $active]);
         }
 
-        return $ret;
+        return compact('active');
     }
 
     /**
