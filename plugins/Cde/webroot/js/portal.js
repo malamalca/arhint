@@ -18,6 +18,11 @@ document.addEventListener('keydown', function (event) {
     }
 });
 
+const publicLink = document.querySelector('details#public-link');
+if (publicLink && location.hash === '#public-link') {
+    publicLink.open = true;
+}
+
 const copyLink = document.querySelector('[data-copy-link]');
 if (copyLink) {
     const url = document.getElementById('public-url');

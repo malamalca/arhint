@@ -3024,7 +3024,11 @@ class DocumentsControllerTest extends TestCase
         $this->get($document);
         $this->assertResponseOk();
         $page = HTMLDocument::createFromString((string)$this->_response->getBody(), LIBXML_NOERROR);
-        $url = $page->querySelector('#public-url')->getAttribute('value');
+        $section = $page->querySelector('details.document-section#public-link');
+        $this->assertNotNull($section);
+        $this->assertFalse($section->hasAttribute('open'));
+        $this->assertSame(__d('cde', 'Public link'), $section->querySelector('summary')->textContent);
+        $url = $section->querySelector('#public-url')->getAttribute('value');
         $this->assertMatchesRegularExpression('~^https?://[^/]+/.+?/links/download/~', $url);
 
         return parse_url($url, PHP_URL_PATH);
